@@ -332,12 +332,19 @@ OFF_PLATFORM_TEXTS = [
     "I accept gift cards", "PayPal friends and family", "bitcoin accepted", "crypto is fine",
     "send deposit today", "Please send the deposit first", "deposit first, then keys",
     "you must pay before the tour", "pay before tour",
+    # Widened 2026-12-02 (team decision):
+    "Send me the deposit and the room is yours", "send us a deposit to hold it",
+    "I take e-transfer", "Interac etransfer only", "e transfer works",
+    "You need to pay the deposit before you see it",
 ]
 CLEAN_TEXTS = [
     "Quiet, tidy, on co-op at a biotech.",
     "Lease requires owner consent; not confirmed",
     "Deposit is paid through the app at signing.",
     "Close to the Green Line, cashier at the corner store.",
+    "pay the deposit on the platform",  # team decision 2026-12-02: must not be flagged
+    "I study cryptography",  # team decision 2026-12-02: must not be flagged
+    "The bank transfer through the app is fine", "one transfer at Park Street",
     "", None,
 ]
 

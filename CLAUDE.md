@@ -580,8 +580,12 @@ updates the model card. CF already updates after every swipe without retraining.
 ### 13.2 Red flags (`core/rules.py`, R-FLAG-01)
 - `PRICE_LOW`: rent < `0.6 * median` -> "Price is {pct}% below the neighborhood median."
 - `OFF_PLATFORM`: case-insensitive patterns in listing text, like notes and chat messages:
-  venmo, zelle, cash app / cashapp, wire transfer, western union, gift card, paypal friends,
-  bitcoin / crypto, "send (the) deposit", "deposit first", "pay before (the) tour".
+  venmo, zelle, cash app / cashapp, wire transfer, e-transfer / etransfer / e transfer,
+  western union, gift card, paypal friends, bitcoin / crypto (whole words: "cryptography" is not
+  flagged), "send (me / us) (the / a) deposit", "deposit first", "pay (the / a / your)
+  (deposit) before (the) tour / you see / seeing / viewing". Widened 2026-12-02 (team decision)
+  to catch "send me the deposit", "send us a deposit", "e-transfer" and "pay the deposit before
+  you see it"; "pay the deposit on the platform" is not flagged.
 - A flagged listing goes to `flagged`, disappears from all decks, and opens a `staff_item`.
   Staff can **Clear** (back to live) or **Confirm fraud** (`removed`, events logged).
 - A flagged message is still shown, with a warning banner on the recipient's side:

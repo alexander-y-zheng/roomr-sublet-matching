@@ -201,14 +201,16 @@ OFF_PLATFORM_PATTERNS = (  # R-FLAG-01 / R-PAY-01, matched case-insensitively
     r"\bzelle\b",
     r"\bcash\s?app\b",
     r"\bwire\s+transfer\b",
+    r"\be[-\s]?transfer\b",  # e-transfer, etransfer, e transfer
     r"\bwestern\s+union\b",
     r"\bgift\s?cards?\b",
     r"\bpaypal\s+friends\b",
     r"\bbitcoin\b",
     r"\bcrypto\b",
-    r"\bsend\s+(the\s+)?deposit\b",
+    r"\bsend\s+(?:me\s+|us\s+)?(?:the\s+|a\s+)?deposit\b",  # send (me/us) (the/a) deposit
     r"\bdeposit\s+first\b",
-    r"\bpay\s+before\s+(the\s+)?tour\b",
+    # pay (the/a/your) (deposit) before (the) tour / you see / seeing / viewing
+    r"\bpay\s+(?:the\s+|a\s+|your\s+)?(?:deposit\s+)?before\s+(?:the\s+)?(?:tour|you\s+see|seeing|viewing)\b",
 )
 OFF_PLATFORM_WARNING = "Only deposits paid here are protected. Never pay outside the platform."
 
