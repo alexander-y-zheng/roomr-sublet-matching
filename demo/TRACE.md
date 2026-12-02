@@ -296,3 +296,29 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   4. Review and merge `feat/step-3-generator`.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 · Step 3 follow-up: PR #3 review fixes (Copilot)
+- Prompt (summary): view Copilot's review comments on PR #3 and fix them.
+- What was built or changed (files):
+  1. Comment "the data card says the CSVs hold no post ID, but `source_listing_id` is the
+     snapshot's `listing_id` (`source:native_id`)": correct. `ml/generate_training_data.py`
+     (data-card text and module docstring) now says the one internal identifier is kept for
+     provenance only (tracing a room to its snapshot row, excluding it from its own price
+     comparables), is never a model feature and is never displayed. `ml/DATA_CARD.md`
+     regenerated. `core/snapshot.py` docstring had the same overclaim and now names
+     `craigslist_post_id` as the dropped column and `listing_id` as kept.
+  2. Comment "the synthetic top-up fallback has no automated test": correct (the real pool needs
+     none). `tests/test_ml.py` adds five snapshot-free tests on hand-made pools with forced
+     deficits: every period x budget cell reaches `MIN_ELIGIBLE`; the number added equals the
+     lower bound (each period's largest deficit, since a room serves one period); with and
+     without a candidate priced under the budget; real rows kept unchanged and the input not
+     modified; top-ups are synthetic, live, on their period's dates, with no scraped ID and the
+     next pool_ids; no-op when coverage passes; deterministic.
+- Rule or threshold changes: none.
+- Tests run and results: `pytest -q`: 193 passed (6 new test cases).
+- What broke and how it was fixed: two first-draft assertions were too strict (a numpy bool
+  compared with `is False`; rent assumed at least `BUDGET_MIN`, but a candidate at $900 is a
+  valid top-up rent); fixed before the run.
+- Open questions for the team: none new.
+- Steering (team writes this):
+- Verification (team writes this):
