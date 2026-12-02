@@ -7,7 +7,9 @@ which rows are usable and what each room's neighborhood is called.
 What the loader does:
 - reads only `config.SNAPSHOT_COLUMNS`, so protected-trait columns (`pref_gender`,
   `roommate_gender`, `lgbtq_friendly`) and identifying columns (street address, URL, title,
-  description, post ID) never enter the demo (section 3, R-FAIR-01, R-DATA-01);
+  description, `craigslist_post_id`) never enter the demo (section 3, R-FAIR-01, R-DATA-01).
+  `listing_id` (`source:native_id`, so it contains the post's ID) is kept as internal
+  provenance (`source_listing_id`) and is never displayed;
 - keeps usable rows: inside the Boston area and not a price outlier;
 - drops `available_to` where the dates are inconsistent (end before start, a poster typo);
 - stores blank room facts as False ("not stated", R-ML-02) and keeps stated preferences

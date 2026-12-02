@@ -19,6 +19,8 @@ byte-identical run to run):
 
 This is the only module that imports ml.generator_config (the hidden preferences). The CSVs
 never carry a hidden preference, a protected trait, or scraped text (R-FAIR-01, R-DATA-01).
+They keep one internal identifier, `source_listing_id` (the snapshot's `listing_id`), for
+provenance only; it is never a model feature and never displayed.
 """
 
 import argparse
@@ -864,8 +866,13 @@ def data_card(report: Report) -> str:
         "  outcomes are generated. Listings built from real rooms show \"Synthetic · real room facts\".",
         "- **No protected traits** are stored or generated (section 3). People have first names only.",
         "  Emails are fictional demo addresses.",
-        "- **No scraped text.** The CSVs and this card carry no street address, URL, title, original",
-        "  description or post ID (R-DATA-01). Each room gets a description built from its facts.",
+        "- **No scraped text.** The CSVs and this card carry no street address, URL, title or original",
+        "  description (R-DATA-01). Each room gets a description built from its facts.",
+        "- **One internal identifier is kept.** `listings.csv` has `source_listing_id`: the snapshot's",
+        "  `listing_id` (`source:native_id`), which contains the scraped post's ID. It is there only to",
+        "  trace a pool room back to its snapshot row (and to keep a room out of its own price",
+        "  comparables). It is never a model feature and never displayed in the app (R-DATA-01).",
+        "  Synthetic top-ups have none.",
         "- **Hidden preferences** are in `ml/generator_config.py`. Only the generator imports it, and",
         "  no CSV column carries them (persona, tolerances, clusters). The models must recover them",
         "  from swipes alone.",
