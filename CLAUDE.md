@@ -137,6 +137,10 @@ other dependencies without asking.
   when it was frozen, so the live file will keep changing; the build uses only the snapshot, so
   training results are reproducible. Put the path in `config.py` (`LISTINGS_SNAPSHOT`). To use
   newer data, the team makes a new dated snapshot; never point the code at `data/processed/`.
+- **The snapshot is not in git** (decided 2026-12-02: the repo is public and the file holds
+  scraped addresses and post text). Teammates get it from the data teammate, put it in
+  `demo/data_frozen/`, and check its SHA-256 against `FROZEN.md` (`config.LISTINGS_SNAPSHOT_SHA256`).
+  The same applies to `data/interim/`, `data/processed/` and `data/reference/zcta_lookup_cache.json`.
 - **The snapshot has 983 rows**: about 520 active (university-portal and Craigslist listings live
   on 2026-12-01) and about 460 past listings from Internet Archive snapshots, mostly 2023–2025.
   After the usable filter below: 905 rows, 443 of them active with a price. Code must still work

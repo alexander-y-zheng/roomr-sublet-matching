@@ -80,3 +80,20 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   5. Review and merge `feat/step-1-core` into `main` (open a pull request on GitHub).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 · Step 1 follow-up: scraped data removed from git
+- Prompt (summary): Gitignore the scraped data tables, then ignore all scraped data and rewrite
+  the history.
+- What was built or changed (files): `.gitignore` now excludes `data/interim/`,
+  `data/processed/`, `demo/data_frozen/listings_*.csv` and `data/reference/zcta_lookup_cache.json`
+  (keyed by scraped listing coordinates). The files stay on disk. History of `main` and
+  `feat/step-1-core` rewritten with `git filter-branch` so no commit contains them; both
+  branches force-pushed. CLAUDE.md section 6.1 says how teammates get the snapshot (outside git,
+  checked against the SHA-256 in FROZEN.md). Answers open question 4 above.
+- Rule or threshold changes: none.
+- Tests run and results: see the step 1 entry; rerun after the rewrite.
+- What broke and how it was fixed: nothing.
+- Open questions for the team: anyone who cloned before the rewrite must re-clone. GitHub may keep
+  old commits reachable by their SHA for a while; GitHub Support can purge them if needed.
+- Steering (team writes this):
+- Verification (team writes this):

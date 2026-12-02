@@ -41,6 +41,13 @@ desktop.ini
 # --- Project data (CLAUDE.md section 19, data/README.md) ---
 # Raw scrape stays internal: never commit it.
 data/raw/
+# All scraped data stays local (the repo is public): the parsed and processed tables and the
+# frozen snapshot contain scraped street addresses and post text, and the ZIP lookup cache is
+# keyed by scraped listing coordinates. Share them with teammates outside git.
+data/interim/
+data/processed/
+data/reference/zcta_lookup_cache.json
+demo/data_frozen/listings_*.csv
 
 # Regenerable demo artifacts
 demo/demo.db
