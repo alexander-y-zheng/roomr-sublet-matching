@@ -1,0 +1,781 @@
+# CLAUDE.md: VGP Sublet Matching Demo
+
+This file is the build spec for the demo app in `demo/`. Read it in full before writing code.
+It summarizes the team's spec sheet (`VGP_Spec_Sheet_Template_v2.docx`). When this file and
+the spec sheet disagree, follow this file and tell the team which spec section needs updating.
+
+---
+
+## 1. The product in one paragraph
+
+A verified, swipe-based sublet matching platform for Northeastern students who leave Boston for
+co-op. **Sublessors** (students leaving) list their room. **Subletters** (co-op students from
+other schools, summer interns, Northeastern students returning from co-op) look for a room. Both
+sides swipe on each other; a match happens only when both say yes. The ranking learns from each
+user's swipes. **Landlords** approve the listing and then the specific subletter. The remaining
+**roommates** also approve the subletter. Money is held on the platform until move-in. Listing is
+free; the sublessor pays a flat fee (`FEE_USD = 49`, a placeholder) only when a sublet is confirmed.
+
+The moat is the landlord side and co-op office distribution, not the app itself. The app must
+make the three-sided trust flow visible.
+
+## 2. What the demo must show (professor's requirements)
+
+1. **Three sides:** sublessor, subletter and landlord views, run side by side.
+2. **Matching:** a trained hybrid model ranks swipe decks for both sides, explains each card, and
+   visibly re-ranks as the user swipes.
+3. **Interaction:** an action in one window shows up in the other windows within about 2 seconds.
+4. **Failure scenarios:** what happens when a check fails (student check, landlord, fraud, timeouts).
+
+The headline demo is **live**: the audience's answers create a new subletter profile on the spot,
+the audience swipes, and then the team views that profile from the side of a sublessor it fits
+well and one it fits badly (section 16.1). The app must work for any answers the form allows.
+
+Allowed to skip: real verification (city records, ID, real .edu lookups) and login.
+Verification is replaced by **simulated checks** with visible pass or fail outcomes (section 10).
+
+## 3. Hard constraints (never break these)
+
+- **No LLM or AI API calls of any kind** at runtime (no Anthropic, OpenAI or other model APIs).
+  All text the app shows comes from templates, data, or user input.
+- **Runs fully offline** once installed. No network calls at runtime: no geocoding, MBTA,
+  map tiles that need keys, or scraping.
+- **No custom JavaScript components.** Swiping uses large buttons, not drag gestures.
+- **No real people.** Every user is synthetic and carries `synthetic=True` plus a visible
+  "Synthetic" badge (the live audience profile is synthetic too). Scraped listings provide room
+  facts only (see R-DATA-01).
+- **No protected traits** are stored, generated, used as model features, or shown: age,
+  gender, race, ethnicity, religion, national origin, disability, familial status, sexual
+  orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
+  `lgbtq_friendly`: do not load them into the demo database. Accessibility is a property of
+  the listing (elevator, step-free entry), never of the person.
+- **No real money, no real email or SMS.** Payments and notifications are database records.
+- **No login.** Each window picks a role from the URL and a persona from an "Acting as" dropdown.
+- **Read-only folders:** do not modify anything in `data/` or `data-scrape/` unless the team
+  explicitly asks. The demo reads the frozen snapshot in `demo/data_frozen/` (section 6.1) and
+  `data/reference/` only. Never read `data/processed/` directly, and never read `data/raw/`.
+
+## 4. Repository layout
+
+```
+final-project/
+  CLAUDE.md                     this file
+  VGP_Spec_Sheet_Template_v2.docx   spec sheet (for graders)
+  Business_Model_Team_Brief.pdf  Architecture_Brief.pdf  Demo_Brief.pdf   team briefs
+  data/                         scraped and reference data (read-only, see data/README.md)
+  data-scrape/                  scrapers (read-only, owned by the data teammate)
+  demo/                         the app (everything below is built by you, except data_frozen/)
+    data_frozen/                frozen copy of the scraped table (read-only, see FROZEN.md)
+    app.py                      entry point: reads ?role=, routes to a view
+    .streamlit/config.toml      theme
+    requirements.txt            pinned versions
+    TRACE.md                    Part D trace log (section 20)
+    core/
+      config.py                 all constants (fees, thresholds, weights, dates, form ranges)
+      db.py                     engine, session helper, WAL mode, init/reset
+      models.py                 SQLModel tables (section 8)
+      clock.py                  demo clock: now(), advance()
+      events.py                 log_event(); every state change calls this
+      verification.py           simulated checks (section 10)
+      rules.py                  business rules and red flags (section 9)
+      pricing.py                price reference from scraped listings (section 13)
+      commute.py                commute estimate (section 11.3)
+      features.py               pair features for the models (section 12.1)
+      cf.py                     item-to-item collaborative filtering (section 12.4)
+      matching.py               eligibility, hybrid scoring, ranking, reasons, watch-outs,
+                                contrast-pair picker, rule fallback
+      services.py               state transitions: swipe, match, propose, approve, sign, pay...
+    ml/
+      generator_config.py       hidden preferences (ONLY the generator imports this)
+      generate_training_data.py listings pool + synthetic users + swipes (section 12.2)
+      train.py                  trains and evaluates all models, writes the model card
+      DATA_CARD.md              how the training data was made
+      data/                     generated CSVs (synthetic)
+    models/
+      content_a.txt  content_b.txt   LightGBM boosters (subletter side, household side)
+      baseline_lr.joblib        logistic regression baselines (for the model card only)
+      cf_calibration.json       maps raw CF scores to probabilities
+      model_card.json           metrics, curve, baselines, feature importance, data source
+    seed/
+      population.py             loads the shared listings pool and background users
+      cast.py                   named personas for presets (section 15.1)
+      scenarios.py              scenario presets (section 15.4)
+      reset.py                  CLI: python -m seed.reset --scenario LIVE
+    views/
+      sublessor.py  subletter.py  landlord.py  admin.py
+      components.py             shared UI: swipe card, badges, timeline, chat
+    assets/
+      work_areas.csv            co-op work locations (name, lat, lon), hand-made
+    tests/
+      test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
+```
+
+## 5. Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Language | Python 3.11+ (3.13 is installed on this machine) | |
+| UI | Streamlit >= 1.40 | `st.query_params`, `st.fragment(run_every=...)`, `st.chat_message` |
+| Database | SQLite via SQLModel | file `demo/demo.db`, WAL mode, `check_same_thread=False` |
+| Content model | LightGBM (`lightgbm`) | gradient-boosted trees with monotone constraints; per-card contributions via `pred_contrib=True` |
+| Collaborative filtering | numpy (+ scikit-learn utilities) | item-to-item cosine similarity; no extra package |
+| Baseline | scikit-learn logistic regression | reported on the model card, not used to rank |
+| Fake data | Faker with a fixed seed (`SEED = 4604`) | |
+| Tests | pytest | test names carry Part C IDs |
+
+Pin exact versions in `requirements.txt` when you first install. If `lightgbm` will not install
+on this machine, stop and tell the team; do not swap in another library on your own. Do not add
+other dependencies without asking.
+
+## 6. Data sources
+
+### 6.1 Scraped listings (real room facts)
+- **File: `demo/data_frozen/listings_2026-12-01.csv`**, a frozen, exact copy of
+  `data/processed/listings.csv` (983 rows, SHA-256 in `demo/data_frozen/FROZEN.md`). Columns are
+  explained in `demo/data_frozen/data_dictionary_2026-12-01.csv`. The scrapers were still running
+  when it was frozen, so the live file will keep changing; the build uses only the snapshot, so
+  training results are reproducible. Put the path in `config.py` (`LISTINGS_SNAPSHOT`). To use
+  newer data, the team makes a new dated snapshot; never point the code at `data/processed/`.
+- **The snapshot has 983 rows**: about 520 active (university-portal and Craigslist listings live
+  on 2026-12-01) and about 460 past listings from Internet Archive snapshots, mostly 2023–2025.
+  After the usable filter below: 905 rows, 443 of them active with a price. Code must still work
+  with any row count.
+- Read `zip` as a string (`dtype={"zip": str}`) so leading zeros are kept.
+- **Fill missing neighborhoods.** About 258 active Craigslist rows have a blank `neighborhood`.
+  Fill it with the most common neighborhood among labeled rows with the same ZIP, otherwise
+  `city`, and set `neighborhood_filled=True`. Collaborative filtering reasons ("Because you liked
+  the room in Brighton") and the generator's neighborhood clusters need a name on every room.
+- **Usable rows:** keep only `in_boston_area == True` (within 15 mi of downtown; Craigslist also
+  returns NY / NH / far-suburb posts) and `price_outlier == False`. Rows with
+  `dates_inconsistent == True` have an end date before the start date (poster typo): use
+  `available_from` only, or drop them.
+- Use these columns: `listing_id`, `price_low`, `price_basis`, `room_type`, `beds`, `baths`,
+  `available_from`, `available_to`, `neighborhood`, `zip`, `lat`, `lon`, `furnished`,
+  `laundry_in_unit`, `private_bath`, `elevator`, `wheelchair_accessible`, `parking`,
+  `air_conditioning`, `pets_text`, `pref_no_smoking`, `pref_quiet`, `pref_clean`,
+  `pref_no_parties`, `landlord_approval_required`, `nearest_mbta_station`,
+  `nearest_mbta_walk_min_est`, `dist_northeastern_mi`, `seen_date`, `zori_zip_month`, `is_active`,
+  `in_boston_area`, `price_outlier`, `dates_inconsistent`.
+- `price_low` is monthly. Craigslist weekly or daily prices have already been converted
+  (`rent_period` and `price_listed` keep the original). Past listings carry past prices; use
+  `seen_date` with `zori_zip_month` to adjust.
+- Use stated sublessor preferences (`pref_no_smoking`, `pref_quiet`, `pref_clean`,
+  `pref_no_parties`, `pets_text`) to seed that listing's household answers. Fill blanks from the
+  synthetic distributions. Blank means "not stated", not "no".
+- **Never show** `address_street`, `url`, `title`, `description` or `craigslist_post_id` in the
+  app (R-DATA-01). Show neighborhood, facts, and a generated description instead.
+
+### 6.2 Reference data
+- `data/reference/mbta_stations.csv` (stop_id, name, lat, lon, municipality, modes)
+- `data/reference/campuses.csv` (campus_key, name, lat, lon)
+- `data/reference/zcta_centroids.csv` (zip, lat, lon)
+- `data/reference/zori_boston.csv` (zip, month, zori): Zillow rent index, used to adjust old prices
+- `demo/assets/work_areas.csv`: create it with about 10 co-op work areas and approximate
+  coordinates: Kendall Square, Longwood Medical Area, Seaport, Back Bay, Downtown/Financial
+  District, Fenway, Harvard Square, Davis Square, Northeastern campus, Waltham.
+
+### 6.3 Synthetic data (Claude-generated, approved by the professor)
+- Generated by **scripts** (`ml/generate_training_data.py`, `seed/population.py`), never typed
+  by hand, so it can be regenerated and explained. Fixed seed.
+- **One shared listings pool.** The generator builds a pool of 200 real, active scraped rooms
+  (section 12.2, step 1), with synthetic listings only as a top-up if the coverage test needs
+  them, and writes `ml/data/listings.csv`. The rooms are real; their sublessors, households and
+  any adjusted dates are generated. The demo database loads **the same pool**, so
+  collaborative filtering has swipe history on the rooms people actually see in the demo.
+- Every synthetic row has `synthetic=True`. `ml/DATA_CARD.md` documents how it was made.
+
+## 7. Domain model
+
+**Sides:** sublessor (with a household of remaining roommates), subletter, landlord. Staff is
+the admin persona that reviews flags and runs Demo Control.
+
+**Profile questions** (fixed answers only; free text is display-only and never a model input):
+
+| Key | Answers | Who answers |
+|---|---|---|
+| `bedtime` | `before_11`, `11_to_1`, `after_1` | subletter; household |
+| `cleanliness` | `relaxed`, `average`, `very_tidy` | subletter; household |
+| `guests` | `rarely`, `sometimes`, `often` | subletter; household |
+| `noise` | `quiet`, `some_noise`, `lively` | subletter; household |
+| `smoking` | `no`, `outside_only`, `yes` | subletter; household (`household_smoking_ok`: yes/no) |
+| `pets` | subletter: `none`, `has_pet`; household: `no_pets`, `pets_ok` | both |
+
+**Subletter request:** period, max monthly budget, work area, needs (furnished: yes/no/any;
+private bath preferred; step-free or elevator needed), optional free text.
+
+**Live audience profile** (section 14.3): created on stage through a constrained form so every
+possible answer still has rooms to show:
+- First name: picked from a fixed list (`AUDIENCE_NAMES = Jamie, Robin, Casey, Morgan, Avery,
+  Quinn, Rowan, Skyler`), never typed.
+- Email: prefilled `audience.demo@bu.edu`; the driver may first type a non-school address to show
+  the failed check.
+- Period: dropdown of `CO_OP_PERIODS` = Jan 4 to Jun 26, 2027; May 10 to Aug 20, 2027;
+  Jul 6 to Dec 18, 2027.
+- Budget: slider from `BUDGET_MIN = 1000` to `BUDGET_MAX = 2200` in steps of 50.
+- Work area: dropdown from `work_areas.csv`. Habit answers: the fixed answers above.
+- The profile is stored with `is_audience=True` and `synthetic=True`.
+
+**State machines** (every transition goes through `core/services.py` and writes an event):
+
+- User verification: `unverified -> verified` or `failed` (retries counted) `-> locked` after 3 fails.
+- Listing: `draft -> pending_landlord -> live -> on_hold -> filled`;
+  side states `rejected` (landlord said no), `blocked` (landlord account not verified),
+  `flagged` (red flag, hidden from decks), `removed` (staff confirmed fraud),
+  `landlord_no_response` (listing approval timed out, sublessor can resend).
+- Match (after a mutual like): `matched -> proposed -> roommates_approved -> landlord_pending
+  -> landlord_approved -> signed -> paid -> moved_in -> completed`; or `cancelled` with
+  `cancel_reason` in {`roommate_rejected`, `landlord_rejected`, `landlord_timeout`,
+  `withdrawn`, `fraud`}.
+- Payment (simulated): at signing the subletter pays first month + deposit -> `held`.
+  Move-in confirmed -> first month `released_to_sublessor`. Move-out check passed -> deposit
+  `returned_to_subletter`. (A dispute path to staff is optional, only if time allows.)
+
+## 8. Database schema (SQLModel)
+
+| Table | Key columns |
+|---|---|
+| `user` | id, role, display_name (first name only), email, school, verification_status, verify_tries, synthetic, is_audience, persona_key |
+| `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`) |
+| `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, status, flag_reasons (JSON), price_reference (JSON), synthetic |
+| `household` | listing_id, roommate_names (JSON, fictional first names), bedtime, cleanliness, guests, noise, smoking_ok, pets_ok |
+| `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active |
+| `profile_answer` | user_id, question, answer |
+| `swipe` | id, from_user_id, to_user_id, listing_id, target_detail (nullable), note (<= 140 chars), liked (bool), pass_reason (nullable), score_at_time, content_score, cf_score, cf_weight, model_mode (`hybrid`/`content`/`rules`), created_at |
+| `match` | id, listing_id, sublessor_id, subletter_id, status, cancel_reason, created_at, updated_at |
+| `approval` | id, match_id or listing_id, approver_kind (`roommate`/`landlord`), approver_name, decision (`pending`/`approved`/`rejected`), reason, requested_at, reminded_at, decided_at |
+| `agreement` | match_id, rent, deposit, fee, start_date, end_date, landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
+| `payment` | match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
+| `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
+| `staff_item` | id, kind (`listing_flag`/`message_flag`), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
+| `outcome` | match_id, worked_out (bool), answered_by |
+| `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
+| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
+
+All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
+
+## 9. Business rules (Rule IDs)
+
+These IDs match spec sheet section B5 and Part C (the spec's older IDs R-AI-01 and R-PERF-02
+are retired: their content now lives in R-ML-01). Put the logic in `core/rules.py`,
+`core/matching.py` or `core/services.py`; reference the ID in a comment next to the code that
+enforces it.
+
+| ID | Rule |
+|---|---|
+| R-TRUST-01 | A listing goes live only after a **verified** landlord account approves it. Unverified landlord means status `blocked` with a reason. |
+| R-TRUST-02 | Both students pass the simulated school-email check before they can list, swipe or like. 3 failed tries locks the account. |
+| R-TRUST-03 | The landlord approves the **specific subletter** before the agreement can be signed. Reminder at `LANDLORD_REMINDER_HOURS = 48`, expiry at `LANDLORD_TIMEOUT_HOURS = 72`: the match is cancelled (`landlord_timeout`) and the listing returns to `live`. The same timings apply to listing approval (expiry sets `landlord_no_response`). |
+| R-ROOM-01 | All remaining roommates approve the subletter before the request goes to the landlord. Any rejection cancels the match (`roommate_rejected`). |
+| R-PAY-01 | Deposits and rent are paid only on the platform. Text asking for off-platform payment is flagged (section 13.2). |
+| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). |
+| R-HOLD-01 | One active deal per listing and per subletter. A listing is `on_hold` from landlord approval of a subletter until the deal completes or is cancelled. Proposing on a held listing, or signing a second deal, is refused with a clear message. |
+| R-MATCH-01 | A match exists only after a mutual like (in either order). A one-sided like never opens a chat and the liker never sees a rejection. |
+| R-FAIR-01 | Matching uses only the fixed answers, dates, price, commute, listing features and swipe history. No protected traits anywhere (section 3). |
+| R-PRIV-01 | Before a match: first name, school, dates, answers, note and a verified badge only. No last name, email or address. Exact address (generated, fictional) appears only on the signed agreement. |
+| R-ML-01 | Models rank only pairs that passed eligibility (section 11.1). If a model is off or fails to load, fall back (hybrid -> content -> rules) and show a label saying which mode is ranking. |
+| R-ML-02 | Every reason and watch-out on a card is built only from facts in the data (commute minutes, answers, prices, dates, the user's own likes). Never invent one. |
+| R-ML-03 | Collaborative filtering uses only swipe history. Its weight grows with the user's own swipes (`w = n / (n + CF_K)`, `CF_K = 10`) and is zero for a room with no swipe history. The household side uses the content model only. |
+| R-PRICE-01 | The suggested price is advice only; the sublessor sets the rent. |
+| R-DATA-01 | Scraped data supplies room facts only. Never display street address, URL, title, original description or post ID. |
+| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. |
+| R-LOG-01 | Every state change writes an `event`. Dashboard metrics are computed only from events. |
+| R-UX-01 | Every failed check or refusal tells the user what happened and what they can do next. |
+
+## 10. Simulated checks (`core/verification.py`)
+
+Each check returns `CheckResult(status: "pass" | "fail" | "pending", reason: str, next_step: str)`
+and is shown in the UI with a "Simulated check" badge. Outcomes are deterministic: driven by data
+and Demo Control switches, never random.
+
+| Check | Pass | Fail |
+|---|---|---|
+| `check_student_email(email)` | ends with `.edu` and `force_fail_student_check` is off | otherwise. Increments `verify_tries`; locks at 3 |
+| `check_landlord_account(landlord)` | `account_verified` is True | False -> listing `blocked` |
+| `landlord_decision(landlord)` | `demo_response` is `approve` (the landlord window can still click either button) | `reject` -> rejected with reason; `none` -> stays pending until timeout |
+
+Non-school demo emails use the reserved domain `example.com`.
+
+## 11. Matching pipeline (`core/matching.py`)
+
+### 11.1 Eligibility (rules, before any model)
+A (listing, subletter) pair is eligible only if all of these hold:
+- listing `status == live` (not flagged, held, rejected or blocked) and its landlord is verified;
+- subletter is verified, has an active request, and has no deal in `landlord_approved` or later;
+- date overlap covers at least `MIN_OVERLAP_FRAC = 0.6` of the subletter's requested days
+  (below 1.0 shows a yellow "partial date overlap" warning on the card);
+- `rent <= budget`;
+- step-free or elevator need, if set, is met by the listing;
+- the subletter has not already swiped on that listing (for the subletter deck) and the household
+  has not already swiped on that subletter (for the sublessor deck).
+
+### 11.2 Scoring
+- **Subletter side (does the subletter like this room?):**
+  `pA = (1 - w) * pA_content + w * p_cf`, with `w = n / (n + CF_K)` where `n` is the number of
+  swipes this subletter has made, and `w = 0` for a listing with no swipe history (R-ML-03).
+- **Household side (does the household like this subletter?):** `pB = pB_content`.
+- `match_score = sqrt(pA * pB)`. Displayed as "{round(100 * match_score)}% match".
+- **Fallbacks (R-ML-01):** if CF is unavailable, `w = 0` (mode `content`). If the LightGBM models
+  are missing or fail, use the rule score (mode `rules`). The current mode is shown on every deck:
+  "Ranked by: hybrid model", "content model", or "rules (model unavailable)".
+- **Rule score:** `0.35 * date_overlap_frac + 0.25 * price_fit + 0.20 * commute_fit +
+  0.20 * habit_match`, each scaled 0 to 1 (weights live in `config.py`).
+
+### 11.3 Commute estimate (`core/commute.py`)
+Straight-line based and always labeled "estimate":
+- distance from listing to work area <= 1.0 mi: walking, 20 min per mile;
+- otherwise: walk to the nearest MBTA station (26 min per straight-line mile, the same constant
+  the scraped data uses) + 5 min wait + 4 min per straight-line mile from that station to the
+  work area. Clamp to 5–90 minutes.
+
+### 11.4 Decks
+- **Subletter deck:** one large card at a time, best `match_score` first, with **✕ Pass** and
+  **♥ Like** buttons. Like can target the whole card or one detail chip (for example "In-unit
+  laundry") with an optional note. Pass shows optional reason chips (too far / too expensive /
+  wrong dates / roommates / other) and can be skipped. **After every swipe, the remaining cards
+  are re-scored and re-ordered.** A counter shows "Learning from your swipes: n" and the current
+  CF weight as a small bar.
+- **Sublessor deck:** the same card style for subletters, ranked by `match_score` for that
+  listing, plus a **Likes you** tab sorted the same way.
+- **Top pick:** the highest-scoring eligible card per user per demo-clock day, highlighted.
+- **Audience spotlight (demo mode):** when `audience_user_id` is set, the sublessor window shows a
+  pinned "Audience profile" card above its deck with that profile's match % and its rank in this
+  household's list ("Ranked #37 of 52 for this room"), so the audience can find it whatever its rank.
+
+### 11.5 Reasons and watch-outs (R-ML-02)
+- **Content contributions:** LightGBM `pred_contrib=True` gives each feature's contribution to
+  the card's score. Take the top 2–3 positive contributions that have a template:
+  `bedtime_match` -> "Same bedtime"; `commute_min` -> "{n} min to {work_area}";
+  `price_ratio` -> "${budget - rent} under budget"; `date_overlap_frac` -> "Covers your dates" or
+  "Covers {pct}% of your dates"; `cleanliness_match` -> "Both {answer}".
+- **CF reason:** when `w >= 0.2` and the CF contribution `w * (p_cf - pA_content)` is positive,
+  add "Because you liked the room in {neighborhood}" using the liked listing with the highest
+  similarity to this card.
+- **Watch-outs:** the 1–2 most negative contributions, shown as amber chips:
+  "Different bedtimes ({theirs} vs {yours})", "{n} min commute", "Smoking conflict",
+  "No pets allowed", "Only covers {pct}% of your dates", "Near the top of your budget".
+- In rule mode, use the largest and smallest rule-score components instead.
+- Join reasons with " · ". Commute always appears as a fact, either as a reason or a watch-out.
+
+### 11.6 Contrast-pair picker (`pick_contrast_pair(subletter_id)`)
+Used after the live audience profile is created. Among listings eligible for that subletter:
+- **A (strong match):** highest `match_score`.
+- **B (weak match):** lowest `match_score` among the rest, still eligible (so the profile appears
+  on B's side).
+- Require `score(A) - score(B) >= CONTRAST_MIN_GAP = 0.30`; if no pair reaches it, return the
+  pair with the largest gap and a warning.
+- Saves `contrast_a_listing` and `contrast_b_listing`, sets the sublessor window's suggested
+  persona to A's sublessor, and sets the landlord window's suggested persona to A's landlord.
+
+## 12. The models
+
+### 12.1 Features (`core/features.py`, one function used by training AND the app)
+`date_overlap_frac`, `coverage_frac` (share of the listing's dates covered),
+`price_ratio` (rent / budget), `commute_min`, `bedtime_match`, `cleanliness_diff`,
+`guests_diff`, `noise_diff` (ordinal distance 0–2), `smoking_conflict`, `pets_conflict`,
+`furnished_match`, `private_bath_match`, `laundry_in_unit`, `note_present` (household side only).
+Assert in a test that no protected attribute appears in any feature list (RT-FAIR-01).
+Neighborhood is **not** a content feature; it only enters through collaborative filtering
+(see the limitation in section 12.6).
+
+### 12.2 Training data generator (`ml/generate_training_data.py`)
+1. **Listings pool: 200 active scraped rooms** (team decision, 2026-12-01). `POOL_SIZE = 200`.
+   - **Candidates:** usable rows (section 6.1) with `is_active == True`,
+     `room_type == "private_room"`, a `price_low`, and `price_low <= BUDGET_MAX` (a room above the
+     highest budget can never be eligible). Drop rows whose `possible_duplicate_of` points at
+     another candidate. In the snapshot that leaves 352 candidates.
+   - **Dates: keep real dates where they fit, re-date the rest.** For each candidate, measure
+     how much of each `CO_OP_PERIOD` its real dates cover (ignore `available_to` when
+     `dates_inconsistent` is True; a blank `available_to` means open-ended).
+     - Covers at least `MIN_OVERLAP_FRAC` of one or more periods, with a known end date: keep
+       the real dates and assign the period it covers best.
+     - Open-ended (no end date) and available by a period's start: keep the real start, set the
+       end to that period's end, and assign the period that needs rooms most.
+     - Otherwise: assign the period that needs rooms most and set the dates to that period
+       (start up to 7 days earlier, end up to 7 days later, from the seed), with
+       `dates_adjusted=True`.
+     In the snapshot, about 179 rooms with a known end date fit spring (Jan to Jun 2027), about
+     106 fit summer, and only 2 fit fall, so most fall rooms will be re-dated. That is expected.
+     Say so in the data card and on the model card. Never show adjusted dates as the poster's own.
+   - **Sample 200 with the fixed seed, stratified so that:** each period gets 65 to 70 rooms;
+     each period has at least 12 rooms at $1,000 or less and at least 15 between $1,000 and
+     $1,400 (the bottom of the budget slider is where the coverage test is tightest); both sources
+     (Craigslist and portals) are represented; and no neighborhood is more than 15% of the pool.
+     If a constraint can't be met from real rows, meet as many as possible and report which.
+   - **Keep real facts:** price, location, room facts and stated preferences come from the row.
+     Each pool listing stores `source = "scraped"`, `source_listing_id`, `dates_adjusted` and
+     `neighborhood_filled`, and gets a generated description, never the scraped text (R-DATA-01).
+   - **Synthetic top-up only if needed:** if the coverage test (section 16.3) fails with the 200
+     real rooms, add the fewest synthetic listings that make it pass (sampled from the scraped
+     distributions, `source = "synthetic"`, `synthetic=True`). Do not remove real rooms to make
+     room for them.
+   - **Data card reports:** snapshot file and hash, candidate count, real rooms in the pool,
+     rooms per period, how many dates were adjusted per period, and synthetic top-ups.
+   - The price reference (section 13.1) uses **all** usable rows in the snapshot, active and
+     past, not only the pool.
+2. **Households:** seeded from scraped stated preferences (section 6.1), blanks filled from
+   distributions (for example, more `11_to_1` and `after_1` bedtimes than `before_11`).
+3. **Subletters (about 300):** periods from `CO_OP_PERIODS` with a few days of jitter; budgets
+   around the rent distribution; weighted work areas; answers from the same distributions.
+4. **Hidden preferences** (in `ml/generator_config.py`, realistic and non-linear, so trees and
+   CF have something real to learn):
+   - persona types (`commute_focused`, `budget_focused`, `lifestyle_focused`) with different weights;
+   - a commute tolerance per person (utility flat until 20–40 minutes, then dropping steeply);
+   - a price cliff above about 90% of budget;
+   - dealbreakers (a smoking conflict is a hard no for most non-smokers; some people avoid pets);
+   - an interaction (bedtime mismatch hurts more when the household is `lively`);
+   - **neighborhood taste clusters**: each person leans toward one cluster of neighborhoods
+     built from the pool's actual neighborhoods (for example Allston/Brighton/Brookline,
+     Cambridge/Somerville/Medford, Fenway/Mission Hill/Symphony/Roxbury, Back Bay/South End/
+     Downtown/Jamaica Plain). List the clusters in `generator_config.py` and the data card.
+     The content model cannot see this; only swipe history reveals it. This stands in for real
+     tastes our questions don't capture (feel of the area, building style, photos).
+   - plus per-person jitter and logistic noise.
+5. **Swipes:** each subletter sees up to 30 eligible listings and likes or passes. Each household
+   reviews the subletters who liked it, plus a few others, and likes or passes.
+6. **Outcomes:** for mutual likes, decide `worked_out` from habit match plus noise.
+7. Write `ml/data/listings.csv`, `ml/data/users.csv`, `ml/data/swipes.csv` (about 9,000 subletter
+   swipes plus household swipes), all with `synthetic=True`.
+8. **Only the generator imports `generator_config.py`.** The models must recover the preferences
+   without seeing them.
+
+### 12.3 Content models (`ml/train.py`)
+- Model A (subletter side) and Model B (household side): `lightgbm.LGBMClassifier`, small trees
+  (`num_leaves=15`, `min_child_samples=30`, `learning_rate=0.05`, up to 400 trees with early
+  stopping on a validation split).
+- **Monotone constraints** so the model can never prefer a worse fact: +1 for `date_overlap_frac`,
+  `coverage_frac`, `bedtime_match`, `furnished_match`, `private_bath_match`, `laundry_in_unit`,
+  `note_present`; -1 for `price_ratio`, `commute_min`, `cleanliness_diff`, `guests_diff`,
+  `noise_diff`, `smoking_conflict`, `pets_conflict`.
+- Also train logistic regression on the same features as a **baseline** for the model card.
+- Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
+
+### 12.4 Collaborative filtering (`core/cf.py`)
+- Build a subletter-by-listing matrix from swipes: like = 1, pass = -1, not shown = 0.
+- Item-to-item similarity: cosine similarity between listing columns, shrunk by co-swipe count
+  (`sim * n_co / (n_co + CF_SHRINK)`, `CF_SHRINK = 5`).
+- Raw CF score for user u and listing j: similarity-weighted average of u's likes minus
+  `CF_PASS_WEIGHT = 0.5` times the same for u's passes, over listings u has swiped.
+- Convert raw scores to `p_cf` with the calibration fitted in training (`models/cf_calibration.json`).
+- The app builds the matrix from the training swipes plus every swipe in the demo database, and
+  rebuilds it after each swipe (the pool is small, so this is fast). New swipes therefore affect
+  the next card immediately.
+
+### 12.5 Evaluation and the model card
+- Split by person: `GroupShuffleSplit` 80/20 by subletter (and by listing for model B), so test
+  people are never seen in training.
+- **Comparison table** on held-out users: ROC AUC and precision@5 (of mutual likes) for random
+  order, rule score, logistic regression, LightGBM content model, and hybrid after 10 swipes.
+- **Learning curve:** for each held-out subletter, reveal their first k swipes (k = 0, 5, 10, 15)
+  as history and rank the rest. Report precision@5 of subletter likes for content-only, CF-only
+  and hybrid at each k. Expected shape: CF-only starts near random, content-only stays flat, hybrid
+  starts equal to content and pulls ahead. If the results do not show that, tell the team; do not
+  tune the generator to force it.
+- Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
+  the curve, LightGBM feature importance. Print (do not save to the app) a comparison of learned
+  effects against the hidden preferences.
+- Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 at least as good as
+  content-only at k = 10.
+
+### 12.6 Known limitation (say this if asked)
+Collaborative filtering learns neighborhood tastes from swipes. In a real launch, neighborhood
+preference can act as a proxy for protected traits, so a real product would monitor CF effects
+by neighborhood and cap CF's weight. In the demo all data is synthetic, and the content model has
+no neighborhood feature.
+
+### 12.7 Retrain (optional, scenario S14)
+An admin button retrains the content models on the generated swipes plus demo swipes, then
+updates the model card. CF already updates after every swipe without retraining.
+
+## 13. Price reference and red flags
+
+### 13.1 Price reference (`core/pricing.py`)
+- Comparables: all usable rows in the frozen snapshot (active and past, not only the pool) with
+  a price and the same `room_type` (per-room prices for
+  rooms, whole-listing prices for entire units, using `price_basis`).
+- Adjust older captures to today's level: `price * zori(latest month, zip) / zori(seen month, zip)`
+  when both values exist.
+- Group by neighborhood, then ZIP, then within 1 mile. Need at least `MIN_COMPS = 5`, otherwise
+  widen to all of Boston for that room type. Show "Similar rooms in {area}: median ${x} (from
+  {n} listings)" and add "(small sample)" when n < 10.
+
+### 13.2 Red flags (`core/rules.py`, R-FLAG-01)
+- `PRICE_LOW`: rent < `0.6 * median` -> "Price is {pct}% below the neighborhood median."
+- `OFF_PLATFORM`: case-insensitive patterns in listing text, like notes and chat messages:
+  venmo, zelle, cash app / cashapp, wire transfer, western union, gift card, paypal friends,
+  bitcoin / crypto, "send (the) deposit", "deposit first", "pay before (the) tour".
+- A flagged listing goes to `flagged`, disappears from all decks, and opens a `staff_item`.
+  Staff can **Clear** (back to live) or **Confirm fraud** (`removed`, events logged).
+- A flagged message is still shown, with a warning banner on the recipient's side:
+  "Only deposits paid here are protected. Never pay outside the platform." A `staff_item` opens.
+
+## 14. The app
+
+### 14.1 Windows and live refresh
+- One app; the role comes from the URL: `?role=sublessor`, `?role=subletter`, `?role=landlord`,
+  `?role=admin`. A sidebar "Acting as" dropdown picks the persona for that role. After a scenario
+  loads, or the contrast pair is picked, it defaults to the suggested persona.
+- In the sublessor window, when a contrast pair exists, two sidebar buttons switch instantly:
+  **View as strong match (A)** and **View as weak match (B)**.
+- Shared state lives only in SQLite. `st.session_state` holds form drafts only.
+- Panels that show other people's actions (queues, likes, matches, chat, status timelines,
+  the audience spotlight) are wrapped in `@st.fragment(run_every="2s")`. Forms and the swipe
+  card being acted on are not inside refreshing fragments.
+- Every preset form has a **Fill demo values** button so drivers don't type during the demo.
+- Every screen shows the current scenario name, demo-clock time and ranking mode in a slim top bar.
+
+### 14.2 Sublessor view
+Sign-up (school email check) -> create listing (facts, dates, rent with suggested price) ->
+household answers and roommate first names -> status card (pending, live, blocked, rejected,
+no response with **Resend**) -> **Swipe subletters** deck (with the audience spotlight in demo
+mode) -> **Likes you** -> matches with chat -> **Propose sublet** -> roommate approvals (simulated
+buttons, one per roommate) -> agreement (**Sign**) -> **Room checked** at move-out -> outcome question.
+
+### 14.3 Subletter view
+- **New audience profile** form (section 7): name from the list, email, period, budget slider,
+  work area, habit answers, needs. Submitting runs the school-email check.
+- **Swipe** deck (section 11.4) with match %, reasons, watch-outs, partial-overlap warning, the
+  learning counter and the ranking-mode label.
+- **Likes you** (sublessors who liked this profile) -> matches with chat -> agreement (**Sign**,
+  **Pay first month + deposit (simulated)**) -> **Confirm move-in** -> outcome question.
+- No-match state: widen budget or commute, or **Join waitlist**, with an alert when a new eligible
+  listing goes live.
+
+### 14.4 Landlord view
+Account badge (verified or not) -> approval queue with two kinds of item: **listing** and
+**subletter for unit**. **Approve**, or **Reject** with a reason picked from a list
+(lease doesn't allow subletting / unit not available / subletter doesn't meet requirements /
+other). List of units and their current deals.
+
+### 14.5 Admin view (Demo Control)
+- **Scenario loader**: dropdown + **Load** (resets the database, section 15.4).
+- **Live controls**: **Pick contrast pair** for the audience profile (shows "A: {name}, {x}% ·
+  B: {name}, {y}%" and a warning if the gap is small); **Show ranking before/after swipes**
+  (side-by-side top 5 at 0 swipes and now).
+- **Demo clock**: current time, buttons for +1 day, +72 hours, jump to move-in, jump to move-out.
+- **Switches**: ranking mode (hybrid / content / rules); force the student check to fail.
+- **Staff review queue**: flagged listings and messages, **Clear** / **Confirm fraud**.
+- **Dashboard** (events only): listings filled before move-out, median days from listing to
+  signed agreement, funnel (signed up -> verified -> listing live -> swiped -> matched ->
+  proposed -> approved -> signed), drop-off reasons (failed checks, landlord rejections,
+  timeouts, roommate rejections, one-sided likes).
+- **Model card**: data source (synthetic), row counts, the comparison table, the learning-curve
+  chart, top factors, **Retrain content model** (optional).
+- **Add listing** helper (used in F10).
+
+### 14.6 Look and feel
+Clean and simple. Streamlit theme in `.streamlit/config.toml`. The swipe card should be large and
+readable from the back of a room (big match %, short reasons, big buttons). Consistent badges:
+"Synthetic", "Simulated check", "Verified", status colors (green pass, amber pending or
+warning, red fail). No photos: use a neutral placeholder block with the neighborhood name.
+
+## 15. Demo data and scenarios
+
+### 15.1 Named cast for presets (`seed/cast.py`, all fictional, all synthetic)
+| Persona | Role | Facts |
+|---|---|---|
+| Maya | sublessor | maya.demo@northeastern.edu; private room in a 3BR in Mission Hill, $1,150, 2027-01-02 to 2027-06-30; roommates Priya and Sam; household `11_to_1`, `very_tidy`, `sometimes`, `quiet`, no smoking, no pets |
+| Leo | subletter | leo.demo@drexel.edu; Kendall Square, 2027-01-03 to 2027-06-30; budget $1,300; answers match Maya's household; note "Quiet, tidy, on co-op at a biotech." |
+| Jordan | subletter | jordan.demo@bu.edu; also fits Maya's room but scores lower than Leo |
+| Taylor | subletter | taylor.demo@tufts.edu; Back Bay work area, $700 budget (no matches) |
+| Alex | subletter | alex@example.com (fails the student check) |
+| Riley | sublessor | riley.demo@suffolk.edu; the planted scam: Back Bay studio at $650 with "Zelle the deposit to hold it" |
+| Chris | sublessor | chris.demo@bc.edu; listing under an unverified landlord |
+| Northline Properties | landlord | verified; manages Maya's unit and the four opener listings |
+| Harbor Gate Rentals | landlord | verified; manages most background units |
+| Quick Keys Management | landlord | **not** verified; manages Chris's unit |
+
+### 15.2 Background population (`seed/population.py`)
+Loads the shared 200-room listings pool, all live except about 15 shown as filled or pending for
+realism (picked from periods and price bands with rooms to spare; the coverage test counts live
+rooms only), each with a generated sublessor and household, and about 60 background subletters
+taken from the generated users, with their swipes, so decks look real and CF has history.
+Demo clock starts at `2026-12-08 09:00`.
+
+### 15.3 Live opener listings
+Four listings managed by Northline Properties start as `pending_landlord`, spread across
+neighborhoods, prices and household habits. One of them has the note "Lease requires owner
+consent; not confirmed" so the landlord can reject it on stage.
+
+### 15.4 Scenario presets (`seed/scenarios.py`)
+`load_scenario(name)` resets the database to the base seed, applies the preset state, sets
+`setting.scenario` and the suggested personas. Each preset must load in under 2 seconds.
+
+| Name | Starting state | Suggested personas (sublessor / subletter / landlord) |
+|---|---|---|
+| `LIVE` | Base pool live, the four opener listings pending, no audience profile yet | — / New audience profile / Northline |
+| `LIVE_BACKUP` | Like `LIVE` after the opener, with a ready audience profile ("Quinn"), 8 swipes made, and the contrast pair picked | A's sublessor / Quinn / A's landlord |
+| `MAIN` | Maya and Leo not signed up yet; forms prefilled by **Fill demo values** (scripted rehearsal and backup) | Maya / Leo / Northline |
+| `AFTER_MATCH` | Maya and Leo matched, chat open (for jumping ahead) | Maya / Leo / Northline |
+| `F1_STUDENT_FAIL` | Alex not signed up | — / Alex / — |
+| `F2_LANDLORD_REJECTS_LISTING` | Maya's listing `pending_landlord` | Maya / — / Northline |
+| `F3_LANDLORD_TIMEOUT` | Maya and Leo at `landlord_pending`, requested at clock time | Maya / Leo / Northline (`demo_response = none`) |
+| `F4_SCAM_LISTING` | Riley's listing flagged, staff item open | Riley / Leo / — |
+| `F5_SCAM_MESSAGE` | Leo matched with Riley's second (unflagged) listing, chat open | Riley / Leo / — |
+| `F6_UNVERIFIED_LANDLORD` | Chris's listing submitted under Quick Keys | Chris / — / Quick Keys |
+| `F7_ROOMMATE_REJECTS` | Maya and Leo `proposed`, roommate approvals pending | Maya / Leo / — |
+| `F8_DOUBLE_BOOKING` | Maya's listing `on_hold` for Leo; Jordan matched with Maya earlier; Leo also matched with a second listing | Maya / Jordan, then Leo / — |
+| `F9_ONE_SIDED` | Jordan has liked Maya's room | Maya / Jordan / — |
+| `F10_NO_MATCHES` | Taylor signed up with the $700 Back Bay request | — / Taylor / — |
+| `F11_MODEL_OFF` | Same as `MAIN` after Leo's request, deck populated | Maya / Leo / — |
+
+## 16. Acceptance checklist (the demo script)
+
+The build is done when every item below works, run through the four windows with no errors.
+
+### 16.1 Live run (`LIVE`), the headline demo
+- [ ] L1. Landlord: four pending listings appear; approve three, reject the fourth with "Lease doesn't allow subletting"; the approved ones go live, the rejected one never appears in any deck.
+- [ ] L2. Subletter: **New audience profile**. A non-school email fails with "2 tries left"; the school email passes.
+- [ ] L3. Subletter: the form only offers allowed values (name list, period dropdown, budget slider, work-area list, fixed answers); submitting creates the profile with `is_audience=True`.
+- [ ] L4. Subletter: the deck shows cards with match %, 2–3 true reasons, 1–2 watch-outs, and "Ranked by: hybrid model".
+- [ ] L5. Subletter: after each swipe the counter increases, the CF weight bar grows, and the remaining cards re-order. By swipe 8, at least one card shows "Because you liked the room in ...".
+- [ ] L6. Admin: **Show ranking before/after swipes** shows the top 5 at 0 swipes next to the top 5 now.
+- [ ] L7. Admin: **Pick contrast pair** returns A and B with a gap of at least 30 points and switches the sublessor and landlord windows to A's people.
+- [ ] L8. Sublessor as A: the audience spotlight shows a high match % and a top rank, with reasons.
+- [ ] L9. Sublessor as B: the spotlight shows a low match % and a low rank, with watch-outs; B's own deck top shows other subletters who fit B better.
+- [ ] L10. Back as A: A likes the audience profile. If the audience had liked A's room, "It's a match!" appears in both windows; otherwise A appears in the subletter's **Likes you** and a like there makes the match. Chat works both ways.
+- [ ] L11. Sublessor A: **Propose sublet**; both roommates approve.
+- [ ] L12. Landlord (A's landlord): approves the audience profile for the unit; the room goes on hold; agreement created; both sign; payment shows "Held".
+- [ ] L13. Admin: model card shows the comparison table and the learning curve; the dashboard counts the run.
+- [ ] L14. `LIVE_BACKUP` loads straight into the state after L7.
+
+### 16.2 Scripted rehearsal (`MAIN`) and failure presets
+- [ ] M1. `MAIN` runs end to end: listing -> landlord approval -> Leo's deck with Maya's room as top pick -> mutual like -> chat -> roommates -> landlord approves Leo -> sign -> pay -> move-in -> move-out -> outcome; dashboard updates.
+- [ ] F1: Alex's email fails with "2 tries left"; locked on the third failure.
+- [ ] F2: landlord rejects with a reason; Maya sees it; the room is in no deck.
+- [ ] F3: +72 h -> reminder event at 48 h, then cancelled at 72 h; Maya is notified; Leo sees "This room is available again".
+- [ ] F4: Riley's listing shows both flag reasons in the staff queue and is in no deck; **Confirm fraud** removes it.
+- [ ] F5: Riley sends "Zelle me the deposit to hold it" -> Leo's window shows the warning banner; staff item opened.
+- [ ] F6: Chris's listing shows "Can't go live: landlord account not verified".
+- [ ] F7: a roommate rejects -> match cancelled; Leo is back in his deck; Maya's room is live for others.
+- [ ] F8: Jordan's proposal is refused ("This room is on hold"); Leo's second signing is refused ("You already have an active sublet").
+- [ ] F9: Maya passes on Jordan -> no match, no chat, Jordan sees nothing.
+- [ ] F10: Taylor sees "No rooms match yet" with options; **Join waitlist**; admin **Add listing** -> Taylor gets an alert.
+- [ ] F11: ranking mode switched to rules -> the deck re-ranks with the "rules (model unavailable)" label and still works.
+
+### 16.3 Coverage guarantee (why the live demo can't dead-end)
+For every combination of `CO_OP_PERIODS` x budget steps x work areas (with default habit answers),
+and for 200 random combinations of habit answers (fixed seed): at least `MIN_ELIGIBLE = 8`
+eligible live listings, and a contrast pair with a gap of at least `CONTRAST_MIN_GAP`.
+This is a test (`test_TC_LIVE_01_coverage`). If it fails, fix the listings pool, not the test.
+
+## 17. Tests (`demo/tests/`, pytest)
+
+Test names carry the Part C IDs so the spec sheet can point to them.
+
+| Test | Checks |
+|---|---|
+| `test_TC_MATCH_01_eligibility` | ineligible pairs (dates, budget, status, hold, step-free, already swiped) never reach ranking |
+| `test_TC_MATCH_02_seed_ranking` | in `MAIN`, Maya's room is Leo's top pick; Leo tops Maya's Likes you |
+| `test_TC_EXPL_01_reasons_are_true` | every reason's numbers equal the computed facts |
+| `test_TC_EXPL_02_watchouts_are_true` | every watch-out matches a real negative fact |
+| `test_TC_CF_01_weight` | `w = 0` at 0 swipes, rises with swipes, and is 0 for a listing with no history |
+| `test_TC_CF_02_reranks` | after liking 3 rooms in one neighborhood cluster, similar rooms move up the deck |
+| `test_TC_LIVE_01_coverage` | section 16.3 |
+| `test_TC_LIVE_02_contrast_pair` | picker returns two eligible listings, A above B, gap rule respected |
+| `test_TC_FLOW_01_happy_path` | `MAIN` flow reaches `completed` and writes the expected events |
+| `test_RT_TRUST_01_student_check` | non-.edu fails; third failure locks |
+| `test_RT_TRUST_02_unverified_landlord` | listing becomes `blocked` |
+| `test_RT_TRUST_03_landlord_reject` | rejected listing is in no deck |
+| `test_RT_TRUST_04_timeout` | reminder at 48 h, cancel and reopen at 72 h |
+| `test_RT_ROOM_01_roommate_reject` | match cancelled, listing live |
+| `test_RT_FRAUD_01_low_price` | price under 60% of median is flagged |
+| `test_RT_FRAUD_02_off_platform` | patterns flagged in listing text, notes and messages |
+| `test_RT_HOLD_01_double_booking` | both refusals in F8 |
+| `test_RT_MATCH_01_one_sided` | no match and no chat without a mutual like |
+| `test_RT_FAIR_01_no_protected_traits` | feature lists and tables contain no protected attributes |
+| `test_RT_ML_01_fallback` | CF off -> content mode; models missing -> rules mode; label shown in each |
+| `test_RT_ML_02_monotone` | sweeping commute up (or price ratio up) never raises the content score |
+| `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
+| `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
+| `test_ML_hybrid_curve` | hybrid at k = 10 is at least as good as content-only at k = 10 |
+| `test_scenarios_load` | every preset in section 15.4 loads without errors |
+
+## 18. Build order and checkpoints
+
+Work one step at a time. At the end of each step: run `pytest`, check the app starts, summarize
+what changed, log to `TRACE.md`, and **stop for the team's review** before starting the next step.
+
+| Step | Build | Checkpoint |
+|---|---|---|
+| 1 | `requirements.txt`, `core/config.py`, `core/db.py`, `core/models.py`, `core/clock.py`, `core/events.py`, `assets/work_areas.csv` | Database creates and resets; clock advances |
+| 2 | `core/pricing.py`, `core/commute.py`, `core/features.py`, `core/rules.py`, `core/verification.py` + tests | Rule tests pass on hand-made fixtures |
+| 3 | `ml/generator_config.py`, `ml/generate_training_data.py`, `ml/DATA_CARD.md` | Pool covers every period, work area and budget step; data card written |
+| 4 | `ml/train.py` (LightGBM A and B, logistic baseline), `core/cf.py`, calibration, model card + `test_ml.py` | Comparison table and learning curve exist; tell the team what they show |
+| 5 | `core/matching.py` (eligibility, hybrid scoring, reasons, watch-outs, contrast picker, fallbacks), `core/services.py` + flow tests | `test_TC_FLOW_01` and the CF and coverage tests pass headless |
+| 6 | `seed/cast.py`, `seed/population.py`, `seed/scenarios.py`, `seed/reset.py` | Every scenario loads; TC-MATCH-02 passes |
+| 7 | `app.py`, `views/components.py` (swipe card), subletter and sublessor views, live refresh, audience form, spotlight | L2–L5 and L8–L10 work across two windows |
+| 8 | Landlord and admin views (scenario loader, live controls, clock, switches, staff queue) | L1, L6, L7, L11–L12 and F1–F7 work |
+| 9 | F8–F11, dashboard, model card page, styling, optional retrain | The whole checklist passes twice in a row |
+
+## 19. How to work in this repo
+
+- Before coding a step, state a short plan (files, functions, tests) and wait for an OK if the
+  plan changes anything in this file.
+- Keep business logic in `core/` as plain functions. Views only read state and call
+  `core/services.py`. Nothing in `views/` writes to the database directly.
+- Put constants in `core/config.py`; no magic numbers in views or services.
+- Type hints on public functions. Short docstrings that cite the Rule ID they enforce.
+- Don't add features, pages or dependencies that aren't in this file. Ask first.
+- If a rule here is ambiguous or conflicts with another, ask instead of guessing.
+- When a rule or threshold changes, update this file and note which spec sheet section
+  (B2–B8, Part C) needs the same change.
+- Never edit `data/` or `data-scrape/`. If the demo needs data the scrape lacks, ask.
+- Do not commit `data/raw/` (see `data/README.md`). `demo/demo.db` and `ml/data/` can be
+  regenerated, so keep them out of git as well.
+
+## 20. Trace (spec sheet Part D)
+
+Automatically log every user prompt, system response, rule update and test result in
+`demo/TRACE.md` for future reference and debugging. One entry per work session or step:
+
+```
+### <date and time> · Step <n>: <title>
+- Prompt (summary):
+- What was built or changed (files):
+- Rule or threshold changes:
+- Tests run and results:
+- What broke and how it was fixed:
+- Open questions for the team:
+- Steering (team writes this): what we rejected or changed in the AI's output, and why
+- Verification (team writes this): what we checked ourselves before accepting it, and how
+```
+
+Leave the **Steering** and **Verification** lines for the team. Never fill them in on their
+behalf. After each step, remind the team to add them. They are the evidence that a person was
+in the loop, and every teammate will defend these decisions individually.
+
+## 21. Commands (Windows, from `final-project/demo`)
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+python -m ml.generate_training_data     # writes ml/data/*.csv (synthetic, shared listings pool)
+python -m ml.train                      # writes models/ (LightGBM, baseline, CF calibration, model card)
+python -m seed.reset --scenario LIVE    # builds demo.db for the live demo
+streamlit run app.py
+pytest -q
+```
+
+Demo windows (tile the first three side by side, keep admin in a tab):
+- http://localhost:8501/?role=sublessor
+- http://localhost:8501/?role=subletter
+- http://localhost:8501/?role=landlord
+- http://localhost:8501/?role=admin
+
+## 22. Open items and assumptions (confirm with the team)
+
+- Product name is not decided. Use "the app" in the UI until it is.
+- `FEE_USD = 49` and the deposit (one month's rent) are placeholders until the survey is done.
+- Decided 2026-12-01: the build uses the frozen snapshot `demo/data_frozen/listings_2026-12-01.csv`
+  (section 6.1), and the pool is 200 active scraped rooms, re-dated only where their real dates
+  don't fit a co-op period (section 12.2). Fall 2027 rooms will be mostly re-dated; the data card
+  and model card must say so.
+- Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
+  shows demo numbers only.
+- The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
+  (run in Claude for Word; as of 2026-12-01 the spec still said logistic regression and had no
+  R-ML-03). Until the team confirms it has been run, treat this file as the source of
+  truth wherever the two disagree.
+- A move-out dispute path to staff is out of scope unless time allows.
