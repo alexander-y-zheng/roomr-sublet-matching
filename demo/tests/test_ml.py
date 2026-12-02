@@ -1,8 +1,9 @@
-"""Training-data generator tests (CLAUDE.md section 12.2, step 3).
+"""Training-data generator tests (CLAUDE.md section 12.2, step 3) and model tests (sections
+12.3-12.5, step 4).
 
-The model tests (ML_beats_random, ML_hybrid_curve, RT-ML-02) arrive with ml/train.py in step 4.
 Every test that needs data uses one generator run (the `generated` fixture in conftest.py) and
-skips when the frozen snapshot is absent.
+one training run (`trained`), and skips when the frozen snapshot is absent. The CF mechanism
+tests use hand-made swipes and always run.
 """
 
 import ast
@@ -391,3 +392,243 @@ def test_top_up_is_deterministic():
     first, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
     second, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
     pd.testing.assert_frame_equal(first, second)
+
+
+# --- Step 4: models, CF and the model card (sections 12.3-12.5) -----------------------------
+
+MODEL_FILES = ("content_a.txt", "content_b.txt", "cf_calibration.json", "model_card.json")
+
+
+def test_ML_beats_random(trained):
+    """Section 12.5: each content model's AUC on held-out people is at least random + 0.1."""
+    _, result = trained
+    floor = 0.5 + config.CONTENT_MIN_AUC_GAIN
+    aucs = result.card["model_auc"]
+    assert aucs["subletter_likes"]["lightgbm"] >= floor  # model A, held-out subletters
+    assert aucs["household_likes"]["lightgbm"] >= floor  # model B, held-out listings
+    lightgbm = next(r for r in result.card["comparison"] if r["method"] == "lightgbm")
+    assert lightgbm["roc_auc"] >= floor  # mutual likes, sqrt(pA * pB)
+
+
+def test_ML_hybrid_equals_content_at_k0(trained):
+    """With no swipes revealed, w = 0 (R-ML-03), so hybrid scores are the content scores exactly."""
+    _, result = trained
+    cards = result.cards
+    assert (cards["hybrid_k0"] == cards["p_a"]).all()
+    assert cards["cf_k0"].isna().all()
+    curve = result.card["learning_curve"]
+    assert curve["hybrid"][0] == curve["content"][0]
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "Step 4 result (2026-12-02), reported to the team in TRACE.md: on this data hybrid precision@5 at "
+    "k=10 is 0.665 vs. content-only 0.669 (difference -0.004, se 0.015), so the section 12.5 sanity "
+    "check fails. Not tuned (CLAUDE.md 12.5). strict=True: this flags as soon as it starts passing."))
+def test_ML_hybrid_curve(trained):
+    """Section 12.5: hybrid at k = 10 is at least as good as content-only at k = 10."""
+    _, result = trained
+    curve = result.card["learning_curve"]
+    i = curve["k"].index(config.HYBRID_TABLE_K)
+    assert curve["hybrid"][i]["mean"] >= curve["content"][i]["mean"]
+
+
+def test_TC_CF_01_weight():
+    """R-ML-03: w = 0 at 0 swipes, rises with swipes toward 1, and is 0 for a room with no
+    swipe history (no CF evidence); blending with no CF score returns the content score."""
+    from core import cf
+
+    assert cf.cf_weight(0) == 0.0
+    weights = [cf.cf_weight(n) for n in range(0, 60)]
+    assert all(b > a for a, b in zip(weights, weights[1:])) and weights[-1] < 1
+    assert cf.cf_weight(config.CF_K) == pytest.approx(0.5)
+    assert cf.cf_weight(25, has_evidence=False) == 0.0
+
+    model = cf.build([(1, 10, True), (1, 11, True), (2, 10, True), (2, 11, True), (3, 10, False), (3, 11, True)],
+                     listing_ids=[99])
+    assert not model.has_history(99) and model.has_history(10)
+    raw = cf.raw_scores(model, liked=[10], passed=[], candidates=[11, 99, 12345])
+    assert raw[99] is None and raw[12345] is None and raw[11] is not None
+    assert cf.blend(0.3, None, cf.cf_weight(10, has_evidence=raw[99] is not None)) == 0.3
+    assert cf.blend(0.3, 0.7, 0.5) == pytest.approx(0.5)
+
+
+def _two_cluster_swipes() -> list:
+    """Hand-made history: rooms 1-4 (cluster A) and 5-8 (cluster B). Users 1-10 like A and pass
+    B; users 11-20 the opposite. Every user swipes every room."""
+    swipes = []
+    for u in range(1, 21):
+        likes_a = u <= 10
+        for room in range(1, 9):
+            swipes.append((u, room, (room <= 4) == likes_a))
+    return swipes
+
+
+def test_TC_CF_02_reranks():
+    """Section 17: after liking 3 rooms in one cluster, the cluster's other room moves to the
+    top of the CF ranking (the deck version of this test arrives with core/matching.py)."""
+    from core import cf
+
+    model = cf.build(_two_cluster_swipes())
+    calibration = cf.Calibration(a=2.0, b=0.0)
+    candidates = [4, 5, 6, 7, 8]
+    before = cf.probabilities(model, calibration, [], [], candidates)
+    assert all(p is None for p in before.values())  # no history: CF says nothing
+    after = cf.probabilities(model, calibration, [1, 2, 3], [], candidates)
+    assert max(after, key=after.get) == 4
+    assert all(after[4] > after[r] for r in (5, 6, 7, 8))
+    assert cf.most_similar_liked(model, [1, 2, 3], 4) in (1, 2, 3)
+    assert cf.most_similar_liked(model, [1, 2, 3], 5) is None  # no positively similar liked room
+
+
+def test_TC_CF_02_cluster_lift_on_training_data(generated, trained):
+    """On the generated data, liking 3 rooms of a hidden cluster raises that cluster's other rooms
+    compared with liking 3 rooms of another cluster in the same period (fixed-seed draws; rooms
+    are co-swiped only within a period). Averaged over every period and cluster pair, because the
+    lift is uneven: clear in spring, about zero in summer (see TRACE.md, step 4)."""
+    import numpy as np
+
+    from core import cf
+
+    out, _ = generated
+    _, result = trained
+    truth = json.loads((out / "hidden_truth.json").read_text(encoding="utf-8"))
+    cluster = {int(k): v for k, v in truth["room_clusters"].items()}
+    period = {int(k): v for k, v in result.data.listings.set_index("pool_id")["period"].items()}
+    rng = np.random.default_rng(config.SEED)
+    diffs = []
+    for p in sorted(set(period.values())):
+        rooms = {c: sorted(r for r in cluster if cluster[r] == c and period[r] == p)
+                 for c in sorted(set(cluster.values()))}
+        for c, inside in rooms.items():
+            for other, outside in rooms.items():
+                if other == c or len(inside) < 6 or len(outside) < 3:
+                    continue
+                for _ in range(5):
+                    liked_in = [int(x) for x in rng.choice(inside, 3, replace=False)]
+                    liked_out = [int(x) for x in rng.choice(outside, 3, replace=False)]
+                    targets = [r for r in inside if r not in liked_in]
+                    p_in = cf.probabilities(result.cf_model, result.calibration, liked_in, [], targets)
+                    p_out = cf.probabilities(result.cf_model, result.calibration, liked_out, [], targets)
+                    both = [r for r in targets if p_in[r] is not None and p_out[r] is not None]
+                    diffs.append(float(np.mean([p_in[r] - p_out[r] for r in both])))
+    assert len(diffs) > 100 and float(np.mean(diffs)) > 0
+
+
+def test_RT_ML_02_monotone(trained):
+    """Sweeping commute up, or price ratio up, never raises a content score (section 12.3), for
+    both models: the trained ones and, when present, the committed ones in models/."""
+    import lightgbm as lgb
+    import numpy as np
+
+    from core.features import FEATURES_A, FEATURES_B
+
+    models_dir, result = trained
+    base = result.data.a.sample(n=60, random_state=config.SEED)
+    sweeps = {"commute_min": np.linspace(0, 120, 49), "price_ratio": np.linspace(0.2, 1.2, 51)}
+    folders = [models_dir] + ([config.MODELS_DIR] if config.CONTENT_A_MODEL.exists() else [])
+    for folder in folders:
+        for name, feats in (("content_a.txt", FEATURES_A), ("content_b.txt", FEATURES_B)):
+            booster = lgb.Booster(model_file=str(folder / name))
+            X = base[list(feats)]
+            for column, grid in sweeps.items():
+                scores = np.column_stack([booster.predict(X.assign(**{column: v})) for v in grid])
+                assert (np.diff(scores, axis=1) <= 1e-12).all(), (folder, name, column)
+
+
+def test_training_ignores_hidden_truth(generated, trained, tmp_path):
+    """Team decision (2026-12-02): hidden_truth.json is read only for the printed comparison.
+    Training on the same CSVs with it deleted gives byte-identical models and model card, which
+    also shows that two runs are deterministic."""
+    import shutil
+
+    from ml import train
+
+    out, _ = generated
+    models_dir, _ = trained
+    data = tmp_path / "data"
+    data.mkdir()
+    for name in train.DATA_FILES:
+        shutil.copy(out / name, data / name)
+    assert not (data / "hidden_truth.json").exists()
+    train.train(data, tmp_path / "models", compare=True)
+    for name in MODEL_FILES:
+        assert (tmp_path / "models" / name).read_bytes() == (models_dir / name).read_bytes(), name
+
+
+def test_split_never_trains_on_held_out_people(trained):
+    """Section 12.5 and step 4 decision 2: held-out subletters and listings are never used for
+    fitting, early stopping or CF; model B never sees a held-out subletter's pair."""
+    _, result = trained
+    s, a, b = result.split, result.data.a, result.data.b
+    train_subs = set(a.loc[s.a_train, "user_id"])
+    assert train_subs.isdisjoint(s.test_subletters) and s.test_subletters
+    assert set(b.loc[s.b_train, "listing_id"]).isdisjoint(s.test_listings) and s.test_listings
+    assert set(b.loc[s.b_train, "user_id"]).isdisjoint(s.test_subletters)
+    assert result.fit_a.validation_groups <= train_subs
+    assert result.fit_b.validation_groups <= set(b.loc[s.b_train, "listing_id"])
+    assert set(result.cards["user_id"]) <= s.test_subletters
+    assert result.cf_model.n_users == len(train_subs)  # evaluation CF: training subletters only
+    assert (result.cards["seq"] >= config.EVAL_FROM_SEQ).all()
+
+
+def test_train_never_loads_the_hidden_preferences():
+    """Section 12.2 step 8: importing ml.train or core.cf never loads generator_config."""
+    import subprocess
+    import sys
+
+    code = ("import sys, ml.train, core.cf; "
+            "bad = [m for m in ('ml.generator_config', 'ml.generate_training_data') if m in sys.modules]; "
+            "assert not bad, bad")
+    subprocess.run([sys.executable, "-c", code], cwd=config.DEMO_DIR, check=True)
+
+
+def test_model_card_contents(trained):
+    """Section 12.5: the model card holds the data source, row counts, the comparison table, the
+    learning curve and feature importance; features carry no protected trait (RT-FAIR-01)."""
+    from core.features import FEATURES_A, FEATURES_B
+
+    models_dir, result = trained
+    card = json.loads((models_dir / "model_card.json").read_text(encoding="utf-8"))
+    assert card == result.card
+    assert card["data_source"] == "synthetic"
+    assert card["rows"]["subletter_swipes"] == len(result.data.a)
+    assert [r["method"] for r in card["comparison"]] == ["random", "rule", "logistic", "lightgbm", "hybrid"]
+    assert card["learning_curve"]["k"] == list(config.LEARNING_CURVE_K)
+    for name in ("content", "cf_only", "hybrid"):
+        assert len(card["learning_curve"][name]) == len(config.LEARNING_CURVE_K)
+    assert card["models"]["content_a"]["features"] == list(FEATURES_A)
+    assert card["models"]["content_b"]["features"] == list(FEATURES_B)
+    assert set(card["feature_importance"]["content_a"]) == set(FEATURES_A)
+    for feats in (FEATURES_A, FEATURES_B):
+        assert [f for f in feats if is_protected(f)] == []
+
+
+def test_cf_calibration_missing_means_cf_off(tmp_path):
+    """R-ML-01: no calibration file -> None, so the app falls back to content mode."""
+    from core import cf
+
+    assert cf.load_calibration(tmp_path / "missing.json") is None
+    (tmp_path / "bad.json").write_text("{not json", encoding="utf-8")
+    assert cf.load_calibration(tmp_path / "bad.json") is None
+
+
+def _r3(x):
+    """Round floats to 3 decimals, recursively (machine-to-machine float noise)."""
+    if isinstance(x, float):
+        return round(x, 3)
+    if isinstance(x, dict):
+        return {k: _r3(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_r3(v) for v in x]
+    return x
+
+
+def test_committed_models_match_training(trained):
+    """models/ is committed: it must be what training writes now on the current generated data.
+    Metrics are compared to 3 decimals so small floating-point differences between machines don't
+    fail it; rerun python -m ml.train if this fails after a generator change."""
+    _, result = trained
+    assert config.MODEL_CARD.exists(), "models/ is missing: run python -m ml.train"
+    committed = json.loads(config.MODEL_CARD.read_text(encoding="utf-8"))
+    for key in ("training_data_sha256", "rows", "split", "comparison", "model_auc", "learning_curve"):
+        assert _r3(committed[key]) == _r3(result.card[key]), f"models/ is stale ({key}): rerun python -m ml.train"

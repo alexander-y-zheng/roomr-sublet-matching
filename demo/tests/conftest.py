@@ -37,3 +37,16 @@ def generated(tmp_path_factory):
     out = tmp_path_factory.mktemp("generated")
     report = gen.generate(out, out / "DATA_CARD.md")
     return out, report
+
+
+@pytest.fixture(scope="session")
+def trained(generated, tmp_path_factory):
+    """One training run (section 12.3-12.5) on the `generated` data: (models folder, TrainResult).
+
+    The learned-vs-hidden comparison is printed (pytest captures it); it never changes the files.
+    """
+    from ml import train
+
+    data_dir, _ = generated
+    models = tmp_path_factory.mktemp("models")
+    return models, train.train(data_dir, models, compare=True)
