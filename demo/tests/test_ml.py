@@ -55,7 +55,7 @@ def test_generator_is_byte_identical(generated, tmp_path):
 
     first, _ = generated
     gen.generate(tmp_path, tmp_path / "DATA_CARD.md")
-    for name in (*CSV_NAMES, "DATA_CARD.md"):
+    for name in (*CSV_NAMES, "hidden_truth.json", "DATA_CARD.md"):
         assert (first / name).read_bytes() == (tmp_path / name).read_bytes(), name
 
 
@@ -129,6 +129,21 @@ def test_unit_size_and_roommates_follow_beds(generated):
             assert "-bedroom" not in text and n in (1, 2)
             shared_counts.add(n)
     assert shared_counts == {1, 2}
+
+
+def test_hidden_truth_file(generated):
+    """Team decision (2026-12-02): the generator writes ml/data/hidden_truth.json for step 4's
+    printed comparison. It covers every pool room and every subletter, and no CSV carries it."""
+    out, report = generated
+    truth = json.loads((out / "hidden_truth.json").read_text(encoding="utf-8"))
+    assert truth["synthetic"] is True
+    assert set(truth["room_clusters"]) == {str(p) for p in report.pool["pool_id"]}
+    users = _read(out, "users.csv")
+    assert set(truth["subletters"]) == set(users.loc[users["role"] == "subletter", "user_id"])
+    one = next(iter(truth["subletters"].values()))
+    assert {"persona", "tolerance", "cliff", "favourite", "disliked", "taste"} <= set(one)
+    assert {"PERSONAS", "CLUSTERS", "LIVELY_BEDTIME_MULTIPLIER", "PRICE_CLIFF_DROP"} <= set(truth["constants"])
+    assert {p["persona"] for p in truth["subletters"].values()} == set(truth["constants"]["PERSONAS"])
 
 
 def test_pool_meets_section_12_2_targets(generated):

@@ -15,10 +15,11 @@ byte-identical run to run):
 5. Swipes: each subletter sees up to 30 eligible rooms in random order; each household reviews
    the subletters who liked it plus a few others.
 6. Outcomes for mutual likes.
-7. CSVs in ml/data/ (gitignored) and ml/DATA_CARD.md (committed).
+7. CSVs in ml/data/ (gitignored) and ml/DATA_CARD.md (committed), plus ml/data/hidden_truth.json
+   (gitignored): the hidden preferences, which ml/train.py reads only for its printed comparison.
 
 This is the only module that imports ml.generator_config (the hidden preferences). The CSVs
-never carry a hidden preference, a protected trait, or scraped text (R-FAIR-01, R-DATA-01).
+never carry a hidden preference (only hidden_truth.json does), a protected trait, or scraped text (R-FAIR-01, R-DATA-01).
 They keep one internal identifier, `source_listing_id` (the snapshot's `listing_id`), for
 provenance only; it is never a model feature and never displayed.
 """
@@ -735,6 +736,39 @@ def _write_csv(frame: pd.DataFrame, path: Path) -> None:
     frame.to_csv(path, index=False, lineterminator="\n")
 
 
+HIDDEN_TRUTH_NAME = "hidden_truth.json"
+
+
+def _jsonable(value: Any) -> Any:
+    if isinstance(value, tuple) and hasattr(value, "_asdict"):  # NamedTuple (Persona)
+        return {k: _jsonable(v) for k, v in value._asdict().items()}
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(v) for v in value]
+    return value
+
+
+def hidden_truth(users: list[dict[str, Any]], hidden: list[Hidden], clusters: Mapping[int, str]) -> dict[str, Any]:
+    """The hidden preferences, for step 4's printed comparison only (team decision, 2026-12-02).
+
+    ml/train.py reads this file only to print learned effects next to the truth; it never fits,
+    stops early or calibrates on it (a step 4 test trains with the file deleted). It lives in
+    ml/data/ (gitignored) and never reaches the app.
+    """
+    constants = {name: _jsonable(getattr(gc, name)) for name in sorted(vars(gc))
+                 if name.isupper() and name != "NOTE_TEMPLATES"}
+    return {
+        "purpose": "Printed comparison in ml/train.py only. Never a training input.",
+        "synthetic": True,
+        "constants": constants,
+        "room_clusters": {str(pid): clusters[pid] for pid in sorted(clusters)},
+        "subletters": {str(u["user_id"]): {k: (round(v, 6) if isinstance(v, float) else v)
+                                           for k, v in vars(h).items() if not k.startswith("_")}
+                       for u, h in zip(users, hidden)},
+    }
+
+
 @dataclass
 class Report:
     counts: dict[str, int]
@@ -799,6 +833,9 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     _write_csv(user_frame, out_dir / "users.csv")
     _write_csv(sim.swipes, out_dir / "swipes.csv")
     _write_csv(sim.outcomes, out_dir / "outcomes.csv")
+    (out_dir / HIDDEN_TRUTH_NAME).write_text(
+        json.dumps(hidden_truth(users, hidden, clusters), indent=1, sort_keys=True) + "\n",
+        encoding="utf-8", newline="\n")
 
     report = Report(
         counts=counts, failed_targets=selection.failed_targets, top_ups=top_ups, pool=pool,
@@ -888,7 +925,9 @@ def data_card(report: Report) -> str:
         "  Synthetic top-ups have none.",
         "- **Hidden preferences** are in `ml/generator_config.py`. Only the generator imports it, and",
         "  no CSV column carries them (persona, tolerances, clusters). The models must recover them",
-        "  from swipes alone.",
+        "  from swipes alone. The generator also writes them, with each room's cluster and each",
+        "  subletter's draws, to `ml/data/hidden_truth.json`; `ml/train.py` reads that file only to",
+        "  print learned effects next to the truth, never to fit, stop early or calibrate.",
         "- The generator is deterministic (`SEED = 4604`): running it twice gives byte-identical CSVs.",
         "",
         "## Source",

@@ -19,7 +19,9 @@ hand: rerun the generator. Every number below comes from the run that wrote `ml/
   Synthetic top-ups have none.
 - **Hidden preferences** are in `ml/generator_config.py`. Only the generator imports it, and
   no CSV column carries them (persona, tolerances, clusters). The models must recover them
-  from swipes alone.
+  from swipes alone. The generator also writes them, with each room's cluster and each
+  subletter's draws, to `ml/data/hidden_truth.json`; `ml/train.py` reads that file only to
+  print learned effects next to the truth, never to fit, stop early or calibrate.
 - The generator is deterministic (`SEED = 4604`): running it twice gives byte-identical CSVs.
 
 ## Source
