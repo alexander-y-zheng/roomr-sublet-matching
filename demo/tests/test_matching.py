@@ -141,3 +141,15 @@ def test_inputs_build_from_rows():
     household = SimpleNamespace(**vars(MAYA_HOUSEHOLD), roommate_names=["Priya", "Sam"])
     assert ListingFacts.of(listing) == MAYA_ROOM
     assert HouseholdAnswers.of(household) == MAYA_HOUSEHOLD
+
+
+def test_listing_without_coordinates():
+    """PR #2 review: Listing.lat/lon are nullable. The adapter keeps None; features work when the
+    commute is passed in, and refuse with a clear message when it would have to be estimated."""
+    row = SimpleNamespace(rent=1150, start_date=MAYA_ROOM.start_date, end_date=MAYA_ROOM.end_date,
+                          lat=None, lon=None, furnished=True, private_bath=False, laundry_in_unit=True)
+    facts = ListingFacts.of(row)
+    assert (facts.lat, facts.lon) == (None, None)
+    assert pair_features(facts, MAYA_HOUSEHOLD, LEO, commute_min=25)["commute_min"] == 25
+    with pytest.raises(ValueError, match="no coordinates"):
+        pair_features(facts, MAYA_HOUSEHOLD, LEO)

@@ -69,8 +69,8 @@ class ListingFacts:
     rent: int
     start_date: date
     end_date: date
-    lat: float
-    lon: float
+    lat: float | None  # Listing.lat/lon are nullable; needed only to estimate the commute
+    lon: float | None
     furnished: bool
     private_bath: bool
     laundry_in_unit: bool
@@ -80,8 +80,10 @@ class ListingFacts:
         """From a Listing row or any object with the same attributes."""
         return cls(
             rent=int(row.rent), start_date=row.start_date, end_date=row.end_date,
-            lat=float(row.lat), lon=float(row.lon), furnished=bool(row.furnished),
-            private_bath=bool(row.private_bath), laundry_in_unit=bool(row.laundry_in_unit),
+            lat=None if row.lat is None else float(row.lat),
+            lon=None if row.lon is None else float(row.lon),
+            furnished=bool(row.furnished), private_bath=bool(row.private_bath),
+            laundry_in_unit=bool(row.laundry_in_unit),
         )
 
 
@@ -198,6 +200,11 @@ def pair_features(
     offered = days_inclusive(listing.start_date, listing.end_date)
     overlap = overlap_days(listing.start_date, listing.end_date, subletter.start_date, subletter.end_date)
     if commute_min is None:
+        if listing.lat is None or listing.lon is None:
+            raise ValueError(
+                "This listing has no coordinates, so its commute can't be estimated: pass "
+                "commute_min, or set the listing's lat/lon (for example from its ZIP centroid)."
+            )
         commute_min = commute_module.commute_min(listing.lat, listing.lon, subletter.work_area)
 
     values = {
