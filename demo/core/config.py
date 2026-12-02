@@ -177,6 +177,7 @@ WALK_ONLY_MAX_MI = 1.0
 WALK_MIN_PER_MI = 20
 STATION_WALK_MIN_PER_MI = 26  # same constant the scraped data uses
 TRANSIT_WAIT_MIN = 5
+TRANSIT_TRANSFER_MIN = 8  # every trip that uses the T (team decision 2026-12-02); walk-only trips get none
 TRANSIT_MIN_PER_MI = 4
 COMMUTE_MIN_MINUTES = 5
 COMMUTE_MAX_MINUTES = 90

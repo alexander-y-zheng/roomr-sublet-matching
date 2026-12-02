@@ -374,8 +374,10 @@ A (listing, subletter) pair is eligible only if all of these hold:
 Straight-line based and always labeled "estimate":
 - distance from listing to work area <= 1.0 mi: walking, 20 min per mile;
 - otherwise: walk to the nearest MBTA station (26 min per straight-line mile, the same constant
-  the scraped data uses) + 5 min wait + 4 min per straight-line mile from that station to the
-  work area. Clamp to 5–90 minutes.
+  the scraped data uses) + 5 min wait + `TRANSIT_TRANSFER_MIN = 8` min transfer allowance + 4 min
+  per straight-line mile from that station to the work area. The transfer allowance is added to
+  every trip that uses the T, since straight-line riding ignores line changes (team decision,
+  2026-12-02). Walk-only trips get no allowance. Clamp to 5–90 minutes.
 
 ### 11.4 Decks
 - **Subletter deck:** one large card at a time, best `match_score` first, with **✕ Pass** and

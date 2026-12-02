@@ -180,7 +180,20 @@ def test_commute_uses_nearest_station_beyond_one_mile():
     assert c.mode == "transit" and c.station == "Near Station"
     walk = 0.25 * config.STATION_WALK_MIN_PER_MI
     ride = commute.haversine_mi(near.lat, near.lon, *FENWAY) * config.TRANSIT_MIN_PER_MI
-    assert c.minutes == round(walk + config.TRANSIT_WAIT_MIN + ride)
+    assert c.minutes == round(walk + config.TRANSIT_WAIT_MIN + config.TRANSIT_TRANSFER_MIN + ride)
+
+
+def test_transfer_allowance_applies_to_transit_only():
+    """Team decision 2026-12-02: +TRANSIT_TRANSFER_MIN on every trip that uses the T."""
+    assert config.TRANSIT_TRANSFER_MIN == 8
+    lat, lon = ONE_AND_HALF_MI_NORTH
+    station = commute.Place("s1", "Station", lat, lon)  # at the room: no walk to the station
+    raw, mode, _ = commute.commute_minutes_raw(lat, lon, AREA, (station,))
+    assert mode == "transit"
+    assert raw == pytest.approx(config.TRANSIT_WAIT_MIN + config.TRANSIT_TRANSFER_MIN
+                                + commute.haversine_mi(lat, lon, *FENWAY) * config.TRANSIT_MIN_PER_MI)
+    walk_raw, walk_mode, _ = commute.commute_minutes_raw(FENWAY[0] + 0.9 / 69.0, FENWAY[1], AREA, (station,))
+    assert walk_mode == "walk" and walk_raw == pytest.approx(0.9 * config.WALK_MIN_PER_MI, rel=1e-2)  # 1/69 deg is about a mile
 
 
 def test_commute_is_clamped():

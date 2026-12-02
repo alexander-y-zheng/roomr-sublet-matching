@@ -3,7 +3,8 @@
 Straight-line based, offline, and always shown as an estimate:
 - within WALK_ONLY_MAX_MI of the work area: walk at WALK_MIN_PER_MI;
 - otherwise: walk to the room's nearest MBTA station (STATION_WALK_MIN_PER_MI, the scraped data's
-  constant) + TRANSIT_WAIT_MIN + TRANSIT_MIN_PER_MI per straight-line mile from that station to
+  constant) + TRANSIT_WAIT_MIN + TRANSIT_TRANSFER_MIN (an allowance for line changes, added to
+  every trip that uses the T) + TRANSIT_MIN_PER_MI per straight-line mile from that station to
   the work area.
 Clamped to COMMUTE_MIN_MINUTES..COMMUTE_MAX_MINUTES. Every station in mbta_stations.csv counts,
 commuter rail included (the scraped walk estimate uses them too, and Waltham has only rail).
@@ -101,6 +102,7 @@ def commute_minutes_raw(
     minutes = (
         walk_mi * config.STATION_WALK_MIN_PER_MI
         + config.TRANSIT_WAIT_MIN
+        + config.TRANSIT_TRANSFER_MIN
         + ride_mi * config.TRANSIT_MIN_PER_MI
     )
     return minutes, "transit", station.name
