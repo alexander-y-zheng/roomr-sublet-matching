@@ -269,9 +269,25 @@ LGBM_PARAMS = {
     "learning_rate": 0.05,
     "n_estimators": 400,  # upper bound; early stopping on a validation split picks fewer
 }
+LGBM_FIXED_PARAMS = {  # deterministic training: two runs give identical boosters
+    "objective": "binary",
+    "deterministic": True,
+    "force_row_wise": True,
+    "num_threads": 1,
+    "random_state": SEED,
+    "verbose": -1,
+}
 TEST_FRACTION = 0.2  # GroupShuffleSplit 80/20 by person
+VALIDATION_FRACTION = 0.2  # early-stopping split, carved from the training side only
+EARLY_STOPPING_ROUNDS = 30
+CF_CALIBRATION_FOLDS = 5  # CF calibration: folds of training subletters, scored on the others
 PRECISION_AT = 5
 LEARNING_CURVE_K = (0, 5, 10, 15)
+HYBRID_TABLE_K = 10  # the comparison table's hybrid row reveals this many swipes
+# Every method ranks the same cards: each held-out subletter's swipes after the largest k, for
+# subletters with at least max(k) + PRECISION_AT swipes (step 4 decision 4, 2026-12-02).
+EVAL_FROM_SEQ = max(LEARNING_CURVE_K) + 1
+EVAL_MIN_SWIPES = max(LEARNING_CURVE_K) + PRECISION_AT
 CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at least this
 
 # --- UI (section 14) --------------------------------------------------------------------------

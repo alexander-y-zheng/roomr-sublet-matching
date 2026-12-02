@@ -19,7 +19,9 @@ hand: rerun the generator. Every number below comes from the run that wrote `ml/
   Synthetic top-ups have none.
 - **Hidden preferences** are in `ml/generator_config.py`. Only the generator imports it, and
   no CSV column carries them (persona, tolerances, clusters). The models must recover them
-  from swipes alone.
+  from swipes alone. The generator also writes them, with each room's cluster and each
+  subletter's draws, to `ml/data/hidden_truth.json`; `ml/train.py` reads that file only to
+  print learned effects next to the truth, never to fit, stop early or calibrate.
 - The generator is deterministic (`SEED = 4604`): running it twice gives byte-identical CSVs.
 
 ## Source
@@ -69,8 +71,10 @@ counts as live (each was live at some point).
 budget step: **12**, at Jan 4 to Jun 26, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,050; minimum required 8; cells below it: 0.
 
 **Households.** One per room. Stated scraped preferences set the matching answer (pets_text 30, pref_clean 49, pref_no_parties 4, pref_no_smoking 25, pref_quiet 50 rooms); every
-blank is drawn from the distributions below. Roommates: beds - 1 (1 to 3), or 1 to 2 when beds
-is blank. Names are fictional first names (Faker, seeded).
+blank is drawn from the distributions below. Roommates: beds - 1 (up to 3) when `beds` is 2 or
+more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is usually the room
+on offer, not the unit. Those rooms are described as "Private room in a shared apartment"
+(163 rooms). Names are fictional first names (Faker, seeded).
 
 ## Users (`ml/data/users.csv`)
 
@@ -98,9 +102,9 @@ subletter the same way. Values below are what the generator used.
 
 | Persona | Share | Commute weight | Price weight | Habit weight | Like rate |
 |---|---|---|---|---|---|
-| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 36.3% |
-| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 41.1% |
-| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 24.6% |
+| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 36.7% |
+| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 43.2% |
+| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 26.0% |
 
 - Per person: each persona weight x lognormal(0, 0.2); pickiness ~ N(0, 0.5).
 - **Commute**: flat up to a personal tolerance T ~ Uniform(20, 40) min, then
@@ -155,9 +159,9 @@ subletter the same way. Values below are what the generator used.
 
 - Each subletter sees up to 30 rooms that pass `core.eligibility.check_eligibility`, in random
   order (not ranked). 39 subletters had fewer than 30 eligible rooms; 0 had none.
-- **Subletter swipes: 8,475**, like rate 34.8%; 788 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
-- **Household swipes: 3,538**, like rate 45.9%. Each household reviews every
+- **Subletter swipes: 8,475**, like rate 36.1%; 799 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
+- **Household swipes: 3,642**, like rate 47.0%. Each household reviews every
   subletter who liked its room plus 3 eligible subletters who did not.
-- **Mutual likes: 1,407**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
-  76.8% worked out.
+- **Mutual likes: 1,509**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
+  77.6% worked out.
 - `seq` is each person's swipe order (the learning curve in section 12.5 reveals the first k).

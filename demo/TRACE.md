@@ -322,3 +322,137 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - Open questions for the team: none new.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 17:42 EST · Step 3 follow-up: unit size from `beds`, step 3 answers
+- Prompt (summary): `beds` for a scraped private room is usually the room on offer (data
+  dictionary: "Craigslist: unit BR"), so 126 pool rooms read "1-bedroom apartment ... 1
+  roommate staying" and 11 read "0-bedroom". Say "shared apartment" with 1–2 roommates from the
+  distribution when beds <= 1 or blank; "N-bedroom apartment" and beds - 1 roommates only when
+  beds >= 2. Team answers to the step 3 open questions: (1) yes, write
+  `ml/data/hidden_truth.json`, read by `train.py` only for the printed comparison; (2) keep the
+  persona weights; (3) accept the fallback clusters. Regenerate, test, report data card
+  changes, commit, push, log. PR #3 will then be merged.
+- What was built or changed (files):
+  - `ml/generator_config.py`: `ROOMMATES_IF_BEDS_UNKNOWN` renamed `ROOMMATES_IF_SHARED`
+    (1 or 2, equal odds), with the reason in a comment.
+  - `ml/generate_training_data.py`: new `unit_bedrooms(row)` (beds >= 2, else None);
+    `describe` and `add_households` use it. The shared-apartment roommate count has its own
+    seeded stream (`roommates`), like every other step. New `hidden_truth()` writes
+    `ml/data/hidden_truth.json` (gitignored): every `generator_config` constant except the note
+    templates, each pool room's cluster, and each subletter's hidden draws by `user_id`.
+    Data card text updated for both.
+  - `tests/test_ml.py`: `test_unit_size_and_roommates_follow_beds`,
+    `test_hidden_truth_file`; the byte-identity test now covers `hidden_truth.json`.
+  - `CLAUDE.md` sections 12.2 step 8 and 22.
+  - The same fix also covers the 26 rooms with blank `beds`, which used to read "Private room
+    in a apartment".
+- Rule or threshold changes: the three answers above, recorded in CLAUDE.md section 22.
+  Below the spec sheet's level of detail.
+- Tests run and results: `pytest -q`: 195 passed (193 before, +2).
+- Data card changes after regenerating:
+  - Unchanged: the pool (349 candidates, 200 real rooms, 0 top-ups, per-period counts, dates
+    adjusted, price bands, sources, largest neighborhood), coverage (lowest 12, none below 8),
+    the 15 not-live rooms, 15 low-price rooms kept, and the 8,475 subletter swipes.
+  - Descriptions: 163 "shared apartment", 18 2-bedroom, 14 3-bedroom, 4 4-bedroom, 1
+    5-bedroom. Roommates: 91 rooms with 1, 104 with 2, 5 with 3.
+  - Changed because household answers were redrawn: the old code took the blank-beds roommate
+    draw from the `households` stream, so moving it shifts every later room's answers
+    (smoking_ok, pets_ok, habits). Subletter like rate 34.8% -> 36.1% (commute-focused 36.3%
+    -> 36.7%, budget-focused 41.1% -> 43.2%, lifestyle-focused 24.6% -> 26.0%); notes 788 ->
+    799; household swipes 3,538 -> 3,642, like rate 45.9% -> 47.0%; mutual likes 1,407 ->
+    1,509; worked out 76.8% -> 77.6%. Nothing in the hidden preferences changed. The team's own
+    CF check (41% vs. 36% later likes in the favourite early cluster) was run on the old data
+    and may move slightly.
+- What broke and how it was fixed: the shell's default `python` lacks Faker; the generator and
+  tests were run with `.venv\Scripts\python.exe`.
+- Open questions for the team: none new. Step 4 plan follows separately.
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-02 18:09 EST · Step 4: Content models, collaborative filtering, model card
+- Prompt (summary): Part 1: plan step 4 from sections 11.2, 11.5, 12 and 17 (functions in
+  `ml/train.py` and `core/cf.py`; split by subletter for model A and by listing for model B, with
+  early stopping and CF calibration on the training side only; CF without leakage in the learning
+  curve; exact precision@5 definitions and candidate sets; model card contents; tests; whether
+  `models/` is committed) and stop. The team OK'd the plan, including decisions 1–5 below. Part
+  2: build on `feat/step-4-models`; features only from `pair_features`, monotone constraints from
+  `features.monotone_constraints`, deterministic runs; the comparison table and the learning
+  curve; print (not save) learned effects next to `hidden_truth.json`; the six named tests,
+  under about 30 s; report the results as they are, without changing the generator or the
+  hidden preferences; commit, push, log, stop.
+- What was built or changed (files):
+  - New: `core/cf.py` (similarity model, raw score, calibration loader, CF weight, blend, most
+    similar liked room, training-swipe loader), `ml/train.py`, `models/` (`content_a.txt`,
+    `content_b.txt`, `baseline_lr.joblib`, `cf_calibration.json`, `model_card.json`; committed).
+  - Changed: `core/features.py` (`as_bool`, `as_date`, `from_record` on the three input classes,
+    moved from the generator: output byte-identical), `ml/generate_training_data.py` (uses
+    them), `core/config.py` (deterministic LightGBM settings, validation fraction, early stopping
+    rounds, calibration folds, `HYBRID_TABLE_K`, `EVAL_FROM_SEQ`, `EVAL_MIN_SWIPES`),
+    `tests/conftest.py` (`trained` fixture), `tests/test_ml.py`, `CLAUDE.md` sections 11.2,
+    12.5 and 22.
+  - Branch: PR #3 was merged before the step 3 follow-up commits were pushed, so main does not
+    have them (`hidden_truth.json`, the `beds` fix). `feat/step-4-models` is based on
+    `feat/step-3-generator` (main + those 4 commits); merging step 4 brings them in.
+- Rule or threshold changes (team OK'd): 1 `w = 0` without CF evidence (no swiped room similar
+  to this one; in practice rooms in another period); 2 model B also leaves out every pair with a
+  held-out subletter; 3 the shipped boosters are the evaluated ones; 4 every method ranks the
+  same cards (held-out subletters' swipes 16–30, users with at least 20 swipes); 5 these details
+  in section 12.5. Spec sheet: B5 R-ML-03 may add "zero when no swiped room is similar".
+- Tests run and results: `pytest -q`: 207 passed, 1 xfailed, 22.6 s (195 before; +13). The
+  xfail is `test_ML_hybrid_curve` (below), marked `strict=True` so it flags as soon as it passes.
+  Training run: about 5 s; two runs (one with `hidden_truth.json` deleted) give byte-identical
+  boosters, calibration and model card.
+- Results (held-out: 60 subletters, 40 listings; evaluation set 55 subletters, 816 cards):
+  - Comparison table (mutual likes; ROC AUC, precision@5 ± se): random 0.500, 0.181 ± 0.020;
+    rule score 0.721, 0.276 ± 0.030; logistic regression 0.868, 0.356 ± 0.034; LightGBM content
+    0.871, 0.345 ± 0.034; hybrid after 10 swipes 0.863, 0.349 ± 0.035. Models clearly beat the
+    rule score and random. LightGBM and logistic regression are tied within noise.
+  - AUC on each side's held-out people: model A (subletter likes) LightGBM 0.866, logistic 0.848,
+    rule 0.714; model B (household likes, held-out listings) LightGBM 0.737, logistic 0.749, rule
+    0.576. Model B has little data (1,810 fit rows after leaving out held-out subletters).
+  - Learning curve (precision@5 of subletter likes, k = 0 / 5 / 10 / 15): random 0.401 at every
+    k; content-only 0.669 at every k (flat, as expected); CF-only 0.404 / 0.520 / 0.560 / 0.560
+    (starts at random and rises, as expected); hybrid 0.669 / 0.673 / 0.665 / 0.655. Hybrid
+    minus content: 0.000 / +0.004 / −0.004 / −0.015, each with se about 0.015.
+  - **Hybrid does not beat content-only.** It equals content at k = 0 (by construction) and stays
+    within noise of it after that; at k = 10 it is 0.004 below, so the section 12.5 sanity test
+    fails (xfail above). Not a bug, as far as I can tell: CF is calibrated (mean p_cf 0.36 vs. a
+    0.40 like rate) and has real signal on its own (AUC 0.735 at k = 10), but it mostly repeats
+    what content already knows. Even the best blend fitted on the test cards themselves lifts AUC
+    only from 0.861 to 0.864. The spec's fixed weight (w = 0.5 at k = 10) gives CF more say than
+    that. Not tuned: generator, hidden preferences and the weight rule are unchanged.
+  - CF recovers the hidden clusters unevenly (rooms are co-swiped only within a period): a
+    room's 5 most similar rooms share its cluster 50% of the time in spring (chance 27%), 36%
+    in summer (chance 28%), 37% in fall (chance 32%). Favourite-cluster like rate over all
+    subletter swipes: 45% vs. 33% elsewhere.
+  - Learned vs. hidden (model A, logit scale): commute is flat to about 25 min then falls
+    steeply (shape recovered; size smaller, −4.9 at 75+ min vs. −13 to −21 hidden). Price is
+    mild to 0.85 then steeper from 0.9 (cliff recovered; −2.0 at 1.0 vs. −4.7). Smoking conflict
+    −1.6 vs. −5.0 and pets conflict −4.2 vs. −6.0 (right sign, shrunk). The bedtime × lively
+    interaction is not recovered (−0.32 lively vs. −0.38 other; hidden −1.74 vs. −0.69): model A
+    has no household-noise feature. Top features: A commute, pets conflict, price ratio, smoking
+    conflict; B cleanliness, coverage, bedtime, noise, note present.
+- What broke and how it was fixed:
+  1. A long shell heredoc for the tests failed to parse (as in step 3); nothing was written. The
+     tests were written to a file with the file tool and appended.
+  2. `test_TC_CF_01_weight`'s first fixture gave two rooms cosine 0; fixed the fixture.
+  3. Choosing the 3 most-liked rooms of a cluster for the CF test measured popularity, not
+     cluster taste; the data test now compares liking 3 rooms in the cluster with liking 3 in
+     another cluster of the same period. The printed "chance" baseline first counted rooms in
+     other periods; it is now within the period.
+  4. The test run took 33 s; pre-sorting each user's history cut training from 8 s to 5 s
+     (model card byte-identical) and the suite to 22.6 s.
+  5. LightGBM 4.7 deprecates `eval_set`; switched to `eval_X` / `eval_y`.
+- Open questions for the team:
+  1. Hybrid vs. content (above): accept the result as it is and keep the xfail; or change the
+     test to "not worse than content by more than its standard error"; or revisit the CF weight
+     rule (for example a smaller weight or a larger `CF_K`). The last is a model change: it would
+     need to be decided without looking at more held-out results.
+  2. Live demo (L5) shows CF on stage: "Because you liked the room in ..." still works (CF has
+     signal), but the deck re-ordering after swipes will mostly be CF moving cards within what
+     content already ranks well. Fine for the story, but don't claim on stage that hybrid ranks
+     better than content.
+  3. Model B uses 1,810 fit rows; logistic regression edges it on household AUC (0.749 vs. 0.737).
+  4. Merge `feat/step-4-models` (it also carries the step 3 follow-up commits).
+- Steering (team writes this):
+- Verification (team writes this):

@@ -364,6 +364,9 @@ A (listing, subletter) pair is eligible only if all of these hold:
 - **Subletter side (does the subletter like this room?):**
   `pA = (1 - w) * pA_content + w * p_cf`, with `w = n / (n + CF_K)` where `n` is the number of
   swipes this subletter has made, and `w = 0` for a listing with no swipe history (R-ML-03).
+  Also `w = 0` when there is no CF evidence for the pair: none of the rooms the subletter swiped
+  has any similarity to this one (step 4 decision 1, 2026-12-02; in practice rooms in another
+  co-op period, which are never co-swiped).
 - **Household side (does the household like this subletter?):** `pB = pB_content`.
 - `match_score = sqrt(pA * pB)`. Displayed as "{round(100 * match_score)}% match".
 - **Fallbacks (R-ML-01):** if CF is unavailable, `w = 0` (mode `content`). If the LightGBM models
@@ -534,7 +537,10 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    section 15.2 shows as not live, so the coverage test and the seed agree. `users.csv` never
    carries a hidden preference (persona type, tolerances, clusters).
 8. **Only the generator imports `generator_config.py`.** The models must recover the preferences
-   without seeing them.
+   without seeing them. The generator also writes `ml/data/hidden_truth.json` (constants, each
+   room's cluster, each subletter's draws); `ml/train.py` reads it only for the printed
+   comparison in section 12.5, never for fitting, early stopping or calibration (team decision,
+   2026-12-02).
 
 ### 12.3 Content models (`ml/train.py`)
 - Model A (subletter side) and Model B (household side): `lightgbm.LGBMClassifier`, small trees
@@ -573,6 +579,19 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   effects against the hidden preferences.
 - Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 at least as good as
   content-only at k = 10.
+- **Evaluation details** (step 4 decisions 2–4, 2026-12-02):
+  - Held-out subletters (by subletter) and held-out listings (by listing) are drawn separately.
+    Model B's training rows also leave out every pair with a held-out subletter, so neither
+    model has seen a held-out subletter's pair. Early stopping and CF calibration (Platt scaling,
+    folds of training subletters) use the training side only.
+  - The shipped boosters in `models/` are the evaluated ones (no refit on all data), so the
+    model card describes exactly what the app runs. `models/` is committed.
+  - Every method ranks the same cards: each held-out subletter's swipes from swipe 16 on
+    (`EVAL_FROM_SEQ`), for held-out subletters with at least 20 swipes. A user's history is
+    their first k swipes by `seq`; CF similarities come from training subletters only.
+    Household scores use `note_present = 0` when ranking (a note exists only on a like).
+    Random order is reported as its expected precision. Precision@5 is reported with standard
+    errors over users.
 
 ### 12.6 Known limitation (say this if asked)
 Collaborative filtering learns neighborhood tastes from swipes. In a real launch, neighborhood
@@ -933,6 +952,18 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   pool rooms (`demo_status`, sections 12.2, 15.2); 3 `outcomes.csv`, household columns in
   `listings.csv`, and `swipe.seq` (section 12.2 step 7). All three are below the spec sheet's
   level of detail.
+- Decided 2026-12-02 (team answers to the step 3 open questions): 1 the generator writes
+  `ml/data/hidden_truth.json` for the printed comparison only (section 12.2 step 8); 2 the
+  persona weights stay; 3 the fallback clusters are accepted. Also fixed: a scraped private
+  room's `beds` is usually the room on offer, so the generated description says "N-bedroom
+  apartment" with beds - 1 roommates only when beds >= 2, otherwise "shared apartment" with 1–2
+  roommates. All below the spec sheet's level of detail.
+- Decided 2026-12-02 (team OK'd the step 4 plan in `demo/TRACE.md`): 1 `w = 0` without CF
+  evidence (section 11.2); 2 model B leaves out held-out subletters' pairs; 3 ship the evaluated
+  models; 4 one fixed candidate set for the table and the curve; 5 these details in section 12.5.
+  The CSV-row helpers moved from the generator to `core/features.py` (`from_record`) so
+  `ml/train.py` never imports the generator. Spec sheet: B5 R-ML-03 may add "and zero when no
+  swiped room is similar"; 2–5 are below its level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`

@@ -15,10 +15,11 @@ byte-identical run to run):
 5. Swipes: each subletter sees up to 30 eligible rooms in random order; each household reviews
    the subletters who liked it plus a few others.
 6. Outcomes for mutual likes.
-7. CSVs in ml/data/ (gitignored) and ml/DATA_CARD.md (committed).
+7. CSVs in ml/data/ (gitignored) and ml/DATA_CARD.md (committed), plus ml/data/hidden_truth.json
+   (gitignored): the hidden preferences, which ml/train.py reads only for its printed comparison.
 
 This is the only module that imports ml.generator_config (the hidden preferences). The CSVs
-never carry a hidden preference, a protected trait, or scraped text (R-FAIR-01, R-DATA-01).
+never carry a hidden preference (only hidden_truth.json does), a protected trait, or scraped text (R-FAIR-01, R-DATA-01).
 They keep one internal identifier, `source_listing_id` (the snapshot's `listing_id`), for
 provenance only; it is never a model feature and never displayed.
 """
@@ -401,6 +402,7 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """Sublessor name, roommate names and household answers for every room. Stated scraped
     preferences set the matching answer; blanks are drawn from the distributions."""
     rng = rng_for("households")
+    roommate_rng = rng_for("roommates")
     fake = faker_for("household_names")
     stated = Counter()
     out = []
@@ -419,11 +421,11 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
         if row["_pets_text"] in ("allowed", "not_allowed"):
             pets_ok = row["_pets_text"] == "allowed"; stated["pets_text"] += 1
 
-        beds = row["beds"]
-        if beds is None or (isinstance(beds, float) and math.isnan(beds)):
-            n_roommates = int(choose(rng, gc.ROOMMATES_IF_BEDS_UNKNOWN))
+        size = unit_bedrooms(row)
+        if size is None:
+            n_roommates = int(choose(roommate_rng, gc.ROOMMATES_IF_SHARED))
         else:
-            n_roommates = int(min(gc.MAX_ROOMMATES, max(1, int(beds) - 1)))
+            n_roommates = int(min(gc.MAX_ROOMMATES, size - 1))
         sublessor = fake.first_name()
         names: list[str] = []
         while len(names) < n_roommates:
@@ -439,11 +441,23 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     return pd.DataFrame(out), dict(stated)
 
 
+def unit_bedrooms(row: Mapping[str, Any]) -> int | None:
+    """The apartment's bedroom count when the data states one, else None ("shared apartment").
+
+    A scraped private room's `beds` is usually the room on offer (Craigslist "1BR" room posts),
+    so only beds >= 2 is read as the unit's size; 0, 1 or blank says nothing about it (R-ML-02).
+    """
+    beds = row["beds"]
+    if beds is None or pd.isna(beds) or int(beds) < 2:
+        return None
+    return int(beds)
+
+
 def describe(row: Mapping[str, Any]) -> str:
     """Generated listing description, built from room facts only (R-DATA-01, R-ML-02)."""
-    beds = row["beds"]
-    size = f"{int(beds)}-bedroom " if beds is not None and not (isinstance(beds, float) and math.isnan(beds)) else ""
-    parts = [f"Private room in a {size}apartment in {row['neighborhood']}."]
+    size = unit_bedrooms(row)
+    unit = "shared apartment" if size is None else f"{size}-bedroom apartment"
+    parts = [f"Private room in a {unit} in {row['neighborhood']}."]
     facts = [label for column, label in (
         ("furnished", "Furnished"), ("laundry_in_unit", "In-unit laundry"),
         ("private_bath", "Private bathroom"), ("step_free", "Step-free entry"),
@@ -457,22 +471,6 @@ def describe(row: Mapping[str, Any]) -> str:
     n = len(json.loads(row["roommate_names"]))
     parts.append(f"{n} roommate{'s' if n != 1 else ''} staying.")
     return " ".join(parts)
-
-
-def household_of(row: Mapping[str, Any]) -> HouseholdAnswers:
-    return HouseholdAnswers(
-        bedtime=row["household_bedtime"], cleanliness=row["household_cleanliness"],
-        guests=row["household_guests"], noise=row["household_noise"],
-        smoking_ok=bool(row["household_smoking_ok"]), pets_ok=bool(row["household_pets_ok"]),
-    )
-
-
-def facts_of(row: Mapping[str, Any]) -> ListingFacts:
-    return ListingFacts(
-        rent=int(row["rent"]), start_date=row["start_date"], end_date=row["end_date"],
-        lat=float(row["lat"]), lon=float(row["lon"]), furnished=bool(row["furnished"]),
-        private_bath=bool(row["private_bath"]), laundry_in_unit=bool(row["laundry_in_unit"]),
-    )
 
 
 # --- 4. Subletters and their hidden preferences (section 12.2 steps 3-4) ----------------------
@@ -547,15 +545,6 @@ def make_subletters(n: int, first_id: int) -> tuple[list[dict[str, Any]], list[H
     return users, hidden
 
 
-def profile_of(user: Mapping[str, Any]) -> SubletterProfile:
-    return SubletterProfile(
-        start_date=user["start_date"], end_date=user["end_date"], budget=int(user["budget"]),
-        work_area=user["work_area"], needs_furnished=user["needs_furnished"],
-        wants_private_bath=bool(user["wants_private_bath"]),
-        **{q: user[q] for q in config.SUBLETTER_QUESTIONS},
-    )
-
-
 def subletter_utility(h: Hidden, f: Mapping[str, float], sub: SubletterProfile,
                       hh: HouseholdAnswers, cluster: str) -> float:
     """Hidden utility of a room for a subletter (logit scale, before offset and noise)."""
@@ -620,10 +609,10 @@ def simulate(pool: pd.DataFrame, users: list[dict[str, Any]], hidden: list[Hidde
              clusters: Mapping[int, str]) -> Simulation:
     rows = pool.to_dict("records")
     by_pool = {r["pool_id"]: r for r in rows}
-    facts = {r["pool_id"]: facts_of(r) for r in rows}
-    households = {r["pool_id"]: household_of(r) for r in rows}
+    facts = {r["pool_id"]: ListingFacts.from_record(r) for r in rows}
+    households = {r["pool_id"]: HouseholdAnswers.from_record(r) for r in rows}
     elig_listing = {r["pool_id"]: eligibility_listing(r, status="live") for r in rows}  # all rooms were live once
-    profiles = [profile_of(u) for u in users]
+    profiles = [SubletterProfile.from_record(u) for u in users]
     commute_cache: dict[tuple[int, str], int] = {}
 
     def commute_of(pool_id: int, area: str) -> int:
@@ -722,6 +711,39 @@ def _write_csv(frame: pd.DataFrame, path: Path) -> None:
     frame.to_csv(path, index=False, lineterminator="\n")
 
 
+HIDDEN_TRUTH_NAME = "hidden_truth.json"
+
+
+def _jsonable(value: Any) -> Any:
+    if isinstance(value, tuple) and hasattr(value, "_asdict"):  # NamedTuple (Persona)
+        return {k: _jsonable(v) for k, v in value._asdict().items()}
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(v) for v in value]
+    return value
+
+
+def hidden_truth(users: list[dict[str, Any]], hidden: list[Hidden], clusters: Mapping[int, str]) -> dict[str, Any]:
+    """The hidden preferences, for step 4's printed comparison only (team decision, 2026-12-02).
+
+    ml/train.py reads this file only to print learned effects next to the truth; it never fits,
+    stops early or calibrates on it (a step 4 test trains with the file deleted). It lives in
+    ml/data/ (gitignored) and never reaches the app.
+    """
+    constants = {name: _jsonable(getattr(gc, name)) for name in sorted(vars(gc))
+                 if name.isupper() and name != "NOTE_TEMPLATES"}
+    return {
+        "purpose": "Printed comparison in ml/train.py only. Never a training input.",
+        "synthetic": True,
+        "constants": constants,
+        "room_clusters": {str(pid): clusters[pid] for pid in sorted(clusters)},
+        "subletters": {str(u["user_id"]): {k: (round(v, 6) if isinstance(v, float) else v)
+                                           for k, v in vars(h).items() if not k.startswith("_")}
+                       for u, h in zip(users, hidden)},
+    }
+
+
 @dataclass
 class Report:
     counts: dict[str, int]
@@ -786,6 +808,9 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     _write_csv(user_frame, out_dir / "users.csv")
     _write_csv(sim.swipes, out_dir / "swipes.csv")
     _write_csv(sim.outcomes, out_dir / "outcomes.csv")
+    (out_dir / HIDDEN_TRUTH_NAME).write_text(
+        json.dumps(hidden_truth(users, hidden, clusters), indent=1, sort_keys=True) + "\n",
+        encoding="utf-8", newline="\n")
 
     report = Report(
         counts=counts, failed_targets=selection.failed_targets, top_ups=top_ups, pool=pool,
@@ -875,7 +900,9 @@ def data_card(report: Report) -> str:
         "  Synthetic top-ups have none.",
         "- **Hidden preferences** are in `ml/generator_config.py`. Only the generator imports it, and",
         "  no CSV column carries them (persona, tolerances, clusters). The models must recover them",
-        "  from swipes alone.",
+        "  from swipes alone. The generator also writes them, with each room's cluster and each",
+        "  subletter's draws, to `ml/data/hidden_truth.json`; `ml/train.py` reads that file only to",
+        "  print learned effects next to the truth, never to fit, stop early or calibrate.",
         "- The generator is deterministic (`SEED = 4604`): running it twice gives byte-identical CSVs.",
         "",
         "## Source",
@@ -936,8 +963,10 @@ def data_card(report: Report) -> str:
         "",
         "**Households.** One per room. Stated scraped preferences set the matching answer "
         "(" + ", ".join(f"{k} {v}" for k, v in sorted(report.stated.items())) + " rooms); every",
-        "blank is drawn from the distributions below. Roommates: beds - 1 (1 to 3), or 1 to 2 when beds",
-        "is blank. Names are fictional first names (Faker, seeded).",
+        "blank is drawn from the distributions below. Roommates: beds - 1 (up to 3) when `beds` is 2 or",
+        "more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is usually the room",
+        "on offer, not the unit. Those rooms are described as \"Private room in a shared apartment\"",
+        f"({sum(1 for r in report.pool.to_dict('records') if unit_bedrooms(r) is None)} rooms). Names are fictional first names (Faker, seeded).",
         "",
         "## Users (`ml/data/users.csv`)",
         "",
