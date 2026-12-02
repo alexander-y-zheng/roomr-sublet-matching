@@ -171,3 +171,60 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   the form has none.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 12:32 EST · Step 2 follow-up: team review fixes
+- Prompt (summary): Team decisions after reviewing steps 1–2, to land in PR #2 without a
+  separate OK: commute transfer allowance, wider off-platform patterns, the four step 3
+  blockers (R-FLAG-01 vs. the pool, synthetic flag, default answers, listing_text/expired).
+  Do not start step 3.
+- What was built or changed (files):
+  - `core/config.py`: `TRANSIT_TRANSFER_MIN = 8`; three widened or new `OFF_PLATFORM_PATTERNS`;
+    `SYNTHETIC_BADGE`, `SYNTHETIC_REAL_FACTS_BADGE`.
+  - `core/commute.py`: the allowance is added to every trip that uses the T.
+  - `core/models.py`: CHECK `synthetic = 1` on `listing`. The local `demo.db` was rebuilt
+    (gitignored, no seeded data yet).
+  - `core/snapshot.py`: missing dates are stored as None instead of pandas NaT (NaT passes an
+    `isinstance(date)` check and breaks date comparisons; found while counting for 3a).
+  - Tests: `test_rules.py` (transfer allowance, new pattern cases, None dates),
+    `test_flow.py` (every listing synthetic).
+  - `CLAUDE.md`: sections 3, 6.3, 8, 9 (R-FLAG-01, R-DATA-02), 11.3, 12.2, 13.2, 14.6, 15.2,
+    16.3 and 22.
+- Rule or threshold changes:
+  1. Commute (section 11.3): +8 min transfer allowance on every transit trip; walk-only trips
+     unchanged; 5–90 min clamp kept. Mission Hill -> Kendall Square: 20 -> 28 min (via Fenwood
+     Road). Quincy -> Kendall Square: 52 -> 60 min (via Wollaston). Points are the median
+     coordinates of the usable rows in each neighborhood (42.3311, -71.1034 and 42.2581, -71.0153).
+  2. Off-platform (section 13.2): now flags "send me the deposit", "send us a deposit",
+     e-transfer / etransfer / e transfer, "pay the deposit before you see it" (and "pay before
+     seeing / viewing"). "pay the deposit on the platform" and "I study cryptography" are not
+     flagged.
+  3a. R-FLAG-01 vs. the pool: **the team's first option did not work, so the fallback is used.**
+     Count, using section 12.2's date rules (fixed period when real dates cover >= 60% of a
+     period, open-ended rooms to any period they are available by, all others re-datable):
+     with all 349 candidates, 48 rooms at <= $1,000 (21 fixed to spring, 27 flexible): every
+     period can reach 12, with 3 rooms to spare. Without the 20 flagged rooms: 33 rooms (21
+     fixed to spring, 12 flexible), short of the 36 needed; summer and fall together get at
+     most 12 of the 24 they need. ($1,000–1,400 is fine either way: 140 rooms without them.)
+     So the flagged rooms stay, seeded pool rooms skip the price check, and the data card
+     (step 3) must say so. Listings created through services.py are still checked.
+  3b. Every demo listing has `synthetic=True`; scraped rooms show "Synthetic · real room facts".
+  3c. Coverage-test default habit answers kept (middle answer, non-smoker, no pet).
+  3d. `listing.listing_text` and the approval decision `expired` kept; "pending team OK" removed.
+- Tests run and results: `pytest` 144 passed (131 before; +1 transfer allowance, +6 flagged
+  and +4 clean pattern cases, +1 None dates, +1 synthetic listings).
+- What broke and how it was fixed:
+  1. The NaT dates above (`fix(core): store missing snapshot dates as None`).
+  2. A scripted edit of the regex patterns garbled the backslashes; nothing was written to
+     `config.py` (the edit checks failed first) and the patterns were edited by hand instead.
+  3. The new transfer test first failed on its own fixture (1/69 of a degree is not exactly a
+     mile); loosened that tolerance.
+- Open questions for the team:
+  1. The four opener listings (section 15.3) are seeded but go through landlord approval on
+     stage. Under 3a they are created through services.py and so are price-checked: pick
+     openers that pass it (step 6), or say if they should skip it like the pool.
+  2. Spec sheet sections that need the same changes: B5 R-FLAG-01 and B2 Scraped Boston
+     Listings (3a: the seeded pool is not price-checked); B5 R-DATA-02 and B2 Synthetic Data
+     (3b: the "Synthetic · real room facts" label); optionally B5 R-FLAG-01's example list
+     (e-transfer, 2). Decisions 1, 3c and 3d are below the spec sheet's level of detail.
+- Steering (team writes this):
+- Verification (team writes this):
