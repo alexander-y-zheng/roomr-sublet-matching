@@ -2,15 +2,17 @@
 
 Status-like columns are plain strings guarded by CHECK constraints built from the enums below,
 so a service can never write a state the state machines in section 7 don't know. Timestamp
-columns have no defaults on purpose: services set them from `clock.now()` (section 8).
-No table stores a protected trait (section 3, R-FAIR-01).
+columns have no defaults on purpose: services set them from `clock.now()` (section 8). They are
+naive Boston local time, so they are typed `NaiveDatetime` (SQLModel otherwise demands aware
+UTC datetimes). No table stores a protected trait (section 3, R-FAIR-01).
 """
 
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
+from pydantic import NaiveDatetime
 from sqlalchemy import JSON, CheckConstraint, Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -330,7 +332,7 @@ class Swipe(SQLModel, table=True):
     cf_weight: float | None = None
     model_mode: str | None = None
     synthetic: bool = True
-    created_at: datetime
+    created_at: NaiveDatetime
 
 
 class Match(SQLModel, table=True):
@@ -350,8 +352,8 @@ class Match(SQLModel, table=True):
     subletter_id: int = Field(foreign_key="user.id", index=True)
     status: str = Field(default=MatchStatus.MATCHED.value, index=True)
     cancel_reason: str | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: NaiveDatetime
+    updated_at: NaiveDatetime
 
 
 class Approval(SQLModel, table=True):
@@ -370,9 +372,9 @@ class Approval(SQLModel, table=True):
     approver_name: str
     decision: str = Field(default=ApprovalDecision.PENDING.value, index=True)
     reason: str | None = None
-    requested_at: datetime
-    reminded_at: datetime | None = None
-    decided_at: datetime | None = None
+    requested_at: NaiveDatetime
+    reminded_at: NaiveDatetime | None = None
+    decided_at: NaiveDatetime | None = None
 
 
 class Agreement(SQLModel, table=True):
@@ -391,8 +393,8 @@ class Agreement(SQLModel, table=True):
     end_date: date
     address: str  # fictional, generated when the agreement is created
     landlord_approval_id: int | None = Field(default=None, foreign_key="approval.id")
-    signed_by_sublessor_at: datetime | None = None
-    signed_by_subletter_at: datetime | None = None
+    signed_by_sublessor_at: NaiveDatetime | None = None
+    signed_by_subletter_at: NaiveDatetime | None = None
 
 
 class Payment(SQLModel, table=True):
@@ -421,7 +423,7 @@ class Message(SQLModel, table=True):
     text: str
     flagged: bool = False
     flag_reason: str | None = None
-    created_at: datetime
+    created_at: NaiveDatetime
 
 
 class StaffItem(SQLModel, table=True):
@@ -455,7 +457,7 @@ class Event(SQLModel, table=True):
     """One state change (R-LOG-01). Dashboard metrics are computed only from these rows."""
 
     id: int | None = Field(default=None, primary_key=True)
-    at: datetime = Field(index=True)  # demo clock time
+    at: NaiveDatetime = Field(index=True)  # demo clock time
     actor_id: int | None = Field(default=None, foreign_key="user.id")
     kind: str = Field(index=True)
     ref_table: str | None = None
