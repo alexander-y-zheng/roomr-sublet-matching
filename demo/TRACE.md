@@ -228,3 +228,71 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      (e-transfer, 2). Decisions 1, 3c and 3d are below the spec sheet's level of detail.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 14:30 EST · Step 3: Training data generator (pool, users, swipes, data card)
+- Prompt (summary): Pull main and branch `feat/step-3-generator`. Phase 1: read sections 6.1,
+  6.3, 11.1, 12.2, 15.2, 16.3, 18 and 22 and give a plan (files and functions, where eligibility
+  lives, hidden preferences with numbers, how catch-all names like "Boston" get a cluster, tests,
+  CLAUDE.md changes); stop for an OK. The team OK'd the plan. Phase 2: build the pool exactly as
+  in section 12.2 (decision 3a on low-price rooms), about 300 subletters, households, about 9,000
+  subletter swipes plus household swipes, outcomes, CSVs and the data card; tests; report;
+  commits; this entry. Don't tune hidden preferences on model results; don't start step 4.
+- What was built or changed (files):
+  - New: `core/eligibility.py` (section 11.1 as one pure function, `check_eligibility`, which
+    reports every failed check by name; shared with step 5's `matching.py`), `ml/__init__.py`,
+    `ml/generator_config.py` (hidden preferences, imported only by the generator),
+    `ml/generate_training_data.py`, `ml/DATA_CARD.md` (written by the generator), `tests/test_ml.py`.
+  - Changed: `tests/test_matching.py` (eligibility tests), `tests/test_live.py` (coverage,
+    eligibility half), `tests/conftest.py` (session fixture that runs the generator once),
+    `core/rules.py` (docstring points to `eligibility.py`), `CLAUDE.md` sections 4, 11.1,
+    12.2, 15.2 and 22.
+  - Generated (gitignored): `ml/data/listings.csv` (200), `users.csv` (300 subletters +
+    200 sublessors), `swipes.csv` (12,013), `outcomes.csv` (1,407).
+- Rule or threshold changes (team OK'd the plan):
+  1. Eligibility lives in `core/eligibility.py` (sections 4, 11.1).
+  2. The generator picks the 15 not-live rooms (`demo_status`: 9 filled, 6 pending_landlord;
+     5 per period, all over $1,400); step 6 loads them as they are (sections 12.2, 15.2).
+  3. `outcomes.csv`, household columns in `listings.csv`, `seq` on swipes (section 12.2 step 7).
+  - Hidden preferences as in the plan. The two base-rate offsets were set once by bisection,
+    before any model existed: `SUBLETTER_OFFSET = 3.1` (target ~35%), `HOUSEHOLD_OFFSET = 2.0`
+    (target ~45%). Nothing else was adjusted after seeing output.
+  - Clusters: four named clusters. Names not listed fall back to the ZIP's majority cluster
+    (across all usable rows), then the nearest cluster centre. "Boston" in 02116 -> Back Bay /
+    South End / Downtown / JP; "Boston" in 02135 -> Allston / Brighton / Brookline; far
+    suburbs (Lynn, Salem, Quincy, Dedham, ...) by nearest centre.
+- Tests run and results: `pytest` 187 passed (144 before; +20 eligibility cases, +1 coverage,
+  +22 generator). With the snapshot path missing: 166 passed, 21 skipped. Generator run: about
+  5 s; two runs are byte-identical. The synthetic top-up path was smoke-tested by raising
+  `MIN_ELIGIBLE` to 14 in-process (4 top-ups, then coverage passed); not used at 8.
+- Report:
+  - Pool: 349 candidates, 200 real rooms, **0 synthetic top-ups**, **no target missed**.
+    Spring 67 rooms (0 dates adjusted, 12 at <= $1,000, 25 at $1,000–1,400); summer 67 (49
+    adjusted: 35 open-ended, 14 re-dated; 12; 27); fall 66 (all 66 adjusted: 50 open-ended, 16
+    re-dated; 12; 24). Sources: Craigslist 120, portal 80. Largest neighborhood: Cambridge,
+    24 rooms (12.0%). 15 pool rooms are under 60% of their comparable median (8 summer, 7 fall),
+    kept under decision 3a.
+  - Coverage (eligibility half): lowest count **12** (minimum 8), at spring $1,000, fall $1,000
+    and fall $1,050; no cell below 8.
+  - Like rates: subletters 34.8% over 8,475 swipes (budget-focused 41.1%, commute-focused
+    36.3%, lifestyle-focused 24.6%); households 45.9% over 3,538 swipes. All between 10% and 70%.
+  - Mutual likes: 1,407 (76.8% worked out). 788 likes carry a note. 39 subletters had fewer
+    than 30 eligible rooms (none had zero).
+- What broke and how it was fixed:
+  1. A long shell heredoc with nested quotes failed to parse; nothing was written. The test
+     files were written with the file tools instead.
+  2. Integer columns (`budget`, `beds`) printed as `1200.0` because of blanks in mixed rows;
+     they are now written as nullable integers.
+  3. The data card named one lowest-coverage cell where three tie at 12; it now lists all.
+- Open questions for the team:
+  1. Step 4: section 12.5 asks to print learned effects next to the hidden preferences, but
+     `train.py` may not import `generator_config`. Option: the generator also writes
+     `ml/data/hidden_truth.json`, which `train.py` reads only for that printout (never for
+     training). Decide before step 4.
+  2. Lifestyle-focused subletters like fewer rooms (24.6%), because their habit weight is
+     2.0. That is the data as specified, not a bug; say if you want different persona weights
+     before step 4 trains on it.
+  3. Spot-check the fallback clusters in `ml/DATA_CARD.md` (for example Dedham and Norwood go
+     to Allston / Brighton / Brookline by nearest centre).
+  4. Review and merge `feat/step-3-generator`.
+- Steering (team writes this):
+- Verification (team writes this):
