@@ -140,7 +140,9 @@ def clean_neighborhoods(
 
 
 def _to_date(series: pd.Series) -> pd.Series:
-    return pd.to_datetime(series, errors="coerce").dt.date
+    """Parse to `datetime.date`, with None (not NaT) for a blank or unreadable date."""
+    parsed = pd.to_datetime(series, errors="coerce")
+    return pd.Series([d.date() if pd.notna(d) else None for d in parsed], index=series.index, dtype=object)
 
 
 def prepare_usable(raw: pd.DataFrame, zip_names: Mapping[str, str]) -> pd.DataFrame:

@@ -73,6 +73,13 @@ def test_inconsistent_dates_keep_the_start_only():
     assert frame.loc[0, "available_to"] is None or pd.isna(frame.loc[0, "available_to"])
 
 
+def test_missing_dates_are_none_not_nat():
+    """A blank or unreadable date is None, so `date` comparisons in the generator never meet NaT."""
+    frame = snapshot.prepare_usable(raw_frame(raw_row(available_from=None, available_to="not a date")), {})
+    assert frame.loc[0, "available_from"] is None and frame.loc[0, "available_to"] is None
+    assert frame.loc[0, "seen_date"] == date(2026, 12, 1)
+
+
 def test_blank_room_facts_are_false_and_blank_preferences_stay_unknown():
     frame = snapshot.prepare_usable(raw_frame(raw_row(furnished=None, elevator=True, pref_quiet=None)), {})
     assert frame["furnished"].dtype == bool and not frame.loc[0, "furnished"]
