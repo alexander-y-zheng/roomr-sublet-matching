@@ -401,6 +401,7 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """Sublessor name, roommate names and household answers for every room. Stated scraped
     preferences set the matching answer; blanks are drawn from the distributions."""
     rng = rng_for("households")
+    roommate_rng = rng_for("roommates")
     fake = faker_for("household_names")
     stated = Counter()
     out = []
@@ -419,11 +420,11 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
         if row["_pets_text"] in ("allowed", "not_allowed"):
             pets_ok = row["_pets_text"] == "allowed"; stated["pets_text"] += 1
 
-        beds = row["beds"]
-        if beds is None or (isinstance(beds, float) and math.isnan(beds)):
-            n_roommates = int(choose(rng, gc.ROOMMATES_IF_BEDS_UNKNOWN))
+        size = unit_bedrooms(row)
+        if size is None:
+            n_roommates = int(choose(roommate_rng, gc.ROOMMATES_IF_SHARED))
         else:
-            n_roommates = int(min(gc.MAX_ROOMMATES, max(1, int(beds) - 1)))
+            n_roommates = int(min(gc.MAX_ROOMMATES, size - 1))
         sublessor = fake.first_name()
         names: list[str] = []
         while len(names) < n_roommates:
@@ -439,11 +440,23 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     return pd.DataFrame(out), dict(stated)
 
 
+def unit_bedrooms(row: Mapping[str, Any]) -> int | None:
+    """The apartment's bedroom count when the data states one, else None ("shared apartment").
+
+    A scraped private room's `beds` is usually the room on offer (Craigslist "1BR" room posts),
+    so only beds >= 2 is read as the unit's size; 0, 1 or blank says nothing about it (R-ML-02).
+    """
+    beds = row["beds"]
+    if beds is None or pd.isna(beds) or int(beds) < 2:
+        return None
+    return int(beds)
+
+
 def describe(row: Mapping[str, Any]) -> str:
     """Generated listing description, built from room facts only (R-DATA-01, R-ML-02)."""
-    beds = row["beds"]
-    size = f"{int(beds)}-bedroom " if beds is not None and not (isinstance(beds, float) and math.isnan(beds)) else ""
-    parts = [f"Private room in a {size}apartment in {row['neighborhood']}."]
+    size = unit_bedrooms(row)
+    unit = "shared apartment" if size is None else f"{size}-bedroom apartment"
+    parts = [f"Private room in a {unit} in {row['neighborhood']}."]
     facts = [label for column, label in (
         ("furnished", "Furnished"), ("laundry_in_unit", "In-unit laundry"),
         ("private_bath", "Private bathroom"), ("step_free", "Step-free entry"),
@@ -936,8 +949,10 @@ def data_card(report: Report) -> str:
         "",
         "**Households.** One per room. Stated scraped preferences set the matching answer "
         "(" + ", ".join(f"{k} {v}" for k, v in sorted(report.stated.items())) + " rooms); every",
-        "blank is drawn from the distributions below. Roommates: beds - 1 (1 to 3), or 1 to 2 when beds",
-        "is blank. Names are fictional first names (Faker, seeded).",
+        "blank is drawn from the distributions below. Roommates: beds - 1 (up to 3) when `beds` is 2 or",
+        "more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is usually the room",
+        "on offer, not the unit. Those rooms are described as \"Private room in a shared apartment\"",
+        f"({sum(1 for r in report.pool.to_dict('records') if unit_bedrooms(r) is None)} rooms). Names are fictional first names (Faker, seeded).",
         "",
         "## Users (`ml/data/users.csv`)",
         "",

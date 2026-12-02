@@ -32,7 +32,10 @@ HOUSEHOLD_ANSWER_WEIGHTS: dict[str, dict[str, float]] = {
 }
 HOUSEHOLD_SMOKING_OK_P = 0.10
 HOUSEHOLD_PETS_OK_P = 0.30
-ROOMMATES_IF_BEDS_UNKNOWN = {1: 0.5, 2: 0.5}  # otherwise beds - 1, clipped to 1..3
+# Roommates staying. A scraped private room's `beds` is usually the room on offer, not the unit
+# (Craigslist "1BR" room posts), so beds - 1 is used only when beds >= 2 (clipped to
+# MAX_ROOMMATES); when beds is 0, 1 or blank the apartment is "shared" and the count is drawn.
+ROOMMATES_IF_SHARED = {1: 0.5, 2: 0.5}
 MAX_ROOMMATES = 3
 
 # --- Subletter requests (section 7) -----------------------------------------------------------

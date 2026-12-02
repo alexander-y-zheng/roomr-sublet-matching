@@ -110,6 +110,27 @@ def test_first_names_only(generated):
         assert 1 <= len(roommates) <= 3 and all(" " not in n for n in roommates)
 
 
+def test_unit_size_and_roommates_follow_beds(generated):
+    """A scraped private room's `beds` is usually the room on offer (data dictionary: "Craigslist:
+    unit BR"), so the description names the unit size and uses beds - 1 roommates only when
+    beds >= 2; otherwise it says "shared apartment" with 1 or 2 roommates (R-ML-02)."""
+    out, _ = generated
+    pool = _read(out, "listings.csv")
+    shared_counts = set()
+    for row in pool.to_dict("records"):
+        text, n = row["generated_description"], len(json.loads(row["roommate_names"]))
+        beds = int(row["beds"]) if row["beds"] != "" else None
+        assert f"{n} roommate{'s' if n != 1 else ''} staying." in text
+        if beds is not None and beds >= 2:
+            assert text.startswith(f"Private room in a {beds}-bedroom apartment in ")
+            assert n == min(3, beds - 1)
+        else:
+            assert text.startswith("Private room in a shared apartment in ")
+            assert "-bedroom" not in text and n in (1, 2)
+            shared_counts.add(n)
+    assert shared_counts == {1, 2}
+
+
 def test_pool_meets_section_12_2_targets(generated):
     """200 rooms; 65-70 per period, each with at least 12 at <= $1,000 and 15 in $1,000-1,400;
     both sources; no neighborhood over 15%. A missed target fails here (targets are never relaxed)."""
