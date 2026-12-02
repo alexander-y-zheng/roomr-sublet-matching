@@ -58,10 +58,10 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
 ## 4. Repository layout
 
 ```
-final-project/
+roomr-sublet-matching/
   CLAUDE.md                     this file
   VGP_Spec_Sheet_Template_v2.docx   spec sheet (for graders)
-  Business_Model_Team_Brief.pdf  Architecture_Brief.pdf  Demo_Brief.pdf   team briefs
+  docs/                         Business_Model_Team_Brief.pdf  Architecture_Brief.pdf  Demo_Brief.pdf
   data/                         scraped and reference data (read-only, see data/README.md)
   data-scrape/                  scrapers (read-only, owned by the data teammate)
   demo/                         the app (everything below is built by you, except data_frozen/)
@@ -120,6 +120,7 @@ final-project/
 | Content model | LightGBM (`lightgbm`) | gradient-boosted trees with monotone constraints; per-card contributions via `pred_contrib=True` |
 | Collaborative filtering | numpy (+ scikit-learn utilities) | item-to-item cosine similarity; no extra package |
 | Baseline | scikit-learn logistic regression | reported on the model card, not used to rank |
+| Data loading | pandas | reading the CSVs (`dtype={"zip": str}`) |
 | Fake data | Faker with a fixed seed (`SEED = 4604`) | |
 | Tests | pytest | test names carry Part C IDs |
 
@@ -141,10 +142,16 @@ other dependencies without asking.
   After the usable filter below: 905 rows, 443 of them active with a price. Code must still work
   with any row count.
 - Read `zip` as a string (`dtype={"zip": str}`) so leading zeros are kept.
-- **Fill missing neighborhoods.** About 258 active Craigslist rows have a blank `neighborhood`.
-  Fill it with the most common neighborhood among labeled rows with the same ZIP, otherwise
-  `city`, and set `neighborhood_filled=True`. Collaborative filtering reasons ("Because you liked
-  the room in Brighton") and the generator's neighborhood clusters need a name on every room.
+- **Fill missing neighborhoods.** 330 active rows, all from Craigslist, have a blank
+  `neighborhood` (195 of the 352 pool candidates). Trim whitespace in names first (the snapshot
+  has `"Coolidge Corner "`). Fill a blank with the most common neighborhood among labeled rows with
+  the same ZIP, otherwise `city`, and set `neighborhood_filled=True`. Collaborative filtering
+  reasons ("Because you liked the room in Brighton") and the generator's neighborhood clusters
+  need a name on every room; the clusters match names, with a ZIP fallback for any name not in a
+  cluster.
+- **Blank room facts** (`furnished`, `laundry_in_unit`, `private_bath`, `elevator`,
+  `wheelchair_accessible`) mean "not stated" and are stored as False, so a card never claims a
+  feature the poster didn't state (R-ML-02).
 - **Usable rows:** keep only `in_boston_area == True` (within 15 mi of downtown; Craigslist also
   returns NY / NH / far-suburb posts) and `price_outlier == False`. Rows with
   `dates_inconsistent == True` have an end date before the start date (poster typo): use
@@ -256,6 +263,7 @@ possible answer still has rooms to show:
 | `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
+Timestamps are naive datetimes in Boston local time (the demo runs in one place).
 
 Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
 R-DATA-02), `payment`, `outcome` and `profile_answer` got their own `id`, and `user.role` includes
@@ -403,7 +411,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    - **Candidates:** usable rows (section 6.1) with `is_active == True`,
      `room_type == "private_room"`, a `price_low`, and `price_low <= BUDGET_MAX` (a room above the
      highest budget can never be eligible). Drop rows whose `possible_duplicate_of` points at
-     another candidate. In the snapshot that leaves 352 candidates.
+     another candidate (none do in the snapshot). Also drop private rooms priced for the whole
+     unit (`price_basis == "whole_listing"`, 3 rows), since their price isn't the room's rent.
+     In the snapshot that leaves 349 candidates (352 before that drop).
    - **Dates: keep real dates where they fit, re-date the rest.** For each candidate, measure
      how much of each `CO_OP_PERIOD` its real dates cover (ignore `available_to` when
      `dates_inconsistent` is True; a blank `available_to` means open-ended).
@@ -419,8 +429,8 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
        (start up to 7 days earlier, end up to 7 days later, from the seed), with
        `dates_adjusted=True`. A blank `available_from` counts as unknown and falls here.
      - `dates_adjusted=True` whenever any date shown is not the poster's own.
-     In the snapshot, about 179 rooms with a known end date fit spring (Jan to Jun 2027), about
-     106 fit summer, and only 2 fit fall, so most fall rooms will be re-dated. That is expected.
+     In the snapshot, of the 352 candidates, 153 rooms with a known end date fit spring (Jan to
+     Jun 2027), 83 fit summer, and only 1 fits fall, so most fall rooms will be re-dated. That is expected.
      Say so in the data card and on the model card. Never show adjusted dates as the poster's own.
    - **Sample 200 with the fixed seed, stratified so that:** each period gets 65 to 70 rooms;
      each period has at least 12 rooms at $1,000 or less and at least 15 between $1,000 and
@@ -440,6 +450,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      past, not only the pool.
 2. **Households:** seeded from scraped stated preferences (section 6.1), blanks filled from
    distributions (for example, more `11_to_1` and `after_1` bedtimes than `before_11`).
+   Mapping: `pref_quiet` -> `noise = quiet`; `pref_clean` -> `cleanliness = very_tidy`;
+   `pref_no_smoking` -> `smoking_ok = no`; `pref_no_parties` -> `guests = rarely`;
+   `pets_text` `allowed` / `not_allowed` -> `pets_ok` / `no_pets`.
 3. **Subletters (about 300):** periods from `CO_OP_PERIODS` with a few days of jitter; budgets
    around the rent distribution; weighted work areas; answers from the same distributions.
 4. **Hidden preferences** (in `ml/generator_config.py`, realistic and non-linear, so trees and
@@ -517,7 +530,8 @@ updates the model card. CF already updates after every swipe without retraining.
 ### 13.1 Price reference (`core/pricing.py`)
 - Comparables: all usable rows in the frozen snapshot (active and past, not only the pool) with
   a price and the same `room_type` (per-room prices for
-  rooms, whole-listing prices for entire units, using `price_basis`).
+  rooms, whole-listing prices for entire units, using `price_basis`). A private room priced
+  `whole_listing` is not a comparable.
 - Adjust older captures to today's level: `price * zori(latest month, zip) / zori(seen month, zip)`
   when both values exist.
 - Group by neighborhood, then ZIP, then within 1 mile. Need at least `MIN_COMPS = 5`, otherwise
@@ -771,7 +785,7 @@ Leave the **Steering** and **Verification** lines for the team. Never fill them 
 behalf. After each step, remind the team to add them. They are the evidence that a person was
 in the loop, and every teammate will defend these decisions individually.
 
-## 21. Commands (Windows, from `final-project/demo`)
+## 21. Commands (Windows, from `roomr-sublet-matching/demo`)
 
 ```
 python -m venv .venv
