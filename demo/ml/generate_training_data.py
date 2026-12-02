@@ -473,22 +473,6 @@ def describe(row: Mapping[str, Any]) -> str:
     return " ".join(parts)
 
 
-def household_of(row: Mapping[str, Any]) -> HouseholdAnswers:
-    return HouseholdAnswers(
-        bedtime=row["household_bedtime"], cleanliness=row["household_cleanliness"],
-        guests=row["household_guests"], noise=row["household_noise"],
-        smoking_ok=bool(row["household_smoking_ok"]), pets_ok=bool(row["household_pets_ok"]),
-    )
-
-
-def facts_of(row: Mapping[str, Any]) -> ListingFacts:
-    return ListingFacts(
-        rent=int(row["rent"]), start_date=row["start_date"], end_date=row["end_date"],
-        lat=float(row["lat"]), lon=float(row["lon"]), furnished=bool(row["furnished"]),
-        private_bath=bool(row["private_bath"]), laundry_in_unit=bool(row["laundry_in_unit"]),
-    )
-
-
 # --- 4. Subletters and their hidden preferences (section 12.2 steps 3-4) ----------------------
 
 
@@ -561,15 +545,6 @@ def make_subletters(n: int, first_id: int) -> tuple[list[dict[str, Any]], list[H
     return users, hidden
 
 
-def profile_of(user: Mapping[str, Any]) -> SubletterProfile:
-    return SubletterProfile(
-        start_date=user["start_date"], end_date=user["end_date"], budget=int(user["budget"]),
-        work_area=user["work_area"], needs_furnished=user["needs_furnished"],
-        wants_private_bath=bool(user["wants_private_bath"]),
-        **{q: user[q] for q in config.SUBLETTER_QUESTIONS},
-    )
-
-
 def subletter_utility(h: Hidden, f: Mapping[str, float], sub: SubletterProfile,
                       hh: HouseholdAnswers, cluster: str) -> float:
     """Hidden utility of a room for a subletter (logit scale, before offset and noise)."""
@@ -634,10 +609,10 @@ def simulate(pool: pd.DataFrame, users: list[dict[str, Any]], hidden: list[Hidde
              clusters: Mapping[int, str]) -> Simulation:
     rows = pool.to_dict("records")
     by_pool = {r["pool_id"]: r for r in rows}
-    facts = {r["pool_id"]: facts_of(r) for r in rows}
-    households = {r["pool_id"]: household_of(r) for r in rows}
+    facts = {r["pool_id"]: ListingFacts.from_record(r) for r in rows}
+    households = {r["pool_id"]: HouseholdAnswers.from_record(r) for r in rows}
     elig_listing = {r["pool_id"]: eligibility_listing(r, status="live") for r in rows}  # all rooms were live once
-    profiles = [profile_of(u) for u in users]
+    profiles = [SubletterProfile.from_record(u) for u in users]
     commute_cache: dict[tuple[int, str], int] = {}
 
     def commute_of(pool_id: int, area: str) -> int:

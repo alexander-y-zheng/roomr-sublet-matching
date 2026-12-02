@@ -61,6 +61,28 @@ def monotone_constraints(features: tuple[str, ...]) -> list[int]:
     return [MONOTONE[f] for f in features]
 
 
+# --- Record parsing (generated CSV rows or in-memory dicts) ----------------------------------
+
+
+def as_bool(value: Any) -> bool:
+    """A boolean from a Python bool or a CSV string ("True"/"False"; "1"/"0"). Blank is False."""
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in ("true", "1"):
+            return True
+        if text in ("false", "0", ""):
+            return False
+        raise ValueError(f"{value!r} is not a boolean.")
+    return bool(value)
+
+
+def as_date(value: Any) -> date:
+    """A date from a date or an ISO string ("2027-01-04")."""
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
+
+
 # --- Inputs -----------------------------------------------------------------------------------
 
 
@@ -86,6 +108,15 @@ class ListingFacts:
             laundry_in_unit=bool(row.laundry_in_unit),
         )
 
+    @classmethod
+    def from_record(cls, row: Mapping[str, Any]) -> "ListingFacts":
+        """From a pool row (ml/data/listings.csv, as read or as generated)."""
+        return cls(
+            rent=int(row["rent"]), start_date=as_date(row["start_date"]), end_date=as_date(row["end_date"]),
+            lat=float(row["lat"]), lon=float(row["lon"]), furnished=as_bool(row["furnished"]),
+            private_bath=as_bool(row["private_bath"]), laundry_in_unit=as_bool(row["laundry_in_unit"]),
+        )
+
 
 @dataclass(frozen=True)
 class HouseholdAnswers:
@@ -102,6 +133,15 @@ class HouseholdAnswers:
         return cls(
             bedtime=row.bedtime, cleanliness=row.cleanliness, guests=row.guests, noise=row.noise,
             smoking_ok=bool(row.smoking_ok), pets_ok=bool(row.pets_ok),
+        )
+
+    @classmethod
+    def from_record(cls, row: Mapping[str, Any]) -> "HouseholdAnswers":
+        """From the household_* columns of a pool row (ml/data/listings.csv)."""
+        return cls(
+            bedtime=row["household_bedtime"], cleanliness=row["household_cleanliness"],
+            guests=row["household_guests"], noise=row["household_noise"],
+            smoking_ok=as_bool(row["household_smoking_ok"]), pets_ok=as_bool(row["household_pets_ok"]),
         )
 
 
@@ -131,6 +171,16 @@ class SubletterProfile:
             work_area=request.work_area, needs_furnished=request.needs_furnished,
             wants_private_bath=bool(request.wants_private_bath),
             **{q: answers[q] for q in config.SUBLETTER_QUESTIONS},
+        )
+
+    @classmethod
+    def from_record(cls, user: Mapping[str, Any]) -> "SubletterProfile":
+        """From a subletter row of ml/data/users.csv (as read or as generated)."""
+        return cls(
+            start_date=as_date(user["start_date"]), end_date=as_date(user["end_date"]),
+            budget=int(user["budget"]), work_area=user["work_area"],
+            needs_furnished=user["needs_furnished"], wants_private_bath=as_bool(user["wants_private_bath"]),
+            **{q: user[q] for q in config.SUBLETTER_QUESTIONS},
         )
 
 
