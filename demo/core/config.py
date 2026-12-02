@@ -126,8 +126,7 @@ RULE_WEIGHTS = {  # rule score used in "rules" mode (R-ML-01); each part scaled 
     "commute_fit": 0.20,
     "habit_match": 0.20,
 }
-MODEL_MODES = ("hybrid", "content", "rules")
-DEFAULT_MODEL_MODE = "hybrid"
+DEFAULT_MODEL_MODE = "hybrid"  # the modes themselves are models.ModelMode
 MODEL_MODE_LABELS = {  # shown on every deck as "Ranked by: {label}" (R-ML-01)
     "hybrid": "hybrid model",
     "content": "content model",
