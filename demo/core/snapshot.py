@@ -75,8 +75,10 @@ def _spelling_key(name: str) -> str:
 def _clean_one(raw: object) -> str | None:
     """Trim, reduce a pipe list to its most frequent part, and blank out digit-bearing names.
 
-    A name with a digit may be a street address ("21 BEACON ST. / DOWNTOWN"), which must
-    never be shown (R-DATA-01), so it is treated as blank and filled like any other blank.
+    Pipe parts are counted by spelling key, so "Back Bay|BACK BAY|BackBay|Fenway|Fenway" is
+    Back Bay (3) rather than Fenway (2); ties go to the part that appears first. A name with a
+    digit may be a street address ("21 BEACON ST. / DOWNTOWN"), which must never be shown
+    (R-DATA-01), so it is treated as blank and filled like any other blank.
     """
     if not isinstance(raw, str):
         return None
@@ -84,8 +86,10 @@ def _clean_one(raw: object) -> str | None:
     parts = [p for p in parts if p]
     if not parts:
         return None
-    counts = Counter(parts)
-    name = max(parts, key=lambda p: (counts[p], -parts.index(p)))  # most frequent, then first
+    keys = [_spelling_key(p) for p in parts]
+    counts = Counter(keys)
+    winner = max(range(len(parts)), key=lambda i: (counts[keys[i]], -keys.index(keys[i])))
+    name = parts[winner]  # one spelling of the winning key; clean_neighborhoods picks the canonical one
     return None if _DIGIT.search(name) else name
 
 

@@ -96,6 +96,18 @@ def test_neighborhood_names_are_cleaned():
     assert not frame["neighborhood_filled"].any()
 
 
+def test_pipe_list_counts_spelling_variants_together():
+    """PR #2 review: variants of one name count together before the most frequent part wins."""
+    frame = snapshot.prepare_usable(
+        raw_frame(
+            raw_row(listing_id="a", neighborhood="Back Bay|BACK BAY|BackBay|Fenway|Fenway", zip="02116"),
+            raw_row(listing_id="b", neighborhood="Fenway|Allston|Allston|Fenway", zip="02215"),
+        ),
+        {},
+    )
+    assert list(frame["neighborhood"]) == ["Back Bay", "Fenway"]  # 3 vs 2; then a tie goes to the first
+
+
 def test_name_with_a_digit_is_treated_as_blank_and_filled():
     """R-DATA-01: "21 BEACON ST. / DOWNTOWN" may be a street address; it is never kept."""
     frame = snapshot.prepare_usable(
