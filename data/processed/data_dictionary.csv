@@ -1,0 +1,118 @@
+column,description
+listing_id,source:native_id (portal listings are shared across university portals; one row each)
+source,portal (university off-campus housing site) or craigslist
+is_active,True = on the latest live crawl AND sublet end date not passed
+active_reason,why is_active is what it is
+in_boston_area,True if within 15 mi of downtown Boston; False = elsewhere (Craigslist search returns some NY / far-suburb posts); blank = no coordinates
+title,listing title
+price_low,"monthly rent (USD), low end of listed range (weekly/daily Craigslist prices converted)"
+price_high,"monthly rent, high end"
+price_basis,per_bedroom / per_room (price for the room) or whole_listing
+available_from,"sublet start date (structured field, else parsed from text)"
+available_to,"sublet end date (structured field, else parsed from text)"
+term_months,sublet length in months
+room_type,private_room / shared_room / entire_unit
+beds,bedrooms (portal: per floor plan; Craigslist: unit BR)
+baths,bathrooms
+address_street,street address with unit number removed
+neighborhood,neighbourhood name(s) from the source
+city,city
+zip,5-digit ZIP
+lat,latitude
+lon,longitude
+source_hosts,portal sites / Craigslist searches the listing appeared on
+origin,origin of the kept capture: live (scraped now) or wayback (Internet Archive snapshot)
+url,listing URL
+seen_date,date of the kept capture
+fetched_at,
+source_is_active,portal's own isActive flag at capture time
+last_updated,date the poster last edited the listing
+posted_at,Craigslist posting date
+description,"listing text, phone numbers and emails removed"
+property_type,property type as given by the source
+property_style,building style
+is_sublet,source marks it as a sublet
+is_shared_space,room in a shared unit
+independent_owner,portal: posted by an individual rather than a property manager
+price_all_in_low,"portal 'total monthly price' incl. required monthly fees, low"
+price_all_in_high,"portal total monthly price, high"
+fees,listed fees and utilities (label: value)
+dates_from_text,"text snippet the dates were parsed from, when not structured"
+lease_term_text,lease term as written
+lease_sublet_allowed,portal flag: lease allows subletting
+sqft,square feet
+max_occupants,portal: maximum occupants of the unit
+private_bath,True/False/blank(unknown)
+furnished,"True / False / blank = not mentioned (structured amenities, else text)"
+laundry_in_unit,True / False / blank
+laundry_in_building,True / blank
+air_conditioning,True / blank
+dishwasher,True / blank
+parking,True / False / blank
+gym,True / blank
+elevator,True / blank
+wheelchair_accessible,True / blank
+internet,True / blank
+smoke_free,True / blank
+pets_policy,source pet policy text
+convenient_for,portal: Undergraduates / Graduate Students / Faculty/Staff
+amenities,"all amenity / attribute strings, grouped 'Category: a, b'"
+walk_score,Walk Score (portal)
+transit_score,Transit Score (portal)
+bike_score,Bike Score (portal)
+sound_score,HowLoud sound score (portal)
+nearest_transit_listed,portal's nearest transit stop
+nearest_transit_listed_mi,walking miles
+nearest_transit_listed_walk_min,walking minutes
+image_count,number of photos (photos themselves are not downloaded)
+pref_gender,SUBLESSOR PREFERENCE (text): gender wanted for the subletter: female / male / any
+roommate_gender,gender of the existing roommates (text): female / male / mixed
+num_roommates,number of roommates the subletter would live with (text)
+occupant_types_mentioned,"occupant types mentioned (student, grad_student, intern_coop, professional...) - mentions, not strict requirements"
+pref_no_smoking,SUBLESSOR PREFERENCE: no smoking
+pref_quiet,mentions quiet
+pref_clean,mentions clean / tidy
+pref_responsible,asks for responsible / respectful tenant
+pref_no_parties,no parties
+lgbtq_friendly,says LGBTQ-friendly
+landlord_approval_required,landlord / management must approve the subletter
+price_negotiable,rent negotiable / OBO
+dates_flexible,dates flexible or extendable
+lease_takeover,lease takeover rather than a sublet
+pets_text,pet rule from text: allowed / not_allowed
+utilities_included_text,utilities included per text: True / False
+furnished_text,furnished per text
+private_bath_text,private bath per text
+pref_evidence,JSON: field -> text snippet that triggered each text-derived value (for auditing)
+craigslist_post_id,Craigslist numeric post id
+rent_period,Craigslist rent period as listed: monthly / weekly / daily
+price_listed,"Craigslist price exactly as listed, before conversion to monthly"
+first_seen,earliest of posted date / any capture date
+last_seen,latest capture date
+n_captures,number of raw captures merged
+origins,all origins seen for this listing
+dates_inconsistent,"True if available_to is before available_from (poster typo, usually the year); that end date is ignored for is_active"
+dist_downtown_boston_mi,straight-line miles to Downtown Crossing
+dist_northeastern_mi,straight-line miles to northeastern campus
+dist_bu_mi,straight-line miles to bu campus
+dist_bc_mi,straight-line miles to bc campus
+dist_harvard_mi,straight-line miles to harvard campus
+dist_mit_mi,straight-line miles to mit campus
+dist_berklee_mi,straight-line miles to berklee campus
+dist_tufts_mi,straight-line miles to tufts campus
+dist_suffolk_mi,straight-line miles to suffolk campus
+dist_emerson_mi,straight-line miles to emerson campus
+dist_massart_mi,straight-line miles to massart campus
+dist_wentworth_mi,straight-line miles to wentworth campus
+dist_simmons_mi,straight-line miles to simmons campus
+dist_umass_boston_mi,straight-line miles to umass_boston campus
+dist_longwood_mi,straight-line miles to longwood campus
+nearest_mbta_station,nearest MBTA subway / light rail / commuter rail station (straight line)
+nearest_mbta_mi,straight-line miles to it
+nearest_mbta_modes,modes at that station
+nearest_mbta_walk_min_est,estimated walk minutes (26 min per straight-line mile)
+zip_method,source (given by listing) / census_zcta (Census ZIP area containing the point) / nearest_centroid (fallback)
+zori_zip_month,"Zillow Observed Rent Index for the ZIP, month of capture (whole-unit typical rent)"
+price_to_zori,price_low / zori_zip_month (per-room prices will sit well below 1)
+possible_duplicate_of,listing_id of a likely cross-post of the same room on another source
+price_outlier,"True if monthly price_low < $300 or > $8,000 (e.g. a wrong rent-period dropdown, or a nightly short-term rental); check before training"
