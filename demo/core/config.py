@@ -276,4 +276,6 @@ CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at lea
 
 # --- UI (section 14) --------------------------------------------------------------------------
 
+SYNTHETIC_BADGE = "Synthetic"  # every synthetic user and listing (R-DATA-02)
+SYNTHETIC_REAL_FACTS_BADGE = "Synthetic · real room facts"  # listings with source="scraped"
 LIVE_REFRESH = "2s"  # st.fragment(run_every=...) for panels showing other windows' actions

@@ -204,7 +204,13 @@ class Landlord(SQLModel, table=True):
 
 
 class Listing(SQLModel, table=True):
-    """A room offered for sublet. Scraped rows supply room facts only (R-DATA-01)."""
+    """A room offered for sublet. Scraped rows supply room facts only (R-DATA-01).
+
+    Every demo listing is synthetic (R-DATA-02, team decision 2026-12-02): the sublessor,
+    household and offer are fictional even when the room facts are real (`source="scraped"`),
+    so the database refuses `synthetic=False`. Badges: config.SYNTHETIC_BADGE and
+    config.SYNTHETIC_REAL_FACTS_BADGE.
+    """
 
     __table_args__ = (
         _one_of("listing", "status", ListingStatus),
@@ -216,6 +222,7 @@ class Listing(SQLModel, table=True):
             f"listing_text IS NULL OR length(listing_text) <= {config.LISTING_TEXT_MAX_CHARS}",
             name="ck_listing_text_length",
         ),
+        CheckConstraint("synthetic = 1", name="ck_listing_synthetic"),
     )
 
     id: int | None = Field(default=None, primary_key=True)
