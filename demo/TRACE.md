@@ -260,8 +260,8 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
     (across all usable rows), then the nearest cluster centre. "Boston" in 02116 -> Back Bay /
     South End / Downtown / JP; "Boston" in 02135 -> Allston / Brighton / Brookline; far
     suburbs (Lynn, Salem, Quincy, Dedham, ...) by nearest centre.
-- Tests run and results: `pytest` 187 passed (144 before; +20 eligibility cases, +1 coverage,
-  +22 generator). With the snapshot path missing: 166 passed, 21 skipped. Generator run: about
+- Tests run and results: `pytest` 187 passed (144 before; +24 eligibility cases, +1 coverage,
+  +18 generator). With the snapshot path missing: 166 passed, 21 skipped. Generator run: about
   5 s; two runs are byte-identical. The synthetic top-up path was smoke-tested by raising
   `MIN_ELIGIBLE` to 14 in-process (4 top-ups, then coverage passed); not used at 8.
 - Report:
