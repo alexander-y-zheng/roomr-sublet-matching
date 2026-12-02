@@ -1,0 +1,257 @@
+stop_id,name,lat,lon,municipality,modes
+place-gover,Government Center,42.359705,-71.059215,Boston,light_rail|subway
+place-sumav,Summit Avenue,42.34112,-71.125652,Brookline,light_rail
+place-miltt,Milton,42.270388,-71.067253,Milton,light_rail
+place-lech,Lechmere,42.371566,-71.076457,Cambridge,light_rail
+place-north,North Station,42.36528,-71.060205,Boston,commuter_rail|light_rail|subway
+place-kencl,Kenmore,42.348949,-71.095169,Boston,light_rail
+place-lngmd,Longwood Medical Area,42.336217,-71.099328,Boston,light_rail
+place-smary,Saint Mary's Street,42.346007,-71.107166,Brookline,light_rail
+place-pktrm,Park Street,42.355965,-71.062723,Boston,light_rail|subway
+place-eliot,Eliot,42.318871,-71.21642,Newton,light_rail
+place-tapst,Tappan Street,42.338498,-71.138731,Brookline,light_rail
+place-stpul,Saint Paul Street,42.34334,-71.116927,Brookline,light_rail
+place-sougr,South Street,42.339371,-71.157057,Boston,light_rail
+place-butlr,Butler,42.272449,-71.062513,Boston,light_rail
+place-capst,Capen Street,42.267563,-71.087338,Milton,light_rail
+place-fenwy,Fenway,42.345328,-71.104269,Boston,light_rail
+place-coecl,Copley,42.349871,-71.078049,Boston,light_rail
+place-chill,Chestnut Hill Avenue,42.33829,-71.153025,Boston,light_rail
+place-grigg,Griggs Street,42.348747,-71.1345,Boston,light_rail
+place-cenav,Central Avenue,42.270054,-71.073523,Milton,light_rail
+place-brico,Packard's Corner,42.351891,-71.125067,Boston,light_rail
+place-hymnl,Hynes Convention Center,42.347888,-71.087903,Boston,light_rail
+place-bcnwa,Washington Square,42.339471,-71.135139,Brookline,light_rail
+place-bndhl,Brandon Hall,42.339993,-71.128804,Brookline,light_rail
+place-woodl,Woodland,42.333094,-71.243659,Newton,light_rail
+place-bckhl,Back of the Hill,42.329399,-71.110931,Boston,light_rail
+place-brkhl,Brookline Hills,42.331413,-71.127025,Brookline,light_rail
+place-valrd,Valley Road,42.268389,-71.081504,Milton,light_rail
+place-mdftf,Medford/Tufts,42.40828,-71.117339,Medford,light_rail
+place-mfa,Museum of Fine Arts,42.338017,-71.094682,Boston,light_rail
+place-esomr,East Somerville,42.379881,-71.087032,Somerville,light_rail
+place-prmnl,Prudential,42.34557,-71.081696,Boston,light_rail
+place-river,Riverside,42.337348,-71.252236,Newton,light_rail
+place-hwsst,Hawes Street,42.344758,-71.111761,Brookline,light_rail
+place-buest,Boston University East,42.349811,-71.104657,Boston,light_rail
+place-cedgr,Cedar Grove,42.279693,-71.060381,Boston,light_rail
+place-balsq,Ball Square,42.400103,-71.111207,Medford,light_rail
+place-haecl,Haymarket,42.363021,-71.05829,Boston,light_rail|subway
+place-alsgr,Allston Street,42.348546,-71.137362,Boston,light_rail
+place-brmnl,Brigham Circle,42.334846,-71.103017,Boston,light_rail
+place-longw,Longwood,42.341808,-71.109777,Brookline,light_rail
+place-gilmn,Gilman Square,42.387831,-71.096629,Somerville,light_rail
+place-mispk,Mission Park,42.333279,-71.109276,Boston,light_rail
+place-nuniv,Northeastern University,42.340222,-71.0892,Boston,light_rail
+place-clmnl,Cleveland Circle,42.336252,-71.148774,Boston,light_rail
+place-bvmnl,Brookline Village,42.33257,-71.117041,Brookline,light_rail
+place-kntst,Kent Street,42.343927,-71.114569,Brookline,light_rail
+place-mgngl,Magoun Square,42.39405,-71.106688,Somerville,light_rail
+place-waban,Waban,42.325967,-71.230714,Newton,light_rail
+place-sthld,Sutherland Road,42.341589,-71.146089,Boston,light_rail
+place-harvd,Harvard Avenue,42.350602,-71.130727,Boston,light_rail
+place-unsqu,Union Square,42.377024,-71.093964,Somerville,light_rail
+place-wascm,Washington Street,42.344329,-71.142385,Boston,light_rail
+place-rsmnl,Reservoir,42.335181,-71.147879,Brookline,light_rail
+place-chswk,Chiswick Road,42.34054,-71.15114,Boston,light_rail
+place-chhil,Chestnut Hill,42.326782,-71.16478,Newton,light_rail
+place-fenwd,Fenwood Road,42.33374,-71.105721,Boston,light_rail
+place-bcnfd,Beaconsfield,42.335912,-71.140903,Brookline,light_rail
+place-newto,Newton Centre,42.329552,-71.192024,Newton,light_rail
+place-armnl,Arlington,42.351902,-71.070893,Boston,light_rail
+place-spmnl,Science Park/West End,42.366664,-71.067666,Boston,light_rail
+place-boyls,Boylston,42.353214,-71.064545,Boston,light_rail
+place-denrd,Dean Road,42.337621,-71.142706,Brookline,light_rail
+place-bucen,Boston University Central,42.350013,-71.106902,Boston,light_rail
+place-symcl,Symphony,42.342687,-71.085056,Boston,light_rail
+place-engav,Englewood Avenue,42.336964,-71.145867,Brookline,light_rail
+place-matt,Mattapan,42.267559,-71.092233,Boston,light_rail
+place-amory,Amory Street,42.350901,-71.114318,Boston,light_rail
+place-bland,Blandford Street,42.349276,-71.100213,Boston,light_rail
+place-asmnl,Ashmont,42.283768,-71.063191,Boston,light_rail|subway
+place-lake,Boston College,42.34024,-71.166849,Boston,light_rail
+place-babck,Babcock Street,42.351695,-71.120257,Boston,light_rail
+place-hsmnl,Heath Street,42.328316,-71.110252,Boston,light_rail
+place-cool,Coolidge Corner,42.342274,-71.120915,Brookline,light_rail
+place-wrnst,Warren Street,42.348285,-71.140436,Boston,light_rail
+place-newtn,Newton Highlands,42.322738,-71.205082,Newton,light_rail
+place-rvrwy,Riverway,42.331871,-71.111961,Boston,light_rail
+place-wlsta,Wollaston,42.266788,-71.020457,Quincy,subway
+place-jfk,JFK/UMass,42.320418,-71.052287,Boston,commuter_rail|subway
+place-aport,Airport,42.374262,-71.030395,Boston,subway
+place-chmnl,Charles/MGH,42.361187,-71.071505,Boston,subway
+place-masta,Massachusetts Avenue,42.340892,-71.084124,Boston,subway
+place-state,State,42.358978,-71.057598,Boston,subway
+place-forhl,Forest Hills,42.300926,-71.114129,Boston,commuter_rail|subway
+place-andrw,Andrew,42.330154,-71.057655,Boston,subway
+place-nqncy,North Quincy,42.27577,-71.030194,Quincy,subway
+place-ogmnl,Oak Grove,42.437735,-71.070875,Malden,commuter_rail|subway
+place-aqucl,Aquarium,42.359784,-71.051652,Boston,subway
+place-rcmnl,Roxbury Crossing,42.33064,-71.09604,Boston,subway
+place-mvbcl,Maverick,42.3691186,-71.0395296,Boston,subway
+place-ccmnl,Community College,42.373622,-71.069533,Boston,subway
+place-rbmnl,Revere Beach,42.40776,-70.992586,Revere,subway
+place-astao,Assembly,42.392331,-71.077262,Somerville,subway
+place-bmmnl,Beachmont,42.397204,-70.992551,Revere,subway
+place-qamnl,Quincy Adams,42.233391,-71.007153,Quincy,subway
+place-portr,Porter,42.3884,-71.119149,Cambridge,commuter_rail|subway
+place-dwnxg,Downtown Crossing,42.35588,-71.059978,Boston,subway
+place-sull,Sullivan Square,42.383975,-71.076994,Boston,subway
+place-fldcr,Fields Corner,42.299993,-71.062021,Boston,subway
+place-mlmnl,Malden Center,42.426677,-71.074381,Malden,commuter_rail|subway
+place-tumnl,Tufts Medical Center,42.349662,-71.063917,Boston,subway
+place-rugg,Ruggles,42.33649,-71.089684,Boston,commuter_rail|subway
+place-brdwy,Broadway,42.342622,-71.056967,Boston,subway
+place-jaksn,Jackson Square,42.323183,-71.099919,Boston,subway
+place-harsq,Harvard,42.374663,-71.118814,Cambridge,subway
+place-shmnl,Savin Hill,42.310591,-71.053612,Boston,subway
+place-davis,Davis,42.39674,-71.121815,Somerville,subway
+place-knncl,Kendall/MIT,42.362434,-71.085591,Cambridge,subway
+place-smmnl,Shawmut,42.2931258,-71.065738,Boston,subway
+place-wondl,Wonderland,42.413361,-70.991685,Revere,subway
+place-alfcl,Alewife,42.396148,-71.140698,Cambridge,subway
+place-welln,Wellington,42.401505,-71.077252,Medford,subway
+place-qnctr,Quincy Center,42.251809,-71.005409,Quincy,commuter_rail|subway
+place-bomnl,Bowdoin,42.361365,-71.062037,Boston,subway
+place-wimnl,Wood Island,42.379671,-71.022783,Boston,subway
+place-chncl,Chinatown,42.352547,-71.062752,Boston,subway
+place-sdmnl,Suffolk Downs,42.390422,-70.997323,Boston,subway
+place-brntn,Braintree,42.207424,-71.001645,Braintree,commuter_rail|subway
+place-cntsq,Central,42.365379,-71.103554,Cambridge,subway
+place-grnst,Green Street,42.309832,-71.108059,Boston,subway
+place-sstat,South Station,42.352645,-71.055094,Boston,commuter_rail|subway
+place-orhte,Orient Heights,42.386842,-71.004767,Boston,subway
+place-bbsta,Back Bay,42.34735,-71.075727,Boston,commuter_rail|subway
+place-sbmnl,Stony Brook,42.317062,-71.104248,Boston,subway
+place-WML-0125,Wellesley Farms,42.323608,-71.272288,Wellesley,commuter_rail
+place-WML-0147,Wellesley Square,42.296963,-71.295709,Wellesley,commuter_rail
+place-NEC-1969,Attleboro,41.940229,-71.285521,Attleboro,commuter_rail
+place-NHRML-0152,Wilmington,42.546624,-71.174334,Wilmington,commuter_rail
+place-GRB-0233,North Scituate,42.219528,-70.788602,Scituate,commuter_rail
+place-DB-2222,Blue Hill Avenue,42.271466,-71.095782,Boston,commuter_rail
+place-FRS-0054,Freetown,41.773482,-71.091052,Freetown,commuter_rail
+place-NHRML-0218,North Billerica,42.593248,-71.280995,Billerica,commuter_rail
+place-WR-0062,Wyoming Hill,42.451731,-71.069379,Melrose,commuter_rail
+place-DB-0095,Readville,42.237781,-71.134295,Boston,commuter_rail
+place-PB-0245,Hanson,42.043967,-70.882438,Hanson,commuter_rail
+place-NEC-2173,Route 128,42.210308,-71.147134,Westwood,commuter_rail
+place-NEC-1891,Pawtucket/Central Falls,41.878721,-71.391959,Pawtucket,commuter_rail
+place-NHRML-0127,Anderson/Woburn,42.516987,-71.144475,Woburn,commuter_rail
+place-WR-0099,Wakefield,42.502126,-71.075566,Wakefield,commuter_rail
+place-FB-0148,Norwood Central,42.188775,-71.199665,Norwood,commuter_rail
+place-NEC-2203,Hyde Park,42.25503,-71.125526,Boston,commuter_rail
+place-FB-0143,Norwood Depot,42.196857,-71.196688,Norwood,commuter_rail
+place-NEC-2139,Canton Junction,42.161746,-71.152837,Canton,commuter_rail
+place-ER-0168,Salem,42.524792,-70.895876,Salem,commuter_rail
+place-FB-0125,Islington,42.22105,-71.183961,Westwood,commuter_rail
+place-NB-0076,Highland,42.284969,-71.153937,Boston,commuter_rail
+place-FR-0451,North Leominster,42.539017,-71.739186,Leominster,commuter_rail
+place-WR-0325,Bradford,42.766912,-71.088411,Haverhill,commuter_rail
+place-GRB-0146,East Weymouth,42.2191,-70.9214,Weymouth,commuter_rail
+place-WML-0025,Lansdowne,42.347581,-71.099974,Boston,commuter_rail
+place-PB-0158,South Weymouth,42.155025,-70.953302,Weymouth,commuter_rail
+place-FR-0132,Kendal Green,42.37897,-71.282411,Weston,commuter_rail
+place-GB-0296,West Gloucester,42.611933,-70.705417,Gloucester,commuter_rail
+place-DB-2265,Newmarket,42.327415,-71.065674,Boston,commuter_rail
+place-DB-2249,Four Corners/Geneva,42.303955,-71.077979,Boston,commuter_rail
+place-FR-0147,Silver Hill,42.395625,-71.302357,Weston,commuter_rail
+place-WR-0085,Greenwood,42.483005,-71.067247,Wakefield,commuter_rail
+place-MM-0186,Montello,42.106555,-71.022001,Brockton,commuter_rail
+place-ER-0117,Lynn Interim,42.465165,-70.940878,Lynn,commuter_rail
+place-DB-2240,Talbot Avenue,42.292246,-71.07814,Boston,commuter_rail
+place-FR-0494,Fitchburg,42.58072,-71.792611,Fitchburg,commuter_rail
+place-MM-0200,Brockton,42.084659,-71.016534,Brockton,commuter_rail
+place-FR-0064,Belmont,42.395896,-71.17619,Belmont,commuter_rail
+place-FR-0219,West Concord,42.457043,-71.392892,Concord,commuter_rail
+place-GB-0254,Manchester,42.573687,-70.77009,Manchester-by-the-Sea,commuter_rail
+place-WML-0340,Westborough,42.269644,-71.647076,Westborough,commuter_rail
+place-ER-0128,Swampscott,42.473743,-70.922537,Swampscott,commuter_rail
+place-MM-0219,Campello,42.060951,-71.011004,Brockton,commuter_rail
+place-FR-0167,Lincoln,42.413641,-71.325512,Lincoln,commuter_rail
+place-WML-0177,Natick Center,42.285719,-71.347133,Natick,commuter_rail
+place-ER-0312,Rowley,42.726845,-70.859034,Rowley,commuter_rail
+place-FR-3338,Wachusett,42.553477,-71.848488,Fitchburg,commuter_rail
+place-FB-0109,Endicott,42.233249,-71.158647,Dedham,commuter_rail
+place-NBM-0374,East Taunton,41.868178,-71.061727,Taunton,commuter_rail
+place-ER-0099,River Works,42.449927,-70.969848,Lynn,commuter_rail
+place-FR-0115,Brandeis/Roberts,42.361898,-71.260065,Waltham,commuter_rail
+place-NEC-2040,Mansfield,42.032787,-71.219917,Mansfield,commuter_rail
+place-KB-0351,Kingston,41.97762,-70.721709,Kingston,commuter_rail
+place-GB-0198,Montserrat,42.562171,-70.869254,Beverly,commuter_rail
+place-NEC-2108,Sharon,42.124553,-71.184468,Sharon,commuter_rail
+place-FR-0301,Littleton/Route 495,42.519236,-71.502643,Littleton,commuter_rail
+place-GRB-0162,West Hingham,42.235838,-70.902708,Hingham,commuter_rail
+place-NB-0127,Needham Center,42.280775,-71.237686,Needham,commuter_rail
+place-FB-0118,Dedham Corporate Center,42.227079,-71.174254,Dedham,commuter_rail
+place-DB-2258,Uphams Corner,42.319125,-71.068627,Boston,commuter_rail
+place-ER-0362,Newburyport,42.797837,-70.87797,Newburyport,commuter_rail
+place-WML-0035,Boston Landing,42.357293,-71.139883,Boston,commuter_rail
+place-FR-0074,Waverley,42.3876,-71.190744,Belmont,commuter_rail
+place-WR-0228,Andover,42.658336,-71.144502,Andover,commuter_rail
+place-WML-0199,West Natick,42.283064,-71.391797,Natick,commuter_rail
+place-WR-0264,Lawrence,42.701806,-71.15198,Lawrence,commuter_rail
+place-NHRML-0055,West Medford,42.422325,-71.133936,Medford,commuter_rail
+place-DB-2205,Fairmount,42.253638,-71.11927,Boston,commuter_rail
+place-WML-0364,Grafton,42.2466,-71.685325,Grafton,commuter_rail
+place-WML-0091,West Newton,42.347878,-71.230528,Newton,commuter_rail
+place-FB-0303,Forge Park/495,42.089941,-71.43902,Franklin,commuter_rail
+place-NHRML-0073,Wedgemere,42.444948,-71.140169,Winchester,commuter_rail
+place-FR-0253,South Acton,42.460375,-71.457744,Acton,commuter_rail
+place-FR-0201,Concord,42.456565,-71.357677,Concord,commuter_rail
+place-WML-0252,Ashland,42.26149,-71.482161,Ashland,commuter_rail
+place-ER-0208,North Beverly,42.583779,-70.883851,Beverly,commuter_rail
+place-chels,Chelsea,42.397336,-71.042409,Chelsea,commuter_rail
+place-WR-0329,Haverhill,42.773474,-71.086237,Haverhill,commuter_rail
+place-GRB-0276,Greenbush,42.178776,-70.746641,Scituate,commuter_rail
+place-FR-0361,Ayer,42.559074,-71.588476,Ayer,commuter_rail
+place-WR-0075,Melrose Highlands,42.469464,-71.068297,Melrose,commuter_rail
+place-WR-0067,Melrose/Cedar Park,42.458768,-71.069789,Melrose,commuter_rail
+place-ER-0276,Ipswich,42.676921,-70.840589,Ipswich,commuter_rail
+place-FRS-0109,Fall River Depot,41.713982,-71.154182,Fall River,commuter_rail
+place-PB-0212,Whitman,42.082749,-70.923411,Whitman,commuter_rail
+place-WML-0135,Wellesley Hills,42.31037,-71.277044,Wellesley,commuter_rail
+place-WML-0274,Southborough,42.267024,-71.524371,Southborough,commuter_rail
+place-NB-0064,Roslindale Village,42.287442,-71.130283,Boston,commuter_rail
+place-ER-0183,Beverly,42.547276,-70.885432,Beverly,commuter_rail
+place-MBS-0350,Middleborough,41.887,-70.923209,Middleborough,commuter_rail
+place-NB-0137,Needham Heights,42.293444,-71.236027,Needham,commuter_rail
+place-GB-0229,Beverly Farms,42.561651,-70.811405,Beverly,commuter_rail
+place-FR-0098,Waltham,42.374296,-71.235615,Waltham,commuter_rail
+place-GRB-0118,Weymouth Landing/East Braintree,42.221503,-70.968152,Weymouth,commuter_rail
+place-WML-0214,Framingham,42.276108,-71.420055,Framingham,commuter_rail
+place-FS-0049,Foxboro,42.0951,-71.26151,Foxborough,commuter_rail
+place-GRB-0183,Nantasket Junction,42.244959,-70.869205,Hingham,commuter_rail
+place-ER-0227,Hamilton/Wenham,42.609212,-70.874801,Hamilton,commuter_rail
+place-FB-0166,Windsor Gardens,42.172127,-71.219366,Norwood,commuter_rail
+place-DB-2230,Morton Street,42.280994,-71.085475,Boston,commuter_rail
+place-PB-0281,Halifax,42.014739,-70.824263,Halifax,commuter_rail
+place-SB-0156,Canton Center,42.157095,-71.14628,Canton,commuter_rail
+place-WML-0102,Auburndale,42.345833,-71.250373,Newton,commuter_rail
+place-FB-0230,Norfolk,42.120694,-71.325217,Norfolk,commuter_rail
+place-NHRML-0254,Lowell,42.63535,-71.314543,Lowell,commuter_rail
+place-FB-0191,Walpole,42.145548,-71.257646,Walpole,commuter_rail
+place-NB-0120,Needham Junction,42.273187,-71.235559,Needham,commuter_rail
+place-SB-0189,Stoughton,42.124084,-71.103627,Stoughton,commuter_rail
+place-GRB-0199,Cohasset,42.24421,-70.837529,Cohasset,commuter_rail
+place-NHRML-0078,Winchester Center,42.451088,-71.13783,Winchester,commuter_rail
+place-FB-0275,Franklin,42.083071,-71.396375,Franklin,commuter_rail
+place-WR-0163,North Wilmington,42.571073,-71.160939,Wilmington,commuter_rail
+place-FR-0394,Shirley,42.545089,-71.648004,Shirley,commuter_rail
+place-MM-0150,Holbrook/Randolph,42.156343,-71.027371,Randolph,commuter_rail
+place-NBM-0546,New Bedford,41.644306,-70.925211,New Bedford,commuter_rail
+place-NB-0072,Bellevue,42.286588,-71.145557,Boston,commuter_rail
+place-NB-0080,West Roxbury,42.281358,-71.160065,Boston,commuter_rail
+place-NEC-1919,South Attleboro,41.897943,-71.354621,Attleboro,commuter_rail
+place-NEC-1768,TF Green Airport,41.726599,-71.442453,Warwick,commuter_rail
+place-NEC-1851,Providence,41.829293,-71.413301,Providence,commuter_rail
+place-NBM-0523,Church Street,41.67433,-70.939126,New Bedford,commuter_rail
+place-PB-0194,Abington,42.107156,-70.934405,Abington,commuter_rail
+place-WR-0120,Reading,42.52221,-71.108294,Reading,commuter_rail
+place-GB-0316,Gloucester,42.616799,-70.668345,Gloucester,commuter_rail
+place-MM-0277,Bridgewater,41.984916,-70.96537,Bridgewater,commuter_rail
+place-NB-0109,Hersey,42.275648,-71.215528,Needham,commuter_rail
+place-WML-0081,Newtonville,42.351702,-71.205408,Newton,commuter_rail
+place-WR-0205,Ballardvale,42.627356,-71.159962,Andover,commuter_rail
+place-WML-0442,Worcester,42.261056,-71.794428,Worcester,commuter_rail
+place-NEC-1659,Wickford Junction,41.581289,-71.491147,North Kingstown,commuter_rail
+place-GB-0353,Rockport,42.655491,-70.627055,Rockport,commuter_rail
