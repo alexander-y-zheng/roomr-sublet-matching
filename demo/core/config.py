@@ -289,6 +289,9 @@ HYBRID_TABLE_K = 10  # the comparison table's hybrid row reveals this many swipe
 EVAL_FROM_SEQ = max(LEARNING_CURVE_K) + 1
 EVAL_MIN_SWIPES = max(LEARNING_CURVE_K) + PRECISION_AT
 CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at least this
+# Non-inferiority (step 5 decision 1): hybrid at k = HYBRID_TABLE_K may trail content-only by at
+# most this many standard errors of the paired per-user difference.
+HYBRID_NONINFERIORITY_SES = 2
 
 # --- UI (section 14) --------------------------------------------------------------------------
 

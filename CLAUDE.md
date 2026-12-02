@@ -551,6 +551,10 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `note_present`; -1 for `price_ratio`, `commute_min`, `cleanliness_diff`, `guests_diff`,
   `noise_diff`, `smoking_conflict`, `pets_conflict`.
 - Also train logistic regression on the same features as a **baseline** for the model card.
+  Model B stays LightGBM even though logistic regression edges it on household AUC at step 4
+  (0.749 vs. 0.737, within noise on 1,810 fit rows): LightGBM keeps the monotone constraints and
+  the per-card contributions the reasons need (step 5 decision 2, 2026-12-02). Logistic
+  regression stays a baseline and never ranks.
 - Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
 
 ### 12.4 Collaborative filtering (`core/cf.py`)
@@ -571,14 +575,21 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   order, rule score, logistic regression, LightGBM content model, and hybrid after 10 swipes.
 - **Learning curve:** for each held-out subletter, reveal their first k swipes (k = 0, 5, 10, 15)
   as history and rank the rest. Report precision@5 of subletter likes for content-only, CF-only
-  and hybrid at each k. Expected shape: CF-only starts near random, content-only stays flat, hybrid
-  starts equal to content and pulls ahead. If the results do not show that, tell the team; do not
-  tune the generator to force it.
+  and hybrid at each k. Expected shape: CF-only starts near random and rises, content-only stays
+  flat, and hybrid starts equal to content (w = 0 at k = 0). Whether hybrid then pulls ahead
+  depends on how much CF adds beyond what content already knows. On the step 4 data it does not:
+  hybrid stays within noise of content-only (k = 10: 0.665 vs. 0.669, paired difference
+  -0.004 ± 0.015 se), and the team accepted that result as it is (step 5 decision 1,
+  2026-12-02). The model card reports the curve as it comes out; never claim that hybrid ranks
+  better than content. Do not tune the generator or the hidden preferences to change the shape.
 - Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
   the curve, LightGBM feature importance. Print (do not save to the app) a comparison of learned
   effects against the hidden preferences.
-- Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 at least as good as
-  content-only at k = 10.
+- Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 **not worse** than
+  content-only at k = 10 by more than `HYBRID_NONINFERIORITY_SES = 2` standard errors of the
+  paired per-user difference (non-inferiority: mean(hybrid - content) >= -2 * se(hybrid -
+  content), step 5 decision 1). `CF_K = 10` stays: L5 needs a visible CF weight bar and a CF
+  reason by swipe 8.
 - **Evaluation details** (step 4 decisions 2–4, 2026-12-02):
   - Held-out subletters (by subletter) and held-out listings (by listing) are drawn separately.
     Model B's training rows also leave out every pair with a held-out subletter, so neither
@@ -819,7 +830,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_ML_02_monotone` | sweeping commute up (or price ratio up) never raises the content score |
 | `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
-| `test_ML_hybrid_curve` | hybrid at k = 10 is at least as good as content-only at k = 10 |
+| `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
 | `test_scenarios_load` | every preset in section 15.4 loads without errors |
 
 ## 18. Build order and checkpoints
@@ -964,6 +975,30 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   The CSV-row helpers moved from the generator to `core/features.py` (`from_record`) so
   `ml/train.py` never imports the generator. Spec sheet: B5 R-ML-03 may add "and zero when no
   swiped room is similar"; 2–5 are below its level of detail.
+- Decided 2026-12-02 (team answers to the step 4 open questions, recorded at the start of step 5):
+  1. The hybrid result is accepted as it is: on the step 4 data hybrid stays within noise of
+     content-only and does not pull ahead. `test_ML_hybrid_curve` is now a non-inferiority test
+     (hybrid at k = 10 >= content-only at k = 10 minus 2 standard errors of the paired
+     difference, `HYBRID_NONINFERIORITY_SES`), replacing the strict xfail. `CF_K = 10` stays (L5
+     needs a visible weight bar and a CF reason by swipe 8). The generator and the hidden
+     preferences are unchanged (section 12.5).
+  2. Model B stays LightGBM (monotone constraints, per-card contributions); logistic regression
+     stays the baseline (section 12.3).
+  Documents that claim or imply the hybrid ranks better after swipes, and need the same change:
+  - Spec sheet B8: "Users will swipe enough (about 10 swipes) for the model to learn their
+    tastes" (say instead that swipes add "Because you liked..." reasons and re-order the deck,
+    and that ranking quality after 10 swipes matched the content model's on our synthetic data).
+  - Spec sheet B7, matching metric: "the hybrid model after 10 swipes does at least as well as
+    the content model alone" (now: no worse than it, within 2 standard errors).
+  - Spec sheet Part A key activities: "Improving the matching model as swipes come in" (optional:
+    true of the per-user deck, not of ranking quality).
+  - `docs/Demo_Brief.pdf`, stage 8: "the hybrid starts equal to content and pulls ahead as swipes
+    come in. 'That's why we use both.'" (must change: say what the curve shows).
+  - `docs/Business_Model_Team_Brief.pdf`: moat table "a matching model that improves with every
+    swipe", and the goals row "whether the ranking improves after 10 swipes" (that row already
+    says it is reported as it comes out; the moat line should not claim improvement).
+  - `docs/Architecture_Brief.pdf` already says "If CF does not beat the content model, we say so":
+    no change needed.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`

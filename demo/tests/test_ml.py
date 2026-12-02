@@ -420,16 +420,17 @@ def test_ML_hybrid_equals_content_at_k0(trained):
     assert curve["hybrid"][0] == curve["content"][0]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Step 4 result (2026-12-02), reported to the team in TRACE.md: on this data hybrid precision@5 at "
-    "k=10 is 0.665 vs. content-only 0.669 (difference -0.004, se 0.015), so the section 12.5 sanity "
-    "check fails. Not tuned (CLAUDE.md 12.5). strict=True: this flags as soon as it starts passing."))
 def test_ML_hybrid_curve(trained):
-    """Section 12.5: hybrid at k = 10 is at least as good as content-only at k = 10."""
+    """Section 12.5 (step 5 decision 1, 2026-12-02): hybrid at k = 10 is not worse than
+    content-only at k = 10 by more than HYBRID_NONINFERIORITY_SES standard errors of the paired
+    per-user difference. On the step 4 data: -0.004 against a floor of -2 * 0.015."""
     _, result = trained
     curve = result.card["learning_curve"]
     i = curve["k"].index(config.HYBRID_TABLE_K)
-    assert curve["hybrid"][i]["mean"] >= curve["content"][i]["mean"]
+    diff = curve["hybrid_minus_content"][i]
+    assert diff["mean"] == pytest.approx(curve["hybrid"][i]["mean"] - curve["content"][i]["mean"])
+    assert diff["se"] > 0  # a real paired spread, so the margin is not vacuous
+    assert diff["mean"] >= -config.HYBRID_NONINFERIORITY_SES * diff["se"]
 
 
 def test_TC_CF_01_weight():
