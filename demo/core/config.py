@@ -1,0 +1,256 @@
+"""Every constant the demo uses (CLAUDE.md section 19: no magic numbers in views or services).
+
+Grouped by the CLAUDE.md section that defines each value. Values marked [placeholder] are not
+final and wait on the team's survey. Hidden generator preferences do NOT live here: they are in
+`ml/generator_config.py`, which only the generator imports (section 12.2).
+"""
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import NamedTuple
+
+# --- Paths (sections 4 and 6) -----------------------------------------------------------------
+
+DEMO_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = DEMO_DIR.parent
+
+DB_PATH = DEMO_DIR / "demo.db"
+DB_PATH_ENV = "DEMO_DB_PATH"  # environment variable that overrides DB_PATH (used by tests)
+SQLITE_BUSY_TIMEOUT_MS = 5000  # wait this long for another window's write lock
+
+# Frozen scraped snapshot (section 6.1). Never point this at data/processed/.
+LISTINGS_SNAPSHOT = DEMO_DIR / "data_frozen" / "listings_2026-12-01.csv"
+LISTINGS_SNAPSHOT_SHA256 = "9859760420c2a705f113ad649d9184014180a9e67c69fdee580d9ffd1d6e3d08"
+DATA_DICTIONARY = DEMO_DIR / "data_frozen" / "data_dictionary_2026-12-01.csv"
+
+# Public reference data (section 6.2), read-only.
+REFERENCE_DIR = REPO_DIR / "data" / "reference"
+MBTA_STATIONS_CSV = REFERENCE_DIR / "mbta_stations.csv"
+CAMPUSES_CSV = REFERENCE_DIR / "campuses.csv"
+ZCTA_CENTROIDS_CSV = REFERENCE_DIR / "zcta_centroids.csv"
+ZORI_CSV = REFERENCE_DIR / "zori_boston.csv"
+WORK_AREAS_CSV = DEMO_DIR / "assets" / "work_areas.csv"
+
+# Generated training data and trained models (sections 12.2 to 12.5).
+ML_DATA_DIR = DEMO_DIR / "ml" / "data"
+MODELS_DIR = DEMO_DIR / "models"
+CONTENT_A_MODEL = MODELS_DIR / "content_a.txt"
+CONTENT_B_MODEL = MODELS_DIR / "content_b.txt"
+BASELINE_LR_MODEL = MODELS_DIR / "baseline_lr.joblib"
+CF_CALIBRATION = MODELS_DIR / "cf_calibration.json"
+MODEL_CARD = MODELS_DIR / "model_card.json"
+
+# --- Seed and demo clock (sections 5 and 15.2) -------------------------------------------------
+
+SEED = 4604
+DEMO_START = datetime(2026, 12, 8, 9, 0)  # naive Boston local time (section 8)
+
+# --- Money (sections 1 and 7) -----------------------------------------------------------------
+
+FEE_USD = 49  # [placeholder] flat sublessor fee, charged only when a sublet is confirmed
+DEPOSIT_MONTHS = 1  # [placeholder] deposit = one month's rent
+
+# --- Trust and verification (sections 9 and 10) -----------------------------------------------
+
+MAX_VERIFY_TRIES = 3  # R-TRUST-02: the third failed school-email check locks the account
+SCHOOL_EMAIL_SUFFIX = ".edu"
+NON_SCHOOL_DEMO_DOMAIN = "example.com"  # reserved domain for non-school demo emails
+LANDLORD_REMINDER_HOURS = 48  # R-TRUST-03
+LANDLORD_TIMEOUT_HOURS = 72  # R-TRUST-03
+
+# --- Profile questions (section 7) ------------------------------------------------------------
+# Ordinal questions are listed low to high, so the index distance is the 0-2 "diff" feature.
+
+BEDTIME = ("before_11", "11_to_1", "after_1")
+CLEANLINESS = ("relaxed", "average", "very_tidy")
+GUESTS = ("rarely", "sometimes", "often")
+NOISE = ("quiet", "some_noise", "lively")
+SUBLETTER_SMOKING = ("no", "outside_only", "yes")
+SUBLETTER_PETS = ("none", "has_pet")
+HOUSEHOLD_PETS = ("no_pets", "pets_ok")
+NEEDS_FURNISHED = ("yes", "no", "any")
+
+# Questions both sides answer with the same choices.
+SHARED_HABIT_QUESTIONS = {
+    "bedtime": BEDTIME,
+    "cleanliness": CLEANLINESS,
+    "guests": GUESTS,
+    "noise": NOISE,
+}
+# Every fixed question a subletter answers (stored in profile_answer).
+SUBLETTER_QUESTIONS = {
+    **SHARED_HABIT_QUESTIONS,
+    "smoking": SUBLETTER_SMOKING,
+    "pets": SUBLETTER_PETS,
+}
+# Default answers for the coverage test (section 16.3) and the Fill demo values buttons.
+DEFAULT_SUBLETTER_ANSWERS = {
+    "bedtime": "11_to_1",
+    "cleanliness": "average",
+    "guests": "sometimes",
+    "noise": "some_noise",
+    "smoking": "no",
+    "pets": "none",
+}
+
+# --- Live audience profile (sections 7 and 14.3) ----------------------------------------------
+
+
+class CoOpPeriod(NamedTuple):
+    """One co-op period offered on the live form."""
+
+    key: str
+    label: str
+    start: date
+    end: date
+
+
+CO_OP_PERIODS = (
+    CoOpPeriod("spring_2027", "Jan 4 to Jun 26, 2027", date(2027, 1, 4), date(2027, 6, 26)),
+    CoOpPeriod("summer_2027", "May 10 to Aug 20, 2027", date(2027, 5, 10), date(2027, 8, 20)),
+    CoOpPeriod("fall_2027", "Jul 6 to Dec 18, 2027", date(2027, 7, 6), date(2027, 12, 18)),
+)
+BUDGET_MIN = 1000
+BUDGET_MAX = 2200
+BUDGET_STEP = 50
+AUDIENCE_NAMES = ("Jamie", "Robin", "Casey", "Morgan", "Avery", "Quinn", "Rowan", "Skyler")
+AUDIENCE_DEFAULT_EMAIL = "audience.demo@bu.edu"
+LIVE_FORM_OFFERS_STEP_FREE = False  # decision B (2026-12-02): no step-free need on the live form
+
+# --- Eligibility, scoring and decks (section 11) ----------------------------------------------
+
+MIN_OVERLAP_FRAC = 0.6  # share of the subletter's requested days a listing must cover
+RULE_WEIGHTS = {  # rule score used in "rules" mode (R-ML-01); each part scaled 0 to 1
+    "date_overlap_frac": 0.35,
+    "price_fit": 0.25,
+    "commute_fit": 0.20,
+    "habit_match": 0.20,
+}
+MODEL_MODES = ("hybrid", "content", "rules")
+DEFAULT_MODEL_MODE = "hybrid"
+MODEL_MODE_LABELS = {  # shown on every deck as "Ranked by: {label}" (R-ML-01)
+    "hybrid": "hybrid model",
+    "content": "content model",
+    "rules": "rules (model unavailable)",
+}
+MIN_REASONS = 2
+MAX_REASONS = 3
+MIN_WATCHOUTS = 1
+MAX_WATCHOUTS = 2
+LIKE_NOTE_MAX_CHARS = 140
+PASS_REASONS = {
+    "too_far": "Too far",
+    "too_expensive": "Too expensive",
+    "wrong_dates": "Wrong dates",
+    "roommates": "Roommates",
+    "other": "Other",
+}
+LANDLORD_REJECT_REASONS = (
+    "Lease doesn't allow subletting",
+    "Unit not available",
+    "Subletter doesn't meet requirements",
+    "Other",
+)
+LISTING_TEXT_MAX_CHARS = 500  # sublessor-written listing text (display-only, never a model input)
+
+# --- Collaborative filtering (sections 11.2, 11.5 and 12.4) ------------------------------------
+
+CF_K = 10  # R-ML-03: CF weight w = n / (n + CF_K)
+CF_SHRINK = 5  # similarity shrinkage: sim * n_co / (n_co + CF_SHRINK)
+CF_PASS_WEIGHT = 0.5  # passes count against a listing at half the weight of likes
+CF_REASON_MIN_WEIGHT = 0.2  # show "Because you liked..." only when w is at least this
+
+# --- Contrast pair and coverage guarantee (sections 11.6 and 16.3) -----------------------------
+
+CONTRAST_MIN_GAP = 0.30
+MIN_ELIGIBLE = 8
+COVERAGE_RANDOM_HABIT_COMBOS = 200
+
+# --- Commute estimate (section 11.3), always labeled "estimate" -------------------------------
+
+WALK_ONLY_MAX_MI = 1.0
+WALK_MIN_PER_MI = 20
+STATION_WALK_MIN_PER_MI = 26  # same constant the scraped data uses
+TRANSIT_WAIT_MIN = 5
+TRANSIT_MIN_PER_MI = 4
+COMMUTE_MIN_MINUTES = 5
+COMMUTE_MAX_MINUTES = 90
+
+# --- Price reference and red flags (section 13) -----------------------------------------------
+
+MIN_COMPS = 5
+SMALL_SAMPLE_N = 10  # add "(small sample)" below this many comparables
+COMP_RADIUS_MI = 1.0
+PRICE_LOW_FRAC = 0.6  # R-FLAG-01: rent under 60% of the median is flagged
+OFF_PLATFORM_PATTERNS = (  # R-FLAG-01 / R-PAY-01, matched case-insensitively
+    r"\bvenmo\b",
+    r"\bzelle\b",
+    r"\bcash\s?app\b",
+    r"\bwire\s+transfer\b",
+    r"\bwestern\s+union\b",
+    r"\bgift\s?cards?\b",
+    r"\bpaypal\s+friends\b",
+    r"\bbitcoin\b",
+    r"\bcrypto\b",
+    r"\bsend\s+(the\s+)?deposit\b",
+    r"\bdeposit\s+first\b",
+    r"\bpay\s+before\s+(the\s+)?tour\b",
+)
+OFF_PLATFORM_WARNING = "Only deposits paid here are protected. Never pay outside the platform."
+
+# --- Scraped data handling (sections 3 and 6.1) -----------------------------------------------
+
+SNAPSHOT_COLUMNS = (
+    "listing_id", "source", "price_low", "price_basis", "room_type", "beds", "baths",
+    "available_from", "available_to", "neighborhood", "city", "zip", "lat", "lon", "furnished",
+    "laundry_in_unit", "private_bath", "elevator", "wheelchair_accessible", "parking",
+    "air_conditioning", "pets_text", "pref_no_smoking", "pref_quiet", "pref_clean",
+    "pref_no_parties", "landlord_approval_required", "nearest_mbta_station",
+    "nearest_mbta_walk_min_est", "dist_northeastern_mi", "seen_date", "zori_zip_month",
+    "is_active", "in_boston_area", "price_outlier", "dates_inconsistent", "possible_duplicate_of",
+)
+# Scraped columns that describe protected traits: never loaded into the demo database (section 3).
+DROP_ON_LOAD = ("pref_gender", "roommate_gender", "lgbtq_friendly")
+# Scraped columns that identify a real post: never shown in the app (R-DATA-01).
+NEVER_SHOW_COLUMNS = ("address_street", "url", "title", "description", "craigslist_post_id")
+# Protected traits (R-FAIR-01), as underscore-separated words. A column or feature whose name
+# contains one of these word sequences is treated as a protected attribute in the tests.
+PROTECTED_TERMS = (
+    "age", "birth", "dob", "gender", "sex", "sexual_orientation", "lgbtq", "race", "racial",
+    "ethnicity", "ethnic", "religion", "religious", "national_origin", "nationality",
+    "citizenship", "disability", "disabled", "familial_status", "family_status", "marital",
+    "pregnancy", "pregnant",
+)
+
+# --- Listings pool and training data (sections 12.2 and 15.2) ----------------------------------
+
+POOL_SIZE = 200
+POOL_ROOMS_PER_PERIOD = (65, 70)  # min, max rooms assigned to each co-op period
+POOL_LOW_PRICE_MAX = 1000
+POOL_MIN_LOW_PRICE_ROOMS = 12  # per period, at or below POOL_LOW_PRICE_MAX
+POOL_MID_PRICE_RANGE = (1000, 1400)  # exclusive low end, inclusive high end
+POOL_MIN_MID_PRICE_ROOMS = 15  # per period, inside POOL_MID_PRICE_RANGE
+POOL_MAX_NEIGHBORHOOD_SHARE = 0.15
+REDATE_JITTER_DAYS = 7  # re-dated rooms start up to 7 days early and end up to 7 days late
+REAL_START_MAX_LEAD_DAYS = 14  # decision D: open-ended rooms keep a real start this close
+N_TRAINING_SUBLETTERS = 300
+MAX_CARDS_PER_SUBLETTER = 30
+N_BACKGROUND_SUBLETTERS = 60
+N_BACKGROUND_NOT_LIVE = 15  # pool rooms shown as filled or pending for realism
+
+# --- Models and evaluation (sections 12.3 and 12.5) -------------------------------------------
+
+LGBM_PARAMS = {
+    "num_leaves": 15,
+    "min_child_samples": 30,
+    "learning_rate": 0.05,
+    "n_estimators": 400,  # upper bound; early stopping on a validation split picks fewer
+}
+TEST_FRACTION = 0.2  # GroupShuffleSplit 80/20 by person
+PRECISION_AT = 5
+LEARNING_CURVE_K = (0, 5, 10, 15)
+CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at least this
+
+# --- UI (section 14) --------------------------------------------------------------------------
+
+LIVE_REFRESH = "2s"  # st.fragment(run_every=...) for panels showing other windows' actions
