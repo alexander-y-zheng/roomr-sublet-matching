@@ -34,3 +34,49 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   `roomr-sublet-matching/`, not `final-project/`; briefs are in `docs/`; §6.1 and §12.2 counts).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 10:52 EST · Step 1: Core infrastructure (config, schema, database, clock, events)
+- Prompt (summary): The team agreed to A–F. First commit and push the existing data and docs to
+  GitHub (`alexander-y-zheng/roomr-sublet-matching`) in small commits, then build step 1 with
+  incremental conventional commits.
+- What was built or changed (files):
+  - Repo: `git init`, `.gitignore` (raw scrape, venvs, `demo.db`, `ml/data/`), `.gitattributes`
+    (CSV and JSON stay byte-exact so the FROZEN.md hash holds after a clone; checked). Baseline
+    of existing files pushed to `main` in 7 commits; step 1 is on branch `feat/step-1-core`.
+  - `CLAUDE.md`: decisions A–F written into sections 7, 8, 11.1, 12.1, 12.2, 14.3, 18 and 22;
+    repo paths, snapshot counts and data defaults corrected or recorded; `listing_text` and the
+    `expired` approval decision added to section 8 (pending team OK).
+  - `demo/requirements.txt` (pinned), `core/config.py`, `core/models.py`, `core/db.py`,
+    `core/clock.py`, `core/events.py`, `assets/work_areas.csv`, `pytest.ini`,
+    `tests/conftest.py`, `tests/test_flow.py`, `tests/test_privacy.py`, `tests/test_live.py`.
+- Rule or threshold changes:
+  - From A–F: `LIVE_FORM_OFFERS_STEP_FREE = False` (B), `REAL_START_MAX_LEAD_DAYS = 14` (D).
+  - New constants: `LISTING_TEXT_MAX_CHARS = 500`; `DEFAULT_SUBLETTER_ANSWERS` (the middle
+    answer of each question, non-smoker, no pet) for the coverage test and Fill demo values.
+  - Schema: CHECK constraints on every status column, fixed-answer check on `profile_answer`,
+    one swipe per (from, to, listing), notes only on likes, a cancelled match must have a reason,
+    an approval targets exactly one match or listing. Timestamps are `NaiveDatetime`.
+- Tests run and results: `pytest` 37 passed (`test_flow.py` 29, `test_privacy.py` 3,
+  `test_live.py` 4, plus parametrized cases). Checkpoint on the real `demo/demo.db`: WAL and
+  foreign keys on; clock +72 h -> 2026-12-11 09:00 with a `clock_advanced` event; reset in 5 ms
+  clears all rows and restores the clock. "App starts" can't be checked until `app.py` (step 7).
+- What broke and how it was fixed:
+  1. I overwrote an existing root `.gitignore` (written by the interrupted first attempt of this
+     step) without reading it. Restored it byte-identical from Claude Code's file-history backup
+     before the first commit.
+  2. SQLModel 0.0.50 maps `datetime` to `UTCDateTime` and rejects naive values. Annotated the
+     timestamp fields `NaiveDatetime` (no `tzdata` dependency needed).
+  3. Two CHECK constraints on `match` had the same name; renamed one.
+  4. The wall-clock scan flagged a test comment that quoted the rule; reworded the comment.
+- Open questions for the team:
+  1. OK to keep `listing.listing_text` and the approval decision `expired` (CLAUDE.md section 8)?
+  2. Listings built from real scraped rooms: should they carry `synthetic=True`? The sublessor,
+     household and offer are synthetic, the room facts are real. The schema defaults to True;
+     please decide before step 3.
+  3. OK with the default habit answers above for the coverage test?
+  4. The GitHub repo is public, and `data/processed/` and `data/interim/` include scraped street
+     addresses (unit numbers removed) and post text. `data/README.md` calls processed data
+     shareable; please confirm the team is fine with it being public.
+  5. Review and merge `feat/step-1-core` into `main` (open a pull request on GitHub).
+- Steering (team writes this):
+- Verification (team writes this):
