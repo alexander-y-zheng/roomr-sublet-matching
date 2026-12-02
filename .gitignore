@@ -1,0 +1,52 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# --- Project data (CLAUDE.md section 19, data/README.md) ---
+# Raw scrape stays internal: never commit it.
+data/raw/
+
+# Regenerable demo artifacts
+demo/demo.db
+demo/demo.db-wal
+demo/demo.db-shm
+demo/ml/data/
+
+# Streamlit secrets (config.toml theme IS committed)
+demo/.streamlit/secrets.toml

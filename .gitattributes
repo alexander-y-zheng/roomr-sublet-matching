@@ -1,0 +1,10 @@
+# Text files are stored and checked out with LF on every machine (the team uses Windows and macOS)
+* text=auto eol=lf
+
+# Data files stay byte-exact, so the SHA-256 in demo/data_frozen/FROZEN.md matches after any clone
+*.csv -text
+*.json -text
+demo/data_frozen/** -text
+
+*.docx binary
+*.pdf binary
