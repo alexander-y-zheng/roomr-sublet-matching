@@ -86,6 +86,8 @@ roomr-sublet-matching/
       pricing.py                price reference from scraped listings (section 13)
       commute.py                commute estimate (section 11.3)
       features.py               pair features for the models (section 12.1)
+      eligibility.py            eligibility check (section 11.1), one pure function shared by
+                                the generator and matching.py
       cf.py                     item-to-item collaborative filtering (section 12.4)
       matching.py               eligibility, hybrid scoring, ranking, reasons, watch-outs,
                                 contrast-pair picker, rule fallback
@@ -345,6 +347,8 @@ logs the event, as every transition in section 7 does (step 2, 2026-12-02).
 ## 11. Matching pipeline (`core/matching.py`)
 
 ### 11.1 Eligibility (rules, before any model)
+Written once, as the pure function `check_eligibility` in `core/eligibility.py`, which the
+training-data generator and `core/matching.py` both call (step 3 decision, 2026-12-02).
 A (listing, subletter) pair is eligible only if all of these hold:
 - listing `status == live` (not flagged, held, rejected or blocked) and its landlord is verified;
 - subletter is verified, has an active request, and has no deal in `landlord_approved` or later;
@@ -522,7 +526,13 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    reviews the subletters who liked it, plus a few others, and likes or passes.
 6. **Outcomes:** for mutual likes, decide `worked_out` from habit match plus noise.
 7. Write `ml/data/listings.csv`, `ml/data/users.csv`, `ml/data/swipes.csv` (about 9,000 subletter
-   swipes plus household swipes), all with `synthetic=True`.
+   swipes plus household swipes) and `ml/data/outcomes.csv`, all with `synthetic=True`
+   (step 3 decision, 2026-12-02). Each household is stored as columns of its row in
+   `listings.csv`; each swipe carries `seq`, its order among that person's swipes (the learning
+   curve in section 12.5 reveals the first k). `listings.csv` also carries `demo_status`
+   (`live`, `filled` or `pending_landlord`): the generator, not the seed, picks the ~15 rooms that
+   section 15.2 shows as not live, so the coverage test and the seed agree. `users.csv` never
+   carries a hidden preference (persona type, tolerances, clusters).
 8. **Only the generator imports `generator_config.py`.** The models must recover the preferences
    without seeing them.
 
@@ -686,8 +696,8 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 
 ### 15.2 Background population (`seed/population.py`)
 Loads the shared 200-room listings pool, all live except about 15 shown as filled or pending for
-realism (picked from periods and price bands with rooms to spare; the coverage test counts live
-rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
+realism (picked by the generator from periods and price bands with rooms to spare, and loaded
+as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
 Demo clock starts at `2026-12-08 09:00`.
 
@@ -918,6 +928,11 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   for 3b; B5 R-FLAG-01's example list may add e-transfer for 2 (optional, it lists examples
   only). 1, 3c and 3d are below the spec sheet's level of detail (B8 only says commutes are
   estimated from MBTA station locations).
+- Decided 2026-12-02 (team OK'd the step 3 plan in `demo/TRACE.md`): 1 eligibility is one pure
+  function in `core/eligibility.py` (sections 4, 11.1); 2 the generator picks the ~15 not-live
+  pool rooms (`demo_status`, sections 12.2, 15.2); 3 `outcomes.csv`, household columns in
+  `listings.csv`, and `swipe.seq` (section 12.2 step 7). All three are below the spec sheet's
+  level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`

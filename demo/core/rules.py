@@ -2,7 +2,7 @@
 
 Nothing here writes to the database. `core/services.py` turns a flag into a `flagged` listing,
 a staff item and an event (R-FLAG-01, R-LOG-01); this module only decides whether there is one.
-Eligibility (section 11.1) lives in `core/matching.py`.
+Eligibility (section 11.1) lives in `core/eligibility.py`.
 """
 
 import re
