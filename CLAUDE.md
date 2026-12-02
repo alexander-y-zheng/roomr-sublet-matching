@@ -213,6 +213,10 @@ possible answer still has rooms to show:
   Jul 6 to Dec 18, 2027.
 - Budget: slider from `BUDGET_MIN = 1000` to `BUDGET_MAX = 2200` in steps of 50.
 - Work area: dropdown from `work_areas.csv`. Habit answers: the fixed answers above.
+- Needs: furnished (yes/no/any) and private bath preferred only. The step-free need is **not**
+  offered on the live form: only 36 of the 352 pool candidates are step-free (2 at $1,000 or
+  less), so a live answer could dead-end, and section 16.3 does not test needs. It stays on the
+  regular request form and in the tests (decision B, 2026-12-02).
 - The profile is stored with `is_audience=True` and `synthetic=True`.
 
 **State machines** (every transition goes through `core/services.py` and writes an event):
@@ -234,24 +238,28 @@ possible answer still has rooms to show:
 
 | Table | Key columns |
 |---|---|
-| `user` | id, role, display_name (first name only), email, school, verification_status, verify_tries, synthetic, is_audience, persona_key |
+| `user` | id, role (`sublessor`/`subletter`/`landlord`/`staff`), display_name (first name only), email, school, verification_status, verify_tries, synthetic, is_audience, persona_key |
 | `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`) |
 | `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, status, flag_reasons (JSON), price_reference (JSON), synthetic |
 | `household` | listing_id, roommate_names (JSON, fictional first names), bedtime, cleanliness, guests, noise, smoking_ok, pets_ok |
 | `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active |
-| `profile_answer` | user_id, question, answer |
-| `swipe` | id, from_user_id, to_user_id, listing_id, target_detail (nullable), note (<= 140 chars), liked (bool), pass_reason (nullable), score_at_time, content_score, cf_score, cf_weight, model_mode (`hybrid`/`content`/`rules`), created_at |
+| `profile_answer` | id, user_id, question, answer |
+| `swipe` | id, from_user_id, to_user_id, listing_id, target_detail (nullable), note (<= 140 chars), liked (bool), pass_reason (nullable), score_at_time, content_score, cf_score, cf_weight, model_mode (`hybrid`/`content`/`rules`), synthetic, created_at |
 | `match` | id, listing_id, sublessor_id, subletter_id, status, cancel_reason, created_at, updated_at |
 | `approval` | id, match_id or listing_id, approver_kind (`roommate`/`landlord`), approver_name, decision (`pending`/`approved`/`rejected`), reason, requested_at, reminded_at, decided_at |
-| `agreement` | match_id, rent, deposit, fee, start_date, end_date, landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
-| `payment` | match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
+| `agreement` | match_id, rent, deposit, fee, start_date, end_date, address (fictional, generated when the agreement is created; shown only on the signed agreement, R-PRIV-01), landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
+| `payment` | id, match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
 | `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
 | `staff_item` | id, kind (`listing_flag`/`message_flag`), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
-| `outcome` | match_id, worked_out (bool), answered_by |
+| `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
 | `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
+
+Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
+R-DATA-02), `payment`, `outcome` and `profile_answer` got their own `id`, and `user.role` includes
+`staff` for the admin persona.
 
 ## 9. Business rules (Rule IDs)
 
@@ -304,7 +312,8 @@ A (listing, subletter) pair is eligible only if all of these hold:
 - date overlap covers at least `MIN_OVERLAP_FRAC = 0.6` of the subletter's requested days
   (below 1.0 shows a yellow "partial date overlap" warning on the card);
 - `rent <= budget`;
-- step-free or elevator need, if set, is met by the listing;
+- step-free or elevator need, if set, is met by the listing (`listing.step_free` comes from the
+  scraped `wheelchair_accessible`, `listing.elevator` from `elevator`; blank means not met);
 - the subletter has not already swiped on that listing (for the subletter deck) and the household
   has not already swiped on that subletter (for the sublessor deck).
 
@@ -374,6 +383,18 @@ Used after the live audience profile is created. Among listings eligible for tha
 `guests_diff`, `noise_diff` (ordinal distance 0–2), `smoking_conflict`, `pets_conflict`,
 `furnished_match`, `private_bath_match`, `laundry_in_unit`, `note_present` (household side only).
 Assert in a test that no protected attribute appears in any feature list (RT-FAIR-01).
+
+Definitions (decisions A and C, 2026-12-02):
+- `note_present` = 1 when the subletter attached a note to their like of this listing
+  (`swipe.note`). It is never read from `request.free_text`: free-text content is never a model
+  input (R-FAIR-01), so RT-FAIR-01's scores are identical with and without request notes.
+- `smoking_conflict` = 1 when the subletter answers `yes` and the household's `smoking_ok` is no,
+  or the subletter answers `no` and `smoking_ok` is yes. `outside_only` never conflicts.
+- `pets_conflict` = 1 when the subletter `has_pet` and the household is `no_pets`.
+- `furnished_match` = 1 when the need is `any` or the listing's furnished fact equals the need;
+  `private_bath_match` = 1 when the subletter doesn't want a private bath or the listing has one.
+  Both mean "need met".
+
 Neighborhood is **not** a content feature; it only enters through collaborative filtering
 (see the limitation in section 12.6).
 
@@ -388,11 +409,16 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      `dates_inconsistent` is True; a blank `available_to` means open-ended).
      - Covers at least `MIN_OVERLAP_FRAC` of one or more periods, with a known end date: keep
        the real dates and assign the period it covers best.
-     - Open-ended (no end date) and available by a period's start: keep the real start, set the
-       end to that period's end, and assign the period that needs rooms most.
+     - Open-ended (no end date) and available by a period's start: assign the period that needs
+       rooms most and set the end to that period's end. Keep the real start only if it is at most
+       `REAL_START_MAX_LEAD_DAYS = 14` days before the period start; otherwise move the start to
+       the period start (up to 7 days earlier, from the seed). Either way set
+       `dates_adjusted=True`, because the end date is invented (decision D, 2026-12-02: 62 of the
+       81 open-ended candidates start in Nov 2026, which would otherwise make 9–13 month sublets).
      - Otherwise: assign the period that needs rooms most and set the dates to that period
        (start up to 7 days earlier, end up to 7 days later, from the seed), with
-       `dates_adjusted=True`.
+       `dates_adjusted=True`. A blank `available_from` counts as unknown and falls here.
+     - `dates_adjusted=True` whenever any date shown is not the poster's own.
      In the snapshot, about 179 rooms with a known end date fit spring (Jan to Jun 2027), about
      106 fit summer, and only 2 fit fall, so most fall rooms will be re-dated. That is expected.
      Say so in the data card and on the model card. Never show adjusted dates as the poster's own.
@@ -532,7 +558,8 @@ buttons, one per roommate) -> agreement (**Sign**) -> **Room checked** at move-o
 
 ### 14.3 Subletter view
 - **New audience profile** form (section 7): name from the list, email, period, budget slider,
-  work area, habit answers, needs. Submitting runs the school-email check.
+  work area, habit answers, needs (furnished and private bath only; no step-free need on the live
+  form, section 7). Submitting runs the school-email check.
 - **Swipe** deck (section 11.4) with match %, reasons, watch-outs, partial-overlap warning, the
   learning counter and the ranking-mode label.
 - **Likes you** (sublessors who liked this profile) -> matches with chat -> agreement (**Sign**,
@@ -699,7 +726,7 @@ what changed, log to `TRACE.md`, and **stop for the team's review** before start
 |---|---|---|
 | 1 | `requirements.txt`, `core/config.py`, `core/db.py`, `core/models.py`, `core/clock.py`, `core/events.py`, `assets/work_areas.csv` | Database creates and resets; clock advances |
 | 2 | `core/pricing.py`, `core/commute.py`, `core/features.py`, `core/rules.py`, `core/verification.py` + tests | Rule tests pass on hand-made fixtures |
-| 3 | `ml/generator_config.py`, `ml/generate_training_data.py`, `ml/DATA_CARD.md` | Pool covers every period, work area and budget step; data card written |
+| 3 | `ml/generator_config.py`, `ml/generate_training_data.py`, `ml/DATA_CARD.md` | Eligibility half of the coverage test: at least `MIN_ELIGIBLE` eligible live rooms for every period and budget step (work area doesn't affect eligibility); data card written. The contrast-gap half needs the models and runs at step 5; if it fails there, go back to the pool (decision F) |
 | 4 | `ml/train.py` (LightGBM A and B, logistic baseline), `core/cf.py`, calibration, model card + `test_ml.py` | Comparison table and learning curve exist; tell the team what they show |
 | 5 | `core/matching.py` (eligibility, hybrid scoring, reasons, watch-outs, contrast picker, fallbacks), `core/services.py` + flow tests | `test_TC_FLOW_01` and the CF and coverage tests pass headless |
 | 6 | `seed/cast.py`, `seed/population.py`, `seed/scenarios.py`, `seed/reset.py` | Every scenario loads; TC-MATCH-02 passes |
@@ -772,6 +799,14 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   (section 6.1), and the pool is 200 active scraped rooms, re-dated only where their real dates
   don't fit a co-op period (section 12.2). Fall 2027 rooms will be mostly re-dated; the data card
   and model card must say so.
+- Decided 2026-12-02 (team agreed to A–F from the Step 0 review in `demo/TRACE.md`):
+  A `note_present` comes from the like note only (section 12.1); B no step-free need on the live
+  form (section 7); C feature definitions for conflicts and needs (section 12.1); D open-ended
+  and blank-start dates (section 12.2); E schema additions (section 8); F the step 3 checkpoint
+  covers eligibility only (section 18). Spec sheet sections that need the same change:
+  B5 R-FAIR-01 and B4b Module 5 (the model may use whether a like carries a note, never note
+  text); B2 Subletter Request and B8 (the live form has no step-free need). C–F are below the
+  spec sheet's level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
