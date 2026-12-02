@@ -5,14 +5,18 @@ constraints that guard the state machines in section 7), the demo clock and the 
 Flow tests for the state transitions themselves (TC-FLOW-01, RT-*) arrive in step 5.
 """
 
-from datetime import date
+import os
+import re
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 
-from core import config
+from core import clock, config, events
+from core.events import EventKind
 from core.models import (
     Approval,
     Event,
@@ -195,3 +199,138 @@ def test_approval_targets_exactly_one_match_or_listing(db, target):
 def test_every_model_mode_has_a_label():
     """R-ML-01: each ranking mode has the label shown on the deck."""
     assert set(config.MODEL_MODE_LABELS) == {mode.value for mode in ModelMode}
+
+
+# --- Demo clock (section 8) -------------------------------------------------------------------
+
+
+def test_clock_starts_at_demo_start(db):
+    assert clock.now() == config.DEMO_START == datetime(2026, 12, 8, 9, 0)
+
+
+def test_clock_advance_moves_time_and_logs_event(db):
+    """R-LOG-01: moving the clock is a state change, so it writes an event."""
+    new_time = clock.advance(hours=config.LANDLORD_TIMEOUT_HOURS)
+
+    assert new_time == config.DEMO_START + timedelta(hours=72)
+    assert clock.now() == new_time
+    with db.session_scope() as session:
+        (event,) = events.list_events(session)
+    assert event.kind == EventKind.CLOCK_ADVANCED
+    assert event.at == new_time
+    assert event.payload == {"from": config.DEMO_START.isoformat(), "to": new_time.isoformat()}
+
+
+def test_clock_is_shared_between_windows(db):
+    """Windows are separate sessions; a jump made in one is seen by all (section 14.1)."""
+    with db.session_scope() as admin_window:
+        clock.advance(days=1, session=admin_window)
+    with db.session_scope() as subletter_window:
+        assert clock.now(subletter_window) == config.DEMO_START + timedelta(days=1)
+
+
+@pytest.mark.parametrize("move", [{"hours": -1}, {}, {"days": 1, "hours": -24}])
+def test_clock_only_moves_forward(db, move):
+    with pytest.raises(ValueError, match="only moves forward"):
+        clock.advance(**move)
+    assert clock.now() == config.DEMO_START
+    with db.session_scope() as session:
+        assert events.list_events(session) == []
+
+
+def test_clock_set_now_and_reset_jump_and_log(db):
+    move_in = datetime(2027, 1, 3, 10, 0)
+    assert clock.set_now(move_in) == clock.now() == move_in
+    assert clock.reset() == clock.now() == config.DEMO_START
+    with db.session_scope() as session:
+        kinds = [e.kind for e in events.list_events(session)]
+    assert kinds == [EventKind.CLOCK_SET, EventKind.CLOCK_SET]
+
+
+def test_clock_rejects_timezone_aware_times(db):
+    with pytest.raises(ValueError, match="naive"):
+        clock.set_now(datetime(2027, 1, 3, 10, 0, tzinfo=timezone.utc))
+
+
+def test_clock_change_rolls_back_with_its_transaction(db):
+    with pytest.raises(RuntimeError):
+        with db.session_scope() as session:
+            clock.advance(days=1, session=session)
+            raise RuntimeError("the action failed after moving the clock")
+    assert clock.now() == config.DEMO_START
+    with db.session_scope() as session:
+        assert events.list_events(session) == []
+
+
+# --- Event log (R-LOG-01) ---------------------------------------------------------------------
+
+
+def test_log_event_uses_demo_clock_and_stores_json(db):
+    clock.advance(days=1)
+    with db.session_scope() as session:
+        maya = _user(session)
+        event = events.log_event(session, "listing_submitted", actor_id=maya.id,
+                                 ref_table="listing", ref_id=7,
+                                 payload={"start": date(2027, 1, 2), "reasons": ("a", "b")})
+    with db.session_scope() as session:
+        stored = session.get(Event, event.id)
+    assert stored.at == config.DEMO_START + timedelta(days=1)
+    assert stored.payload == {"start": "2027-01-02", "reasons": ["a", "b"]}
+    assert (stored.ref_table, stored.ref_id, stored.actor_id) == ("listing", 7, maya.id)
+
+
+def test_log_event_commits_only_with_its_change(db):
+    with pytest.raises(RuntimeError):
+        with db.session_scope() as session:
+            _user(session)
+            events.log_event(session, "user_signed_up")
+            raise RuntimeError("the sign-up failed")
+    with db.session_scope() as session:
+        assert _count(session, User) == 0
+        assert events.list_events(session) == []
+
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [({"kind": " "}, "needs a kind"),
+     ({"kind": "x", "ref_table": "listings"}, "Unknown table"),
+     ({"kind": "x", "ref_id": 3}, "name its table")],
+)
+def test_log_event_rejects_bad_references(db, kwargs, message):
+    with db.session_scope() as session:
+        with pytest.raises(ValueError, match=message):
+            events.log_event(session, **kwargs)
+
+
+def test_list_events_filters_by_kind_time_and_reference(db):
+    with db.session_scope() as session:
+        events.log_event(session, "listing_submitted", ref_table="listing", ref_id=1)
+        clock.advance(hours=48, session=session)
+        events.log_event(session, "landlord_reminded", ref_table="listing", ref_id=1)
+        events.log_event(session, "landlord_reminded", ref_table="listing", ref_id=2)
+    later = config.DEMO_START + timedelta(hours=48)
+    with db.session_scope() as session:
+        assert len(events.list_events(session, kind="landlord_reminded")) == 2
+        assert [e.ref_id for e in events.list_events(session, since=later, kind="landlord_reminded",
+                                                     ref_table="listing", ref_id=2)] == [2]
+        assert len(events.list_events(session, since=later)) == 3  # 2 reminders + the clock move
+
+
+# --- Section 8: only clock.py may read the computer's clock -----------------------------------
+
+WALL_CLOCK_CALL = re.compile(r"\b(?:datetime|date)\s*\.\s*(?:now|utcnow|today)\s*\(|\btime\s*\.\s*time\s*\(")
+
+
+def test_no_wall_clock_reads_outside_clock():
+    skip_dirs = {".venv", "__pycache__", ".pytest_cache", "data_frozen"}
+    offenders = []
+    for root, dirs, files in os.walk(config.DEMO_DIR):
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        for name in files:
+            path = Path(root) / name
+            if path.suffix != ".py" or path == config.DEMO_DIR / "core" / "clock.py":
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if WALL_CLOCK_CALL.search(line):
+                    offenders.append(f"{path.relative_to(config.DEMO_DIR)}:{number}")
+    assert offenders == []
