@@ -819,13 +819,16 @@ def summary(report: Report) -> dict[str, Any]:
     sub = sw[sw["side"] == "subletter"]
     hh = sw[sw["side"] == "household"]
     persona_of = sub["from_user_id"].map(report.personas)
-    min_cell = min(report.coverage.items(), key=lambda kv: (kv[1], PERIOD_KEYS.index(kv[0][0]), kv[0][1]))
+    lowest = min(report.coverage.values())
+    min_cells = sorted((k for k, n in report.coverage.items() if n == lowest),
+                       key=lambda k: (PERIOD_KEYS.index(k[0]), k[1]))
     return {
         "per_period": per_period,
         "largest_neighborhood": (hoods.index[0], int(hoods.iloc[0]), float(hoods.iloc[0] / len(pool))),
         "origins": pool["origin"].value_counts().to_dict(),
         "not_live": pool["demo_status"].value_counts().to_dict(),
-        "min_cell": min_cell,
+        "min_count": lowest,
+        "min_cells": min_cells,
         "cells_below": sum(1 for n in report.coverage.values() if n < config.MIN_ELIGIBLE),
         "subletter_swipes": len(sub), "subletter_like_rate": float(sub["liked"].mean()),
         "persona_like_rate": {k: float(g["liked"].mean()) for k, g in sub.groupby(persona_of, sort=True)},
@@ -921,7 +924,7 @@ def data_card(report: Report) -> str:
         "counts as live (each was live at some point).",
         "",
         f"**Coverage (section 16.3, eligibility half).** Lowest eligible live-room count over every period x",
-        f"budget step: **{s['min_cell'][1]}** ({label[s['min_cell'][0][0]]}, budget ${s['min_cell'][0][1]:,}); "
+        f"budget step: **{s['min_count']}**, at " + "; ".join(f"{label[p]}, ${b:,}" for p, b in s["min_cells"]) + "; "
         f"minimum required {config.MIN_ELIGIBLE}; cells below it: {s['cells_below']}.",
         "",
         "**Households.** One per room. Stated scraped preferences set the matching answer "
@@ -1028,7 +1031,8 @@ def print_report(report: Report) -> None:
     for p, r in s["per_period"].items():
         print(f"  {p}: {r}")
     print("Largest neighborhood:", s["largest_neighborhood"], " Sources:", s["origins"])
-    print("Not live:", s["not_live"], " Lowest coverage cell:", s["min_cell"], " Cells below:", s["cells_below"])
+    print("Not live:", s["not_live"], " Lowest coverage:", s["min_count"], "at", s["min_cells"],
+          " Cells below:", s["cells_below"])
     print(f"Subletter swipes {s['subletter_swipes']}, like rate {s['subletter_like_rate']:.3f}; by persona",
           {k: round(v, 3) for k, v in s["persona_like_rate"].items()}, s["persona_counts"])
     print(f"Household swipes {s['household_swipes']}, like rate {s['household_like_rate']:.3f}")

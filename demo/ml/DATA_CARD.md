@@ -61,7 +61,7 @@ all priced over $1,400, so the low budget steps keep every room. In training eve
 counts as live (each was live at some point).
 
 **Coverage (section 16.3, eligibility half).** Lowest eligible live-room count over every period x
-budget step: **12** (Jan 4 to Jun 26, 2027, budget $1,000); minimum required 8; cells below it: 0.
+budget step: **12**, at Jan 4 to Jun 26, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,050; minimum required 8; cells below it: 0.
 
 **Households.** One per room. Stated scraped preferences set the matching answer (pets_text 30, pref_clean 49, pref_no_parties 4, pref_no_smoking 25, pref_quiet 50 rooms); every
 blank is drawn from the distributions below. Roommates: beds - 1 (1 to 3), or 1 to 2 when beds
