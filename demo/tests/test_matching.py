@@ -1,16 +1,19 @@
-"""Feature tests (CLAUDE.md section 12.1, decisions A and C). Hand-made pairs only.
+"""Feature and eligibility tests (CLAUDE.md sections 11.1 and 12.1). Hand-made pairs only.
 
-Ranking, eligibility, reasons and CF tests (TC-MATCH, TC-EXPL, TC-CF) arrive with
+The eligibility rules are tested here on the pure function (step 3). That ineligible pairs never
+reach ranking, and the ranking, reasons and CF tests (TC-MATCH, TC-EXPL, TC-CF), arrive with
 core/matching.py in step 5.
 """
 
+import math
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from core import commute, config
+from core import commute, config, eligibility
+from core.eligibility import EligibilityListing, EligibilityRequest, check_eligibility
 from core.features import (
     FEATURES_A, FEATURES_ALL, FEATURES_B, MONOTONE, HouseholdAnswers, ListingFacts,
     SubletterProfile, days_inclusive, monotone_constraints, overlap_days, pair_features,
@@ -153,3 +156,98 @@ def test_listing_without_coordinates():
     assert pair_features(facts, MAYA_HOUSEHOLD, LEO, commute_min=25)["commute_min"] == 25
     with pytest.raises(ValueError, match="no coordinates"):
         pair_features(facts, MAYA_HOUSEHOLD, LEO)
+
+
+# --- Eligibility (section 11.1), the pure function shared by the generator and matching ------
+
+LIVE_ROOM = EligibilityListing(status="live", landlord_verified=True, rent=1150,
+                               start_date=date(2027, 1, 2), end_date=date(2027, 6, 30),
+                               step_free=False, elevator=False)
+LEO_REQUEST = EligibilityRequest(start_date=date(2027, 1, 3), end_date=date(2027, 6, 30), budget=1300)
+
+
+def test_TC_MATCH_01_eligible_pair_passes():
+    result = check_eligibility(LIVE_ROOM, LEO_REQUEST)
+    assert result.ok and bool(result) and result.failed == ()
+    assert result.date_overlap_frac == 1.0 and not result.partial_overlap
+
+
+@pytest.mark.parametrize("status", ["draft", "pending_landlord", "on_hold", "filled", "rejected",
+                                    "blocked", "flagged", "removed", "landlord_no_response"])
+def test_TC_MATCH_01_only_live_listings(status):
+    result = check_eligibility(replace(LIVE_ROOM, status=status), LEO_REQUEST)
+    assert not result.ok and result.failed == (eligibility.LISTING_NOT_LIVE,)
+
+
+@pytest.mark.parametrize("kwargs, failed", [
+    ({"subletter_verified": False}, eligibility.SUBLETTER_NOT_VERIFIED),
+    ({"request_active": False}, eligibility.NO_ACTIVE_REQUEST),
+    ({"subletter_has_advanced_deal": True}, eligibility.SUBLETTER_HAS_DEAL),
+    ({"already_swiped": True}, eligibility.ALREADY_SWIPED),
+])
+def test_TC_MATCH_01_people_checks(kwargs, failed):
+    result = check_eligibility(LIVE_ROOM, LEO_REQUEST, **kwargs)
+    assert result.failed == (failed,)
+
+
+def test_TC_MATCH_01_unverified_landlord():
+    """R-TRUST-01."""
+    assert check_eligibility(replace(LIVE_ROOM, landlord_verified=False), LEO_REQUEST).failed == (
+        eligibility.LANDLORD_NOT_VERIFIED,)
+
+
+def test_TC_MATCH_01_dates():
+    """At least MIN_OVERLAP_FRAC of the requested days; below 1.0 is a partial overlap."""
+    requested = days_inclusive(LEO_REQUEST.start_date, LEO_REQUEST.end_date)  # 179 days
+    needed = math.ceil(config.MIN_OVERLAP_FRAC * requested)  # 108 days
+    just_enough = replace(LIVE_ROOM, end_date=LEO_REQUEST.start_date + timedelta(days=needed - 1))
+    result = check_eligibility(just_enough, LEO_REQUEST)
+    assert result.ok and result.partial_overlap and result.date_overlap_frac >= config.MIN_OVERLAP_FRAC
+    one_short = replace(just_enough, end_date=just_enough.end_date - timedelta(days=1))
+    assert check_eligibility(one_short, LEO_REQUEST).failed == (eligibility.DATES,)
+    no_overlap = replace(LIVE_ROOM, start_date=date(2027, 7, 1), end_date=date(2027, 12, 31))
+    result = check_eligibility(no_overlap, LEO_REQUEST)
+    assert result.failed == (eligibility.DATES,) and result.date_overlap_frac == 0.0
+
+
+def test_TC_MATCH_01_budget():
+    assert check_eligibility(replace(LIVE_ROOM, rent=1300), LEO_REQUEST).ok  # rent == budget is fine
+    assert check_eligibility(replace(LIVE_ROOM, rent=1301), LEO_REQUEST).failed == (eligibility.BUDGET,)
+
+
+@pytest.mark.parametrize("step_free, elevator, ok", [
+    (False, False, False), (True, False, True), (False, True, True), (True, True, True),
+])
+def test_TC_MATCH_01_step_free_need(step_free, elevator, ok):
+    needs = replace(LEO_REQUEST, needs_step_free=True)
+    room = replace(LIVE_ROOM, step_free=step_free, elevator=elevator)
+    result = check_eligibility(room, needs)
+    assert result.ok is ok
+    assert result.failed == (() if ok else (eligibility.STEP_FREE,))
+    assert check_eligibility(replace(LIVE_ROOM, step_free=False, elevator=False), LEO_REQUEST).ok  # no need set
+
+
+def test_TC_MATCH_01_reports_every_failure_in_order():
+    bad = replace(LIVE_ROOM, status="flagged", rent=5000, step_free=False)
+    result = check_eligibility(bad, replace(LEO_REQUEST, needs_step_free=True), already_swiped=True)
+    assert result.failed == (eligibility.LISTING_NOT_LIVE, eligibility.BUDGET, eligibility.STEP_FREE,
+                             eligibility.ALREADY_SWIPED)
+    assert not result.partial_overlap  # only eligible pairs carry the warning
+
+
+def test_advanced_deal_statuses():
+    """R-HOLD-01: a deal at landlord approval or later takes the subletter off the market."""
+    assert eligibility.has_advanced_deal(["matched", "landlord_approved"])
+    assert eligibility.has_advanced_deal(["completed"])
+    assert not eligibility.has_advanced_deal(["matched", "proposed", "roommates_approved",
+                                              "landlord_pending", "cancelled"])
+
+
+def test_eligibility_inputs_build_from_rows():
+    listing = SimpleNamespace(status="live", rent=1150, start_date=LIVE_ROOM.start_date,
+                              end_date=LIVE_ROOM.end_date, step_free=False, elevator=False,
+                              neighborhood="Mission Hill")
+    request = SimpleNamespace(start_date=LEO_REQUEST.start_date, end_date=LEO_REQUEST.end_date,
+                              budget=1300, needs_step_free=False, free_text="anything")
+    assert EligibilityListing.of(listing, landlord_verified=True) == LIVE_ROOM
+    assert EligibilityRequest.of(request) == LEO_REQUEST

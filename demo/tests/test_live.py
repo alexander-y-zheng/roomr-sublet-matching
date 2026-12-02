@@ -1,8 +1,9 @@
 """Live-demo tests (section 16.1).
 
 Step 1 checks the inputs the live audience form is built from: the work areas and the fixed
-choices in config. The coverage guarantee (TC-LIVE-01) and the contrast pair (TC-LIVE-02)
-arrive with the listings pool and matching (steps 3 and 5).
+choices in config. Step 3 adds the eligibility half of the coverage guarantee (TC-LIVE-01,
+decision F). The contrast-gap half and the contrast pair (TC-LIVE-02) arrive with matching in
+step 5.
 """
 
 import csv
@@ -10,7 +11,10 @@ import math
 import re
 from datetime import date
 
+import pandas as pd
+
 from core import config
+from core.eligibility import EligibilityListing, EligibilityRequest, check_eligibility
 
 # Section 6.2.
 EXPECTED_WORK_AREAS = {
@@ -70,3 +74,27 @@ def test_live_form_offers_only_fixed_values():
     for question, answer in config.DEFAULT_SUBLETTER_ANSWERS.items():
         assert answer in config.SUBLETTER_QUESTIONS[question]
     assert set(config.DEFAULT_SUBLETTER_ANSWERS) == set(config.SUBLETTER_QUESTIONS)
+
+
+def test_TC_LIVE_01_coverage_eligibility(generated):
+    """Section 16.3, eligibility half (step 3 checkpoint, decision F): every CO_OP_PERIOD x budget
+    step has at least MIN_ELIGIBLE eligible live rooms, after removing the rooms section 15.2
+    shows as not live. Work area does not affect eligibility. The live form has no step-free need
+    (decision B), so the request has none."""
+    out, _ = generated
+    pool = pd.read_csv(out / "listings.csv", dtype={"zip": str}, parse_dates=["start_date", "end_date"])
+    assert (pool["demo_status"] != "live").sum() == config.N_BACKGROUND_NOT_LIVE
+    live = [
+        EligibilityListing(status="live", landlord_verified=True, rent=int(r.rent),
+                           start_date=r.start_date.date(), end_date=r.end_date.date(),
+                           step_free=bool(r.step_free), elevator=bool(r.elevator))
+        for r in pool[pool["demo_status"] == "live"].itertuples()
+    ]
+    counts = {}
+    for period in config.CO_OP_PERIODS:
+        for budget in range(config.BUDGET_MIN, config.BUDGET_MAX + 1, config.BUDGET_STEP):
+            request = EligibilityRequest(period.start, period.end, budget, needs_step_free=False)
+            counts[(period.key, budget)] = sum(check_eligibility(l, request).ok for l in live)
+    assert len(counts) == len(config.CO_OP_PERIODS) * 25
+    short = {cell: n for cell, n in counts.items() if n < config.MIN_ELIGIBLE}
+    assert short == {}, f"cells under MIN_ELIGIBLE: {short}"
