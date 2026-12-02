@@ -247,13 +247,13 @@ possible answer still has rooms to show:
 |---|---|
 | `user` | id, role (`sublessor`/`subletter`/`landlord`/`staff`), display_name (first name only), email, school, verification_status, verify_tries, synthetic, is_audience, persona_key |
 | `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`) |
-| `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, status, flag_reasons (JSON), price_reference (JSON), synthetic |
+| `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, listing_text (nullable, sublessor-written, display-only, scanned by R-FLAG-01), status, flag_reasons (JSON), price_reference (JSON), synthetic |
 | `household` | listing_id, roommate_names (JSON, fictional first names), bedtime, cleanliness, guests, noise, smoking_ok, pets_ok |
 | `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active |
 | `profile_answer` | id, user_id, question, answer |
 | `swipe` | id, from_user_id, to_user_id, listing_id, target_detail (nullable), note (<= 140 chars), liked (bool), pass_reason (nullable), score_at_time, content_score, cf_score, cf_weight, model_mode (`hybrid`/`content`/`rules`), synthetic, created_at |
 | `match` | id, listing_id, sublessor_id, subletter_id, status, cancel_reason, created_at, updated_at |
-| `approval` | id, match_id or listing_id, approver_kind (`roommate`/`landlord`), approver_name, decision (`pending`/`approved`/`rejected`), reason, requested_at, reminded_at, decided_at |
+| `approval` | id, match_id or listing_id, approver_kind (`roommate`/`landlord`), approver_name, decision (`pending`/`approved`/`rejected`/`expired`), reason, requested_at, reminded_at, decided_at |
 | `agreement` | match_id, rent, deposit, fee, start_date, end_date, address (fictional, generated when the agreement is created; shown only on the signed agreement, R-PRIV-01), landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
 | `payment` | id, match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
 | `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
@@ -268,6 +268,12 @@ Timestamps are naive datetimes in Boston local time (the demo runs in one place)
 Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
 R-DATA-02), `payment`, `outcome` and `profile_answer` got their own `id`, and `user.role` includes
 `staff` for the admin persona.
+
+Added in step 1 (2026-12-02, **pending team OK**): `listing.listing_text`, because R-FLAG-01
+scans "listing text" and section 15 needs sublessor-written text (Riley's "Zelle the deposit to
+hold it", the opener's "Lease requires owner consent; not confirmed"), but no column held it; and
+the approval decision `expired`, so a timed-out request (R-TRUST-03) leaves the landlord's queue.
+Status columns carry CHECK constraints, so the database rejects values outside section 7.
 
 ## 9. Business rules (Rule IDs)
 
