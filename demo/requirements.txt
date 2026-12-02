@@ -1,0 +1,13 @@
+# Demo app dependencies, pinned on first install (2026-12-02, Python 3.13.1, Windows).
+# CLAUDE.md section 5: do not add packages without asking the team.
+
+streamlit==1.68.0        # UI
+sqlmodel==0.0.50         # SQLite tables
+SQLAlchemy==2.1.9        # engine events (WAL pragma); installed by sqlmodel, pinned for reproducibility
+lightgbm==4.7.0          # content models A and B
+scikit-learn==1.9.1      # logistic-regression baseline, GroupShuffleSplit, metrics
+joblib==1.6.0            # saves the baseline model; installed by scikit-learn
+numpy==2.5.5             # collaborative filtering
+pandas==3.1.2            # reading the CSVs
+Faker==40.63.0           # synthetic names and fictional addresses (SEED = 4604)
+pytest==9.2.0            # tests
