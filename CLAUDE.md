@@ -42,8 +42,11 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
   map tiles that need keys, or scraping.
 - **No custom JavaScript components.** Swiping uses large buttons, not drag gestures.
 - **No real people.** Every user is synthetic and carries `synthetic=True` plus a visible
-  "Synthetic" badge (the live audience profile is synthetic too). Scraped listings provide room
-  facts only (see R-DATA-01).
+  "Synthetic" badge (the live audience profile is synthetic too). Every demo listing also has
+  `synthetic=True`, because its sublessor, household and offer are fictional; a listing built
+  from a real scraped room (`source="scraped"`) shows the badge "Synthetic · real room facts"
+  (team decision, 2026-12-02; the listing table refuses `synthetic=False`). Scraped listings
+  provide room facts only (see R-DATA-01).
 - **No protected traits** are stored, generated, used as model features, or shown: age,
   gender, race, ethnicity, religion, national origin, disability, familial status, sexual
   orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
@@ -205,7 +208,8 @@ other dependencies without asking.
   them, and writes `ml/data/listings.csv`. The rooms are real; their sublessors, households and
   any adjusted dates are generated. The demo database loads **the same pool**, so
   collaborative filtering has swipe history on the rooms people actually see in the demo.
-- Every synthetic row has `synthetic=True`. `ml/DATA_CARD.md` documents how it was made.
+- Every synthetic row has `synthetic=True`, and so does every pool listing, real room or not
+  (section 3). `ml/DATA_CARD.md` documents how it was made.
 
 ## 7. Domain model
 
@@ -285,7 +289,7 @@ Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were a
 R-DATA-02), `payment`, `outcome` and `profile_answer` got their own `id`, and `user.role` includes
 `staff` for the admin persona.
 
-Added in step 1 (2026-12-02, **pending team OK**): `listing.listing_text`, because R-FLAG-01
+Added in step 1 (2026-12-02, team OK'd 2026-12-02): `listing.listing_text`, because R-FLAG-01
 scans "listing text" and section 15 needs sublessor-written text (Riley's "Zelle the deposit to
 hold it", the opener's "Lease requires owner consent; not confirmed"), but no column held it; and
 the approval decision `expired`, so a timed-out request (R-TRUST-03) leaves the landlord's queue.
@@ -305,7 +309,7 @@ enforces it.
 | R-TRUST-03 | The landlord approves the **specific subletter** before the agreement can be signed. Reminder at `LANDLORD_REMINDER_HOURS = 48`, expiry at `LANDLORD_TIMEOUT_HOURS = 72`: the match is cancelled (`landlord_timeout`) and the listing returns to `live`. The same timings apply to listing approval (expiry sets `landlord_no_response`). |
 | R-ROOM-01 | All remaining roommates approve the subletter before the request goes to the landlord. Any rejection cancels the match (`roommate_rejected`). |
 | R-PAY-01 | Deposits and rent are paid only on the platform. Text asking for off-platform payment is flagged (section 13.2). |
-| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). |
+| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). The price check is skipped for the seeded listings pool, whose real rents are kept (section 12.2). |
 | R-HOLD-01 | One active deal per listing and per subletter. A listing is `on_hold` from landlord approval of a subletter until the deal completes or is cancelled. Proposing on a held listing, or signing a second deal, is refused with a clear message. |
 | R-MATCH-01 | A match exists only after a mutual like (in either order). A one-sided like never opens a chat and the liker never sees a rejection. |
 | R-FAIR-01 | Matching uses only the fixed answers, dates, price, commute, listing features and swipe history. No protected traits anywhere (section 3). |
@@ -315,7 +319,7 @@ enforces it.
 | R-ML-03 | Collaborative filtering uses only swipe history. Its weight grows with the user's own swipes (`w = n / (n + CF_K)`, `CF_K = 10`) and is zero for a room with no swipe history. The household side uses the content model only. |
 | R-PRICE-01 | The suggested price is advice only; the sublessor sets the rent. |
 | R-DATA-01 | Scraped data supplies room facts only. Never display street address, URL, title, original description or post ID. |
-| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. |
+| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". |
 | R-LOG-01 | Every state change writes an `event`. Dashboard metrics are computed only from events. |
 | R-UX-01 | Every failed check or refusal tells the user what happened and what they can do next. |
 
@@ -449,6 +453,14 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      another candidate (none do in the snapshot). Also drop private rooms priced for the whole
      unit (`price_basis == "whole_listing"`, 3 rows), since their price isn't the room's rent.
      In the snapshot that leaves 349 candidates (352 before that drop).
+   - **Low-price rooms stay in, unchecked** (team decision, 2026-12-02). 20 of the 349
+     candidates are priced under 60% of their comparable median (R-FLAG-01), 15 of them at
+     $1,000 or less. The team's first choice was to drop them, but that leaves 33 candidates at
+     $1,000 or less against the 36 needed (12 per period), and summer plus fall would have only
+     12 flexible low-price rooms for the 24 they need. So they stay in the pool, and seeded pool
+     rooms are **not** run through the price check (they load `live`, never `flagged`). Every
+     listing created or submitted through `core/services.py` (cast, openers, Add listing, the
+     sublessor form) is still checked. The data card says so.
    - **Dates: keep real dates where they fit, re-date the rest.** For each candidate, measure
      how much of each `CO_OP_PERIOD` its real dates cover (ignore `available_to` when
      `dates_inconsistent` is True; a blank `available_to` means open-ended).
@@ -480,7 +492,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      distributions, `source = "synthetic"`, `synthetic=True`). Do not remove real rooms to make
      room for them.
    - **Data card reports:** snapshot file and hash, candidate count, real rooms in the pool,
-     rooms per period, how many dates were adjusted per period, and synthetic top-ups.
+     rooms per period, how many dates were adjusted per period, synthetic top-ups, and how many
+     pool rooms are priced under 60% of their comparable median and were kept without the price
+     check (and why).
    - The price reference (section 13.1) uses **all** usable rows in the snapshot, active and
      past, not only the pool.
 2. **Households:** seeded from scraped stated preferences (section 6.1), blanks filled from
@@ -579,6 +593,7 @@ updates the model card. CF already updates after every swipe without retraining.
 
 ### 13.2 Red flags (`core/rules.py`, R-FLAG-01)
 - `PRICE_LOW`: rent < `0.6 * median` -> "Price is {pct}% below the neighborhood median."
+  Not applied to the seeded listings pool (section 12.2).
 - `OFF_PLATFORM`: case-insensitive patterns in listing text, like notes and chat messages:
   venmo, zelle, cash app / cashapp, wire transfer, e-transfer / etransfer / e transfer,
   western union, gift card, paypal friends, bitcoin / crypto (whole words: "cryptography" is not
@@ -649,7 +664,8 @@ other). List of units and their current deals.
 ### 14.6 Look and feel
 Clean and simple. Streamlit theme in `.streamlit/config.toml`. The swipe card should be large and
 readable from the back of a room (big match %, short reasons, big buttons). Consistent badges:
-"Synthetic", "Simulated check", "Verified", status colors (green pass, amber pending or
+"Synthetic" (or "Synthetic · real room facts" on a listing with `source="scraped"`),
+"Simulated check", "Verified", status colors (green pass, amber pending or
 warning, red fail). No photos: use a neutral placeholder block with the neighborhood name.
 
 ## 15. Demo data and scenarios
@@ -671,7 +687,7 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 ### 15.2 Background population (`seed/population.py`)
 Loads the shared 200-room listings pool, all live except about 15 shown as filled or pending for
 realism (picked from periods and price bands with rooms to spare; the coverage test counts live
-rooms only), each with a generated sublessor and household, and about 60 background subletters
+rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
 Demo clock starts at `2026-12-08 09:00`.
 
@@ -737,7 +753,9 @@ The build is done when every item below works, run through the four windows with
 - [ ] F11: ranking mode switched to rules -> the deck re-ranks with the "rules (model unavailable)" label and still works.
 
 ### 16.3 Coverage guarantee (why the live demo can't dead-end)
-For every combination of `CO_OP_PERIODS` x budget steps x work areas (with default habit answers),
+For every combination of `CO_OP_PERIODS` x budget steps x work areas (with the default habit answers
+`config.DEFAULT_SUBLETTER_ANSWERS`: the middle answer of each question, non-smoker, no pet; team
+decision, 2026-12-02),
 and for 200 random combinations of habit answers (fixed seed): at least `MIN_ELIGIBLE = 8`
 eligible live listings, and a contrast pair with a gap of at least `CONTRAST_MIN_GAP`.
 This is a test (`test_TC_LIVE_01_coverage`). If it fails, fix the listings pool, not the test.
@@ -883,6 +901,23 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   RT-TRUST-01 covers both the student check and the unverified landlord (section 17 splits these
   into RT_TRUST_01 and RT_TRUST_02). TC-PRICE-01 was missing from section 17 and is now `test_TC_PRICE_01_price_reference`. Tests follow
   section 17 and cite the spec ID in their docstring; Part C or section 17 needs aligning.
+- Decided 2026-12-02 (team review of steps 1–2):
+  1. Commute: `TRANSIT_TRANSFER_MIN = 8` on every trip that uses the T (section 11.3).
+  2. Off-platform patterns widened: "send me / us (a / the) deposit", e-transfer, "pay the
+     deposit before you see it" (section 13.2).
+  3a. Pool rooms under 60% of their comparable median: dropping them was tried first and leaves
+     too few $1,000-or-less rooms (33 for 36 needed), so they stay and seeded pool rooms skip the
+     price check; the data card says so (sections 9 R-FLAG-01, 12.2, 13.2, 15.2).
+  3b. Every demo listing has `synthetic=True`; scraped rooms show "Synthetic · real room facts"
+     (sections 3, 6.3, 9 R-DATA-02, 14.6; CHECK constraint in `models.py`).
+  3c. Coverage-test default habit answers stay as they are (section 16.3).
+  3d. `listing.listing_text` and the approval decision `expired` are kept (section 8).
+  Spec sheet sections that need the same change: B5 R-FLAG-01 (seeded pool not price-checked)
+  and B2 Scraped Boston Listings ("the low-price red flag" applies to new listings, not the seeded
+  pool) for 3a; B5 R-DATA-02 and B2 Synthetic Data (the "Synthetic · real room facts" label)
+  for 3b; B5 R-FLAG-01's example list may add e-transfer for 2 (optional, it lists examples
+  only). 1, 3c and 3d are below the spec sheet's level of detail (B8 only says commutes are
+  estimated from MBTA station locations).
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
