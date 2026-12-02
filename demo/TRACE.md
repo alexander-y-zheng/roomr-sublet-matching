@@ -154,3 +154,20 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      (needed before step 3); the default habit answers.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 · Step 2 follow-up: PR #2 review fixes
+- Prompt (summary): Copilot reviewed PR #2; review its comments and fix them.
+- What was built or changed (files): `core/snapshot.py` counts pipe-list parts by spelling key
+  before picking the most frequent (`Back Bay|BACK BAY|BackBay|Fenway|Fenway` is Back Bay, not
+  Fenway). `core/features.py`: `ListingFacts` keeps nullable coordinates (Listing.lat/lon are
+  nullable), and `pair_features` refuses with a clear message only when it would have to
+  estimate the commute without them. One regression test each.
+- Rule or threshold changes: none.
+- Tests run and results: `pytest` 131 passed. Real snapshot unchanged: 905 usable rows,
+  662 filled names, 63 distinct names (its pipe lists use a single spelling each).
+- What broke and how it was fixed: the two review findings above.
+- Open questions for the team: for step 5, listings created from the sublessor form need
+  coordinates; services.py should set them from the ZIP centroid (`zcta_centroids.csv`) when
+  the form has none.
+- Steering (team writes this):
+- Verification (team writes this):
