@@ -231,3 +231,127 @@ def test_like_rates_leave_both_classes(generated):
 def test_csvs_written(generated, name):
     out, _ = generated
     assert len(_read(out, name)) > 0
+
+
+# --- Synthetic top-up fallback (section 12.2), on hand-made fixtures --------------------------
+# The real snapshot needs no top-ups, so these fixtures force coverage deficits to exercise it.
+# They do not need the snapshot.
+
+SPRING, SUMMER, FALL = (p.key for p in config.CO_OP_PERIODS)
+
+
+def _pool_row(pool_id: int, period_key: str, rent: int, status: str = "live") -> dict:
+    """A pool room with the columns build_pool writes, on its period's exact dates."""
+    p = next(p for p in config.CO_OP_PERIODS if p.key == period_key)
+    return {
+        "pool_id": pool_id, "source": "scraped", "origin": "portal",
+        "source_listing_id": f"portal:{pool_id}", "period": period_key, "date_fit": "fixed",
+        "dates_adjusted": False, "neighborhood": "Mission Hill", "neighborhood_filled": False,
+        "zip": "02120", "lat": 42.33, "lon": -71.10, "room_type": "private_room", "beds": 3,
+        "baths": 1.0, "rent": rent, "start_date": p.start, "end_date": p.end, "furnished": True,
+        "laundry_in_unit": False, "private_bath": False, "step_free": False, "elevator": False,
+        "parking": False, "air_conditioning": False, "nearest_mbta_station": "Brigham Circle",
+        "nearest_mbta_walk_min_est": 6, "_pref_no_smoking": True, "_pref_quiet": pd.NA,
+        "_pref_clean": pd.NA, "_pref_no_parties": pd.NA, "_pets_text": None, "demo_status": status,
+    }
+
+
+def _candidates(prices: list[int]) -> pd.DataFrame:
+    """Scraped candidates with the columns top_up draws facts from."""
+    return pd.DataFrame([{
+        "listing_id": f"craigslist:{i}", "price_low": float(price), "neighborhood": f"Area {i}",
+        "neighborhood_filled": i % 2 == 0, "zip": f"0213{i}", "lat": 42.35 + i / 100,
+        "lon": -71.10, "furnished": i % 2 == 1, "laundry_in_unit": True, "private_bath": False,
+        "wheelchair_accessible": False, "elevator": i == 0, "parking": False,
+        "air_conditioning": True, "nearest_mbta_station": "Park Street",
+        "nearest_mbta_walk_min_est": 5.0, "beds": 2.0, "baths": float("nan"),
+    } for i, price in enumerate(prices)])
+
+
+def _deficit_pool() -> pd.DataFrame:
+    """Spring fully covered; summer 3 rooms short at every budget; fall has no room under $1,500
+    (8 short below it); non-live rooms must not count toward coverage."""
+    m = config.MIN_ELIGIBLE
+    rows = [(SPRING, config.BUDGET_MIN, "live")] * m
+    rows += [(SUMMER, config.BUDGET_MIN, "live")] * (m - 3)
+    rows += [(FALL, 1500, "live")] * m
+    rows += [(SUMMER, config.BUDGET_MIN, "filled"), (FALL, config.BUDGET_MIN, "pending_landlord")]
+    return pd.DataFrame([_pool_row(i, p, rent, s) for i, (p, rent, s) in enumerate(rows, start=1)])
+
+
+def _min_rooms_needed(pool: pd.DataFrame) -> int:
+    """Lower bound on top-ups: a room serves one period (periods overlap by less than
+    MIN_OVERLAP_FRAC) and at best every budget step in it, so each period needs at least its
+    largest deficit."""
+    from ml import generate_training_data as gen
+
+    counts = gen.coverage_counts(pool)
+    return sum(max(0, config.MIN_ELIGIBLE - min(n for (p, _), n in counts.items() if p == key))
+               for key in gen.PERIOD_KEYS)
+
+
+@pytest.mark.parametrize("prices", [[900, 1200, 1800], [1800, 2100]],
+                         ids=["cheap-candidates", "no-candidate-under-the-budget"])
+def test_top_up_restores_every_coverage_cell_with_fewest_rooms(prices):
+    """Section 12.2: with coverage deficits, top-ups make every period x budget cell reach
+    MIN_ELIGIBLE, adding exactly the fewest rooms that can do it."""
+    from ml import generate_training_data as gen
+
+    pool = _deficit_pool()
+    assert _min_rooms_needed(pool) == 3 + config.MIN_ELIGIBLE  # the fixture really is short
+    out, added = gen.top_up(pool, _candidates(prices))
+    assert added == _min_rooms_needed(pool) == len(out) - len(pool)
+    assert min(gen.coverage_counts(out).values()) >= config.MIN_ELIGIBLE
+
+
+def test_top_up_preserves_the_real_rooms():
+    """Top-ups are appended: every original row is kept unchanged (no real room is removed or
+    edited to make room), and the input frame is not modified."""
+    from ml import generate_training_data as gen
+
+    pool = _deficit_pool()
+    before = pool.copy(deep=True)
+    out, added = gen.top_up(pool, _candidates([900, 1200, 1800]))
+    assert added > 0
+    pd.testing.assert_frame_equal(pool, before)
+    pd.testing.assert_frame_equal(out.iloc[:len(pool)], before, check_dtype=False)
+
+
+def test_top_up_rooms_are_synthetic_live_and_eligible():
+    """Each top-up is labeled synthetic with no scraped ID, is live on its period's dates, takes
+    its facts from a candidate, and gets the next free pool_id."""
+    from ml import generate_training_data as gen
+
+    pool = _deficit_pool()
+    cands = _candidates([900, 1200, 1800])
+    out, added = gen.top_up(pool, cands)
+    new = out.iloc[len(pool):]
+    periods = {p.key: p for p in config.CO_OP_PERIODS}
+    assert list(new["pool_id"]) == list(range(int(pool["pool_id"].max()) + 1, int(pool["pool_id"].max()) + 1 + added))
+    assert set(new["period"]) == {SUMMER, FALL}  # spring was already covered
+    for row in new.to_dict("records"):
+        assert row["source"] == row["origin"] == "synthetic" and pd.isna(row["source_listing_id"])
+        assert row["demo_status"] == "live" and not row["dates_adjusted"]
+        p = periods[row["period"]]
+        assert (row["start_date"], row["end_date"]) == (p.start, p.end)
+        assert 0 < row["rent"] <= config.BUDGET_MAX
+        assert row["neighborhood"] in set(cands["neighborhood"])
+
+
+def test_top_up_is_a_no_op_when_coverage_passes():
+    from ml import generate_training_data as gen
+
+    pool = pd.DataFrame([_pool_row(i, p.key, config.BUDGET_MIN)
+                         for i, p in enumerate([p for p in config.CO_OP_PERIODS
+                                                for _ in range(config.MIN_ELIGIBLE)], start=1)])
+    out, added = gen.top_up(pool, _candidates([900]))
+    assert added == 0
+    pd.testing.assert_frame_equal(out, pool)
+
+
+def test_top_up_is_deterministic():
+    from ml import generate_training_data as gen
+
+    first, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
+    second, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
+    pd.testing.assert_frame_equal(first, second)
