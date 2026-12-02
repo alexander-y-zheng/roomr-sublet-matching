@@ -534,7 +534,10 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    section 15.2 shows as not live, so the coverage test and the seed agree. `users.csv` never
    carries a hidden preference (persona type, tolerances, clusters).
 8. **Only the generator imports `generator_config.py`.** The models must recover the preferences
-   without seeing them.
+   without seeing them. The generator also writes `ml/data/hidden_truth.json` (constants, each
+   room's cluster, each subletter's draws); `ml/train.py` reads it only for the printed
+   comparison in section 12.5, never for fitting, early stopping or calibration (team decision,
+   2026-12-02).
 
 ### 12.3 Content models (`ml/train.py`)
 - Model A (subletter side) and Model B (household side): `lightgbm.LGBMClassifier`, small trees
@@ -933,6 +936,12 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   pool rooms (`demo_status`, sections 12.2, 15.2); 3 `outcomes.csv`, household columns in
   `listings.csv`, and `swipe.seq` (section 12.2 step 7). All three are below the spec sheet's
   level of detail.
+- Decided 2026-12-02 (team answers to the step 3 open questions): 1 the generator writes
+  `ml/data/hidden_truth.json` for the printed comparison only (section 12.2 step 8); 2 the
+  persona weights stay; 3 the fallback clusters are accepted. Also fixed: a scraped private
+  room's `beds` is usually the room on offer, so the generated description says "N-bedroom
+  apartment" with beds - 1 roommates only when beds >= 2, otherwise "shared apartment" with 1–2
+  roommates. All below the spec sheet's level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
