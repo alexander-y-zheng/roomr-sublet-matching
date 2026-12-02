@@ -1,12 +1,13 @@
 """Privacy and fairness tests (R-FAIR-01, R-DATA-01, R-PRIV-01).
 
-Step 1 checks the database schema. Step 2 adds the feature-list half of RT-FAIR-01 once
-core/features.py exists.
+Step 1 checks the database schema. Step 2 adds the feature lists (RT-FAIR-01) and the columns
+the snapshot loader lets in (R-FAIR-01, R-DATA-01).
 """
 
+import pytest
 from sqlmodel import SQLModel
 
-from core import config
+from core import config, features, snapshot
 from core import models  # noqa: F401  (registers every table)
 
 
@@ -38,11 +39,30 @@ def test_protected_name_check_catches_traits_but_not_lookalikes():
 
 
 def test_RT_FAIR_01_no_protected_traits():
-    """R-FAIR-01: no table or column stores a protected trait, including the scraped
-    pref_gender, roommate_gender and lgbtq_friendly columns (section 3)."""
+    """R-FAIR-01: no table, column or model feature refers to a protected trait, including the
+    scraped pref_gender, roommate_gender and lgbtq_friendly columns (section 3). That request
+    free text never changes a feature is checked in test_matching.py."""
     offenders = [t.name for t in _tables() if is_protected(t.name)]
     offenders += [f"{t.name}.{c.name}" for t in _tables() for c in t.columns if is_protected(c.name)]
+    for name, feature_list in (("FEATURES_A", features.FEATURES_A), ("FEATURES_B", features.FEATURES_B),
+                               ("MONOTONE", tuple(features.MONOTONE))):
+        offenders += [f"{name}.{f}" for f in feature_list if is_protected(f)]
     assert offenders == []
+
+
+def test_snapshot_loader_never_reads_protected_or_identifying_columns():
+    """Section 3 and R-DATA-01: the loader's column list excludes both groups."""
+    allowed = set(config.SNAPSHOT_COLUMNS)
+    assert allowed.isdisjoint(config.DROP_ON_LOAD)
+    assert allowed.isdisjoint(config.NEVER_SHOW_COLUMNS)
+    assert not [c for c in allowed if is_protected(c)]
+
+
+@pytest.mark.skipif(not snapshot.snapshot_available(), reason="frozen snapshot not present (not in git)")
+def test_loaded_snapshot_has_no_protected_or_identifying_columns():
+    columns = set(snapshot.load_usable().columns)
+    assert columns.isdisjoint(config.DROP_ON_LOAD)
+    assert columns.isdisjoint(config.NEVER_SHOW_COLUMNS)
 
 
 def test_schema_has_no_column_for_scraped_identifiers():

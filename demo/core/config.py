@@ -30,6 +30,7 @@ CAMPUSES_CSV = REFERENCE_DIR / "campuses.csv"
 ZCTA_CENTROIDS_CSV = REFERENCE_DIR / "zcta_centroids.csv"
 ZORI_CSV = REFERENCE_DIR / "zori_boston.csv"
 WORK_AREAS_CSV = DEMO_DIR / "assets" / "work_areas.csv"
+ZIP_NAMES_CSV = DEMO_DIR / "assets" / "zip_names.csv"  # names for ZIPs with no labeled room
 
 # Generated training data and trained models (sections 12.2 to 12.5).
 ML_DATA_DIR = DEMO_DIR / "ml" / "data"
@@ -126,6 +127,11 @@ RULE_WEIGHTS = {  # rule score used in "rules" mode (R-ML-01); each part scaled 
     "commute_fit": 0.20,
     "habit_match": 0.20,
 }
+# How each rule-score part is scaled to 0-1 (section 11.2, step 2 decision 2).
+RULE_PRICE_FULL_CREDIT_UNDER = 0.3  # price_fit = 1 at 30% or more under budget, 0 at budget
+RULE_COMMUTE_BEST_MIN = 5  # commute_fit = 1 at this many minutes ...
+RULE_COMMUTE_WORST_MIN = 90  # ... and 0 at this many
+ORDINAL_MAX_DIFF = 2  # largest distance between two answers to a 3-choice question
 DEFAULT_MODEL_MODE = "hybrid"  # the modes themselves are models.ModelMode
 MODEL_MODE_LABELS = {  # shown on every deck as "Ranked by: {label}" (R-ML-01)
     "hybrid": "hybrid model",
@@ -171,6 +177,7 @@ WALK_ONLY_MAX_MI = 1.0
 WALK_MIN_PER_MI = 20
 STATION_WALK_MIN_PER_MI = 26  # same constant the scraped data uses
 TRANSIT_WAIT_MIN = 5
+TRANSIT_TRANSFER_MIN = 8  # every trip that uses the T (team decision 2026-12-02); walk-only trips get none
 TRANSIT_MIN_PER_MI = 4
 COMMUTE_MIN_MINUTES = 5
 COMMUTE_MAX_MINUTES = 90
@@ -180,20 +187,30 @@ COMMUTE_MAX_MINUTES = 90
 MIN_COMPS = 5
 SMALL_SAMPLE_N = 10  # add "(small sample)" below this many comparables
 COMP_RADIUS_MI = 1.0
+BOSTON_AREA_LABEL = "the Boston area"  # widest comparable group: every usable row
+# price_basis values that count as the room's own price, per room_type (section 13.1).
+COMP_PRICE_BASIS = {
+    "private_room": ("per_room", "per_bedroom"),
+    "shared_room": ("per_room", "per_bedroom"),
+    "entire_unit": ("whole_listing",),
+}
+EARTH_RADIUS_MI = 3958.8
 PRICE_LOW_FRAC = 0.6  # R-FLAG-01: rent under 60% of the median is flagged
 OFF_PLATFORM_PATTERNS = (  # R-FLAG-01 / R-PAY-01, matched case-insensitively
     r"\bvenmo\b",
     r"\bzelle\b",
     r"\bcash\s?app\b",
     r"\bwire\s+transfer\b",
+    r"\be[-\s]?transfer\b",  # e-transfer, etransfer, e transfer
     r"\bwestern\s+union\b",
     r"\bgift\s?cards?\b",
     r"\bpaypal\s+friends\b",
     r"\bbitcoin\b",
     r"\bcrypto\b",
-    r"\bsend\s+(the\s+)?deposit\b",
+    r"\bsend\s+(?:me\s+|us\s+)?(?:the\s+|a\s+)?deposit\b",  # send (me/us) (the/a) deposit
     r"\bdeposit\s+first\b",
-    r"\bpay\s+before\s+(the\s+)?tour\b",
+    # pay (the/a/your) (deposit) before (the) tour / you see / seeing / viewing
+    r"\bpay\s+(?:the\s+|a\s+|your\s+)?(?:deposit\s+)?before\s+(?:the\s+)?(?:tour|you\s+see|seeing|viewing)\b",
 )
 OFF_PLATFORM_WARNING = "Only deposits paid here are protected. Never pay outside the platform."
 
@@ -208,6 +225,13 @@ SNAPSHOT_COLUMNS = (
     "nearest_mbta_walk_min_est", "dist_northeastern_mi", "seen_date", "zori_zip_month",
     "is_active", "in_boston_area", "price_outlier", "dates_inconsistent", "possible_duplicate_of",
 )
+# Room facts where blank means "not stated" and is stored as False (section 6.1, R-ML-02).
+BLANK_MEANS_FALSE = (
+    "furnished", "laundry_in_unit", "private_bath", "elevator", "wheelchair_accessible",
+    "parking", "air_conditioning",
+)
+# Stated preferences: blank means "not stated", not "no", so they stay nullable (section 6.1).
+STATED_PREFERENCES = ("pref_no_smoking", "pref_quiet", "pref_clean", "pref_no_parties")
 # Scraped columns that describe protected traits: never loaded into the demo database (section 3).
 DROP_ON_LOAD = ("pref_gender", "roommate_gender", "lgbtq_friendly")
 # Scraped columns that identify a real post: never shown in the app (R-DATA-01).
@@ -252,4 +276,6 @@ CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at lea
 
 # --- UI (section 14) --------------------------------------------------------------------------
 
+SYNTHETIC_BADGE = "Synthetic"  # every synthetic user and listing (R-DATA-02)
+SYNTHETIC_REAL_FACTS_BADGE = "Synthetic · real room facts"  # listings with source="scraped"
 LIVE_REFRESH = "2s"  # st.fragment(run_every=...) for panels showing other windows' actions

@@ -142,6 +142,16 @@ def test_unknown_listing_status_is_rejected(db):
             _listing(session, _user(session), status="almost_live")
 
 
+def test_every_listing_is_synthetic(db):
+    """R-DATA-02, team decision 2026-12-02: real room facts, fictional offer, so synthetic=True."""
+    with db.session_scope() as session:
+        assert _listing(session, _user(session), source="scraped").synthetic is True
+    with pytest.raises(IntegrityError):
+        with db.session_scope() as session:
+            _listing(session, _user(session, name="Riley"), synthetic=False)
+    assert config.SYNTHETIC_REAL_FACTS_BADGE.startswith(config.SYNTHETIC_BADGE)
+
+
 def test_profile_answers_must_be_fixed_choices(db):
     with db.session_scope() as session:
         leo = _user(session, "Leo", Role.SUBLETTER)
