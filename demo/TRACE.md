@@ -322,3 +322,49 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - Open questions for the team: none new.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 17:42 EST · Step 3 follow-up: unit size from `beds`, step 3 answers
+- Prompt (summary): `beds` for a scraped private room is usually the room on offer (data
+  dictionary: "Craigslist: unit BR"), so 126 pool rooms read "1-bedroom apartment ... 1
+  roommate staying" and 11 read "0-bedroom". Say "shared apartment" with 1–2 roommates from the
+  distribution when beds <= 1 or blank; "N-bedroom apartment" and beds - 1 roommates only when
+  beds >= 2. Team answers to the step 3 open questions: (1) yes, write
+  `ml/data/hidden_truth.json`, read by `train.py` only for the printed comparison; (2) keep the
+  persona weights; (3) accept the fallback clusters. Regenerate, test, report data card
+  changes, commit, push, log. PR #3 will then be merged.
+- What was built or changed (files):
+  - `ml/generator_config.py`: `ROOMMATES_IF_BEDS_UNKNOWN` renamed `ROOMMATES_IF_SHARED`
+    (1 or 2, equal odds), with the reason in a comment.
+  - `ml/generate_training_data.py`: new `unit_bedrooms(row)` (beds >= 2, else None);
+    `describe` and `add_households` use it. The shared-apartment roommate count has its own
+    seeded stream (`roommates`), like every other step. New `hidden_truth()` writes
+    `ml/data/hidden_truth.json` (gitignored): every `generator_config` constant except the note
+    templates, each pool room's cluster, and each subletter's hidden draws by `user_id`.
+    Data card text updated for both.
+  - `tests/test_ml.py`: `test_unit_size_and_roommates_follow_beds`,
+    `test_hidden_truth_file`; the byte-identity test now covers `hidden_truth.json`.
+  - `CLAUDE.md` sections 12.2 step 8 and 22.
+  - The same fix also covers the 26 rooms with blank `beds`, which used to read "Private room
+    in a apartment".
+- Rule or threshold changes: the three answers above, recorded in CLAUDE.md section 22.
+  Below the spec sheet's level of detail.
+- Tests run and results: `pytest -q`: 195 passed (193 before, +2).
+- Data card changes after regenerating:
+  - Unchanged: the pool (349 candidates, 200 real rooms, 0 top-ups, per-period counts, dates
+    adjusted, price bands, sources, largest neighborhood), coverage (lowest 12, none below 8),
+    the 15 not-live rooms, 15 low-price rooms kept, and the 8,475 subletter swipes.
+  - Descriptions: 163 "shared apartment", 18 2-bedroom, 14 3-bedroom, 4 4-bedroom, 1
+    5-bedroom. Roommates: 91 rooms with 1, 104 with 2, 5 with 3.
+  - Changed because household answers were redrawn: the old code took the blank-beds roommate
+    draw from the `households` stream, so moving it shifts every later room's answers
+    (smoking_ok, pets_ok, habits). Subletter like rate 34.8% -> 36.1% (commute-focused 36.3%
+    -> 36.7%, budget-focused 41.1% -> 43.2%, lifestyle-focused 24.6% -> 26.0%); notes 788 ->
+    799; household swipes 3,538 -> 3,642, like rate 45.9% -> 47.0%; mutual likes 1,407 ->
+    1,509; worked out 76.8% -> 77.6%. Nothing in the hidden preferences changed. The team's own
+    CF check (41% vs. 36% later likes in the favourite early cluster) was run on the old data
+    and may move slightly.
+- What broke and how it was fixed: the shell's default `python` lacks Faker; the generator and
+  tests were run with `.venv\Scripts\python.exe`.
+- Open questions for the team: none new. Step 4 plan follows separately.
+- Steering (team writes this):
+- Verification (team writes this):
