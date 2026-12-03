@@ -118,6 +118,7 @@ roomr-sublet-matching/
       zip_names.csv             place name per ZIP for rooms with no neighborhood (section 6.1)
     tests/
       test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
+      test_seed.py              population, cast, every preset, the reset command (step 6)
 ```
 
 ## 5. Stack
@@ -287,7 +288,7 @@ possible answer still has rooms to show:
 | `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`; a `note_flag` refers to a swipe whose like note was flagged), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
 | `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
-| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing`, `reset_generation` (new on every reset; a cache key, no event) |
+| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>` (a user id, `signup:<persona>` for a cast member not signed up yet, or `new_audience`; step 6 decision 3), `audience_user_id`, `contrast_a_listing`, `contrast_b_listing`, `reset_generation` (new on every reset; a cache key, no event) |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
 A due-time event (the 48 h reminder, the 72 h expiry) is stamped with its due time, not the
@@ -728,7 +729,9 @@ updates the model card. CF already updates after every swipe without retraining.
 ### 14.1 Windows and live refresh
 - One app; the role comes from the URL: `?role=sublessor`, `?role=subletter`, `?role=landlord`,
   `?role=admin`. A sidebar "Acting as" dropdown picks the persona for that role. After a scenario
-  loads, or the contrast pair is picked, it defaults to the suggested persona.
+  loads, or the contrast pair is picked, it defaults to the suggested persona. A suggestion of
+  `signup:<persona>` opens that window's sign-up form with the persona's **Fill demo values**
+  (MAIN, F1); `new_audience` opens the **New audience profile** form (LIVE).
 - In the sublessor window, when a contrast pair exists, two sidebar buttons switch instantly:
   **View as strong match (A)** and **View as weak match (B)**.
 - Shared state lives only in SQLite. `st.session_state` holds form drafts only.
@@ -798,24 +801,49 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 | Riley | sublessor | riley.demo@suffolk.edu; the planted scam: Back Bay studio at $650 with "Zelle the deposit to hold it" |
 | Chris | sublessor | chris.demo@bc.edu; listing under an unverified landlord |
 | Northline Properties | landlord | verified; manages Maya's unit and the four opener listings |
-| Harbor Gate Rentals | landlord | verified; manages most background units |
+| Harbor Gate Rentals | landlord | verified; manages the background units and Riley's two listings |
 | Quick Keys Management | landlord | **not** verified; manages Chris's unit |
+
+Every fact lives in `seed/cast.py`, with the **Fill demo values** data for the forms. Facts this
+table doesn't state (step 6 decision 4, 2026-12-03): Maya's room is furnished, without in-unit
+laundry; Leo needs nothing ("any" furnished, no private bath); Jordan works in Longwood, Jan 4 to
+Jun 26, $1,250, bedtime before 11, average tidiness, guests sometimes, some noise; Taylor and Alex
+use the spring dates and default answers; Riley's second listing is a Fenway room at $1,150; Chris's
+is an Allston room at $1,100; Noor's Brighton room at $1,200 (Northline) is Leo's second match in
+F8; Elena's West Medford room at $700 is the F10 **Add listing** room; the staff persona is Pat.
+Cast listings take their coordinates from their ZIP. Every cast listing passes the price check
+except Riley's studio, which fails it for both reasons (74% under the median, and "Zelle").
 
 ### 15.2 Background population (`seed/population.py`)
 Loads the shared listings pool (200 real rooms + 20 synthetic top-ups), all live except about 15 shown as filled or pending for
 realism (picked by the generator from periods and price bands with rooms to spare, and loaded
 as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), through the same price check as any listing (every pool room passes it, Part 0 A), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
-Demo clock starts at `2026-12-08 09:00`.
+These rows are bulk-inserted (not through services, which would take far longer than a preset
+may) and logged as one `population_loaded` event with the counts: they are the starting state, so
+the dashboard counts only what happens after it (step 6 decision 2). CF doesn't count a background
+swipe twice: matching keys generated users by `persona_key` `gen:<id>` and rooms by `pool_id`, and
+keeps one value per (user, room) cell, so a loaded swipe and its copy in the training swipes are
+one cell. Demo clock starts at `2026-12-08 09:00`.
 
 ### 15.3 Live opener listings
 Four listings managed by Northline Properties start as `pending_landlord`, spread across
 neighborhoods, prices and household habits. One of them has the note "Lease requires owner
-consent; not confirmed" so the landlord can reject it on stage.
+consent; not confirmed" so the landlord can reject it on stage. In `seed/cast.py`: Ava (Allston,
+$1,050, spring, lively, smoking and pets OK), Ben (Jamaica Plain, $1,300, summer, early and quiet,
+pets OK), Carmen (Somerville, $1,550, fall, middle answers) and Dev (South End, $1,450, spring, the
+note). All four pass the price check.
 
 ### 15.4 Scenario presets (`seed/scenarios.py`)
 `load_scenario(name)` resets the database to the base seed, applies the preset state, sets
-`setting.scenario` and the suggested personas. Each preset must load in under 2 seconds.
+`setting.scenario` and the suggested personas. Each preset must load in under 2 seconds
+(`SCENARIO_LOAD_MAX_SECONDS`, from a warm process). Every preset step goes through
+`core/services.py` (so it writes its events) at `2026-12-08 09:00`; the clock never moves during a
+load. Loads are deterministic: the same ids and rows every time (only `reset_generation` differs).
+Each preset holds only the cast its section 16 line needs, plus the landlords and staff; the
+openers appear only in `LIVE` and `LIVE_BACKUP` (step 6 decision 5). `LIVE_BACKUP`'s Quinn has the
+default answers in a cell of the default grid (spring, $1,300, Kendall Square) and swipes the top
+card 8 times (like, like, pass, like, pass, like, like, pass).
 
 | Name | Starting state | Suggested personas (sublessor / subletter / landlord) |
 |---|---|---|
@@ -830,7 +858,7 @@ consent; not confirmed" so the landlord can reject it on stage.
 | `F5_SCAM_MESSAGE` | Leo matched with Riley's second (unflagged) listing, chat open | Riley / Leo / — |
 | `F6_UNVERIFIED_LANDLORD` | Chris's listing submitted under Quick Keys | Chris / — / Quick Keys |
 | `F7_ROOMMATE_REJECTS` | Maya and Leo `proposed`, roommate approvals pending | Maya / Leo / — |
-| `F8_DOUBLE_BOOKING` | Maya's listing `on_hold` for Leo; Jordan matched with Maya earlier; Leo also matched with a second listing | Maya / Jordan, then Leo / — |
+| `F8_DOUBLE_BOOKING` | Maya's listing `on_hold` for Leo; Jordan matched with Maya earlier; Leo also matched with a second listing (Noor's), waiting for Northline (`landlord_pending`) | Maya / Jordan, then Leo / Northline |
 | `F9_ONE_SIDED` | Jordan has liked Maya's room | Maya / Jordan / — |
 | `F10_NO_MATCHES` | Taylor signed up with the $700 Back Bay request | — / Taylor / — |
 | `F11_MODEL_OFF` | Same as `MAIN` after Leo's request, deck populated | Maya / Leo / — |
@@ -864,7 +892,7 @@ The build is done when every item below works, run through the four windows with
 - [ ] F5: Riley sends "Zelle me the deposit to hold it" -> Leo's window shows the warning banner; staff item opened.
 - [ ] F6: Chris's listing shows "Can't go live: landlord account not verified".
 - [ ] F7: a roommate rejects -> match cancelled; Leo is back in his deck; Maya's room is live for others.
-- [ ] F8: Jordan's proposal is refused ("This room is on hold"); Leo's second signing is refused ("You already have an active sublet").
+- [ ] F8: Jordan's proposal is refused ("This room is on hold"); Northline's approval of Leo for his second room is refused ("This subletter already has an active sublet"). (Step 6 decision 1: no service path reaches a second signing, so the signing guard, "You already have an active sublet", is covered by `test_RT_HOLD_01_double_booking` only.)
 - [ ] F9: Maya passes on Jordan -> no match, no chat, Jordan sees nothing.
 - [ ] F10: Taylor sees "No rooms match yet" with options; **Join waitlist**; admin **Add listing** -> Taylor gets an alert.
 - [ ] F11: ranking mode switched to rules -> the deck re-ranks with the "rules (model unavailable)" label and still works.
@@ -904,7 +932,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_TC_PRICE_01_price_reference` | the reference shows the median and listing count; it is advice only (the saved rent is the one entered, checked at step 5) |
 | `test_RT_FRAUD_01_low_price` | price under 60% of median is flagged |
 | `test_RT_FRAUD_02_off_platform` | patterns flagged in listing text, notes and messages |
-| `test_RT_HOLD_01_double_booking` | both refusals in F8 |
+| `test_RT_HOLD_01_double_booking` | the proposal refusal in F8, and the signing guard (staged directly; unreachable through services) |
 | `test_RT_MATCH_01_one_sided` | no match and no chat without a mutual like |
 | `test_RT_FAIR_01_no_protected_traits` | feature lists and tables contain no protected attributes |
 | `test_RT_ML_01_fallback` | CF off -> content mode; models missing -> rules mode; label shown in each |
@@ -912,7 +940,8 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
 | `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
-| `test_scenarios_load` | every preset in section 15.4 loads without errors |
+| `test_scenarios_load` | every preset in section 15.4 loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
+| `test_M1_main_end_to_end` | `MAIN` through services to `completed`, with the dashboard's events present |
 
 ## 18. Build order and checkpoints
 
@@ -1149,4 +1178,21 @@ Demo windows (tile the first three side by side, keep admin in a tab):
       cells are strict xfails.
   Spec sheet: B5 R-PAY-01 may add "a cancelled deal's held money is returned"; the rest is below
   its level of detail.
+- Decided 2026-12-03 (team OK'd the step 6 plan in `demo/TRACE.md`, recommendations taken):
+  1. F8's second refusal: no service path reaches a second signing (landlord approval already
+     refuses a busy subletter), so the preset leaves Leo's second deal at `landlord_pending` and
+     F8 shows Northline's approval refused ("This subletter already has an active sublet"). The
+     signing guard stays, covered by `test_RT_HOLD_01_double_booking` (sections 15.4, 16.2, 17).
+  2. The background population is bulk-loaded, logged as one `population_loaded` event; presets
+     end with a `scenario_loaded` event (section 15.2).
+  3. Suggested-persona values: a user id, `signup:<persona>` or `new_audience` (sections 8, 14.1).
+  4. Cast facts beyond section 15.1, listed there.
+  5. Each preset holds only the cast its line needs; the openers only in `LIVE` and `LIVE_BACKUP`
+     (section 15.4).
+  6. A schema fingerprint in SQLite's `PRAGMA user_version`: `reset_db` rebuilds a file made by an
+     older `models.py` (section 21's reset command).
+  7. `tests/test_seed.py` added (section 4).
+  Also: `tests/pool_loader.py` is gone; the tests load the pool with `seed/population.py`.
+  Spec sheet: Part C RT-HOLD-01 and B8 (F8 now shows the landlord's refusal of a busy subletter);
+  the rest is below its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
