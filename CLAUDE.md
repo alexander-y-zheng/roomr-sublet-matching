@@ -94,6 +94,7 @@ roomr-sublet-matching/
       matching.py               eligibility, hybrid scoring, ranking, reasons, watch-outs,
                                 contrast-pair picker, rule fallback
       services.py               state transitions: swipe, match, propose, approve, sign, pay...
+      queries.py                read-only questions the views ask (step 7 decision 1)
     ml/
       generator_config.py       hidden preferences (ONLY the generator imports this)
       generate_training_data.py listings pool + synthetic users + swipes (section 12.2)
@@ -119,6 +120,8 @@ roomr-sublet-matching/
     tests/
       test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
       test_seed.py              population, cast, every preset, the reset command (step 6)
+      test_views.py             AppTest: views never write, every window in every preset, L2-L5,
+                                L8-L10, privacy (step 7 decision 1)
 ```
 
 ## 5. Stack
@@ -277,7 +280,7 @@ possible answer still has rooms to show:
 | `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`) |
 | `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, listing_text (nullable, sublessor-written, display-only, scanned by R-FLAG-01), status, flag_reasons (JSON), price_reference (JSON), synthetic |
 | `household` | listing_id, roommate_names (JSON, fictional first names), bedtime, cleanliness, guests, noise, smoking_ok, pets_ok |
-| `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active |
+| `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active, waitlisted (F10; carried to a widened request; step 7 decision 2) |
 | `profile_answer` | id, user_id, question, answer |
 | `swipe` | id, from_user_id, to_user_id, listing_id, target_detail (nullable), note (<= 140 chars), liked (bool), pass_reason (nullable), score_at_time, content_score, cf_score, cf_weight, model_mode (`hybrid`/`content`/`rules`), synthetic, created_at |
 | `match` | id, listing_id, sublessor_id, subletter_id, status, cancel_reason, created_at, updated_at |
@@ -1205,4 +1208,21 @@ Demo windows (tile the first three side by side, keep admin in a tab):
      unchanged; numbers in `demo/TRACE.md`).
   B. The contrast picker prefers a B whose household ranks the profile in its bottom half
      (section 11.6). Below the spec sheet's level of detail.
+- Decided 2026-12-03 (team OK'd the step 7 plan in `demo/TRACE.md`, recommendations taken):
+  1. `core/queries.py` (read-only questions for the views) and `tests/test_views.py` (AppTest)
+     added to the layout (section 4). A static check and a run-time guard (no INSERT, UPDATE or
+     DELETE outside a `core/services.py` call while a window runs) enforce section 19.
+  2. The waitlist (F10, section 14.3) is `request.waitlisted` plus the events `waitlist_joined`
+     and `waitlist_alert` (a notification, payload `notify` and `message`); a room that goes live
+     (landlord approval, staff clear, a cancelled deal releasing it) alerts each waitlisted
+     subletter it fits, once per room (`services.join_waitlist`, section 8).
+  3. One small CSS block in `views/components.py` for big buttons and the card's large type;
+     no JavaScript (section 3).
+  4. Refreshing panels (Likes you, the audience spotlight) have a **Review** / **Swipe on this
+     profile** button that moves the card into a non-refreshing area, so the card being acted on
+     never refreshes under the driver (section 14.1).
+  Also: "It's a match!" shows as the result in the window that made the like and as a banner in
+  the other window (per persona); with no suggested persona, a window opens on an existing
+  persona, not a sign-up form. Below the spec sheet's level of detail, except B8/F10 may add
+  "the waitlist alert appears in the subletter window".
 - A move-out dispute path to staff is out of scope unless time allows.

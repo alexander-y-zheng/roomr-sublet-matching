@@ -999,3 +999,79 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      prefer a real room for A?
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 7: app, swipe card, subletter and sublessor views, live refresh
+- Prompt (summary): after the team OK'd the step 7 plan ("Looks good please start coding"), build
+  step 7 on `feat/step-7-views`: the app router, the swipe card, the subletter and sublessor views,
+  live refresh, the audience form and spotlight; landlord and admin pages may be placeholders
+  until step 8. Start the app, check all four role URLs, report the swipe-to-next-card time and
+  how long a like in one window takes to show in another (target about 2 s). Run pytest, commit,
+  push, add this entry, stop for review.
+- What was built or changed (files):
+  - `app.py`: role from `?role=` (an unknown role lists the four windows); `services.ensure_database()`
+    (says how to rebuild a database made by an older schema); `st.cache_resource` warm-up (models,
+    comparables, commute tables); sidebar "Acting as"; slim top bar (scenario, demo clock, ranking
+    mode); then the view.
+  - `core/queries.py`: read-only questions for the views (personas, top bar, the user, request,
+    listings and their status text, landlords, price suggestion, deals with timelines, chat,
+    notifications, contrast people). No other person's email; an agreement's address only once
+    both have signed (R-PRIV-01).
+  - `views/components.py`: persona picker (follows the suggested persona whenever a scenario loads
+    or the contrast pair is picked, otherwise keeps the driver's choice; a reset never keeps a
+    stale persona), top bar fragment, result messages (R-UX-01), listing and subletter cards
+    (big match %, reason and watch-out chips, badges), the learning bar, Pass/Like forms (detail
+    chip, note <= 140, pass-reason chips), deal cards with timeline and actions, chat,
+    notifications (toasts), the "It's a match!" banner, Fill demo values. One CSS block, no
+    JavaScript; every piece of person-written text is HTML-escaped.
+  - `views/subletter.py`: New audience profile form (allowed values only, no step-free need),
+    the cast sign-up and request forms, the school-email retry, Swipe (top pick kept for the
+    day, card pinned until swiped), the no-match state (widen the search, Join waitlist), Likes
+    you (refreshing list, Review), Matches with chat, My request.
+  - `views/sublessor.py`: sign-up, the listing form (live price suggestion marked advice only,
+    household answers, roommates, landlord), A/B sidebar buttons, listing picker, status card
+    (refreshing, with Resend), audience spotlight (refreshing, "Swipe on this profile"), the
+    review area outside any refreshing panel, Swipe subletters (with "Next in your deck"), Likes
+    you, Matches, My listing.
+  - `views/landlord.py`, `views/admin.py`: placeholders for step 8 (account badge; how to load a
+    scenario from the command line).
+  - `.streamlit/config.toml`: light theme, headless, no usage stats.
+  - `core/models.py` `request.waitlisted`; `core/events.py` `waitlist_joined`, `waitlist_alert`;
+    `core/services.py` `join_waitlist`, `_alert_waitlist` (on landlord approval, staff clear and a
+    released listing), `ensure_database`.
+  - `tests/test_views.py` (new), `tests/test_seed.py` (two waitlist tests). CLAUDE.md sections
+    4, 8 and 22.
+- Rule or threshold changes: none. Schema: `request.waitlisted` (the schema fingerprint changed, so
+  `python -m seed.reset --scenario LIVE` rebuilds an older `demo.db`).
+- Measured on this machine (`streamlit run app.py`, two tabs of the VS Code browser side by side):
+  - All four role URLs load (and the bare URL lists them); cold start of the first window about
+    7 s (imports and models, once per server process), later windows 0.2-0.3 s.
+  - Swipe to next card (Like or Pass, click to the new card drawn): 1.6 s for the first swipe of a
+    new profile, then 0.48, 0.49, 0.51 and 0.80 s.
+  - A one-sided like (B likes the audience) showing in the subletter's Likes you: 1.06 s.
+  - A chat message in the other window: 0.66, 1.07, 1.42, 1.47, 2.34 s (mean 1.4 s); in the
+    sender's own window 0.46-0.88 s.
+  - A like that makes a match, to the "It's a match!" banner in the other window: 3.9 s (one
+    sample). It is slower because the other window redraws the whole page (the Matches tab and the
+    chat picker change), on top of the 0-2 s wait for the next refresh.
+  - A scenario load from the command line: both open windows switched to the suggested personas
+    within 0.8 s of the command finishing, without a reload.
+- Tests run and results: `pytest -q`: 507 passed, 3 xfailed (the 3 accepted gap cells), 210 s (484 before step 7; 21 new in `test_views.py`, 2 in `test_seed.py`).
+- What broke and how it was fixed:
+  - The top bar said "Ranked by: Ranked by: hybrid model" (the label already has the prefix).
+  - After A made a match and the driver switched to B, B's page showed A's "It's a match!" banner,
+    and the window that made the match could show it again from its own notification. The banner
+    is now per persona, and a window skips the notifications its own like caused. The L8-L10 test
+    checks both.
+  - With no suggested persona (the sublessor window in LIVE), the window opened on a "Sign up:
+    Maya" form; it now opens on an existing persona.
+  - A browser tab in the background stops Streamlit's 2 s refresh (browsers throttle hidden
+    tabs). Not a bug in the app, but on stage every window must stay visible (tiled), as CLAUDE.md
+    section 21 already says.
+- Open questions for the team:
+  1. The match banner takes about 4 s to reach the other window (the toast and the "Matches" tab
+     come with it). Fine, or should step 8 look at showing the banner before the full redraw?
+  2. In LIVE the sublessor dropdown lists "Sign up" entries for Maya, Chris and Noor, plus every
+     background sublessor (about 220 rows). Keep them, or hide background sublessors except the
+     contrast pair's?
+- Steering (team writes this):
+- Verification (team writes this):
