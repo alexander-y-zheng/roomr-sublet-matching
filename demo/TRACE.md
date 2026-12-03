@@ -1080,3 +1080,54 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   Tests: `pytest -q`: 508 passed, 3 xfailed (the 3 accepted gap cells), 152 s.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 7 follow-up Part 0: LIVE_BACKUP load time, real room for A
+- Prompt (summary): on `feat/step-8-admin` from main (after the step 7 PR was merged).
+  A. `test_scenarios_load[LIVE_BACKUP]` failed on a teammate's machine (2.43 s and 6.52 s; limit
+  2 s): profile it and make it reliably fast without raising `SCENARIO_LOAD_MAX_SECONDS`; report
+  5 warm load times. B. Team decisions: 1 synthetic #1 cards are accepted (they are labeled);
+  2 the contrast picker prefers a real room for A (within 0.05 of the top room, gap rule still
+  holding), B unchanged; report LIVE_BACKUP's A and B. Run pytest, commit, add this entry.
+- What was built or changed (files):
+  - Profile (warm, this machine, before): LIVE_BACKUP 1.0-1.4 s. Quinn's 8 swipes each built a
+    full deck with every card's reasons (about 0.55 s for the 8); the CF state was rebuilt from
+    all ~10,000 training swipes after every swipe (about 0.25 s); turning the swipes CSV into
+    dicts on every load (about 0.2 s of the population's 0.35 s, in every preset).
+  - `core/cf.py`: `CFCounts`, the running co-swipe and dot-product counts behind the similarity,
+    with `update(swipes)` (only the pairs among a swiping user's rooms change). `build` uses it.
+    The counts are whole numbers, so an updated model equals a full build exactly.
+  - `core/matching.py`: `get_cf_state` applies only the swipes newer than its cached state (same
+    database, same reset generation, nothing removed; anything else rebuilds from cached
+    training counts), under a lock because Streamlit sessions share the cache. `DeckOrder` /
+    `deck_order`: one deck build (eligible rooms, content scores) re-ranked by the CF part only,
+    as the deck does after every swipe. `_blend_a` is the one place the CF blend is computed.
+    `_contrast_a` (decision B2). This also makes every swipe in the app cheaper (no full CF rebuild).
+  - `seed/scenarios.py`: Quinn's 8 swipes take `DeckOrder.top()`. `seed/population.py`: the
+    CSV rows are turned into dicts once per process (`_records`).
+  - `core/config.py` `CONTRAST_REAL_A_WITHIN = 0.05`. CLAUDE.md sections 11.6, 12.4 and 22.
+  - Tests: `test_cf_counts_update_equals_a_full_build` (test_ml), `test_deck_order_follows_the_deck_and_the_cf_state_stays_exact`
+    (test_seed: the top card equals the deck's after each of 6 swipes, and the updated CF state
+    equals a fresh build bit for bit), `test_contrast_a_prefers_a_real_room_within_005`
+    (test_matching), LIVE_BACKUP's check now asserts A is a real room, and
+    `test_TC_LIVE_02_b_ranks_the_profile_low` accepts a real A within 0.05 of a synthetic top room.
+- Checked: Quinn swipes the same 8 cards as before, with identical stored `score_at_time`,
+  `cf_score` and `cf_weight` (compared against the old code, digit for digit).
+- Measured (warm, this machine, `scenarios.load_scenario("LIVE_BACKUP")` after one warm-up load):
+  0.55, 0.42, 0.43, 0.46, 1.10 s; a second run of 12: median 0.49 s, max 0.71 s. LIVE 0.33-0.45 s,
+  MAIN 0.31-0.36 s before; the population speed-up helps every preset. The occasional spike
+  falls on whichever phase is writing to the database at that moment (once the swipes, once the
+  population), so it looks like Windows disk I/O (SQLite's WAL checkpoint), not computation.
+- LIVE_BACKUP's pair: before, A = room 209 (synthetic, Mission Hill, $950, 79%). After, A = room
+  122 (real, Davis Square, $950, Ashley, 75%: 4.1 points below, and Quinn liked it on swipe 2);
+  B unchanged = room 205 (synthetic, Salem, $975, Frank, 21%, ranked 21 of 23). Gap 54 points, no
+  warning. In `test_TC_LIVE_02_b_ranks_the_profile_low` the summer profile's A also moved to a
+  real room (Steven, 72%).
+- Rule or threshold changes: `CONTRAST_REAL_A_WITHIN = 0.05` (section 11.6). No other threshold.
+- Tests run and results: `pytest -q`: 511 passed, 3 xfailed (the 3 accepted gap cells), 127 s (508 before; 3 new tests).
+- What broke and how it was fixed: `test_TC_LIVE_02_b_ranks_the_profile_low` asserted A is always
+  the deck's top card; decision B2 changes that, so it now checks the B2 rule instead.
+- Open questions for the team: none. If LIVE_BACKUP still runs over 2 s on your machine, send
+  the timings: the remaining cost is mostly database writes, and the next step would be fewer
+  commits per load.
+- Steering (team writes this):
+- Verification (team writes this):

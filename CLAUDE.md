@@ -471,7 +471,11 @@ Straight-line based and always labeled "estimate":
 ### 11.6 Contrast-pair picker (`pick_contrast_pair(subletter_id)`)
 Used after the live audience profile is created. Among listings eligible for that subletter:
 - **A (strong match):** highest `match_score` among listings the subletter has not **passed**
-  (a passed room can never match, and L10 needs A to be able to match).
+  (a passed room can never match, and L10 needs A to be able to match). If that room is
+  synthetic, a real room (`source = "scraped"`) within `CONTRAST_REAL_A_WITHIN = 0.05` of its
+  score is A instead (the best such room), provided the gap rule still holds for it (some other
+  eligible room at least `CONTRAST_MIN_GAP` below it); otherwise A is the top room (step 7
+  follow-up decision B2, 2026-12-03).
 - **B (weak match):** among the rest that give a gap of at least `CONTRAST_MIN_GAP`, the lowest
   `match_score` whose household list has the profile in its bottom half (rank below the middle,
   as B's spotlight shows it), so L9 shows a low rank; if none does, the lowest `match_score` among
@@ -635,8 +639,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `CF_PASS_WEIGHT = 0.5` times the same for u's passes, over listings u has swiped.
 - Convert raw scores to `p_cf` with the calibration fitted in training (`models/cf_calibration.json`).
 - The app builds the matrix from the training swipes plus every swipe in the demo database, and
-  rebuilds it after each swipe (the pool is small, so this is fast). New swipes therefore affect
-  the next card immediately.
+  updates it after each swipe: only the new swipes are applied to the running co-swipe and
+  dot-product counts (`cf.CFCounts`), which gives exactly the numbers of a full rebuild (step 7
+  follow-up, 2026-12-03). New swipes therefore affect the next card immediately.
 
 ### 12.5 Evaluation and the model card
 - Split by person: `GroupShuffleSplit` 80/20 by subletter (and by listing for model B), so test
@@ -1227,4 +1232,14 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   as" leaves out background users except the suggested persona and the contrast pair's
   sublessors. Below the spec sheet's level of detail, except B8/F10 may add
   "the waitlist alert appears in the subletter window".
+- Decided 2026-12-03 (step 7 follow-up Part 0, team request):
+  A. `LIVE_BACKUP` must load reliably under `SCENARIO_LOAD_MAX_SECONDS` (it took 2.4 and 6.5 s on
+     a teammate's machine). Quinn's 8 swipes share one deck build (`matching.DeckOrder`: content
+     scores once, only the CF part re-ranked), CF follows new swipes instead of rebuilding
+     (section 12.4), and the population's CSV rows are turned into dicts once per process. Quinn
+     swipes the same 8 cards with the same stored scores as before. The limit is unchanged.
+  B. 1 Synthetic #1 cards are accepted (they are labeled). 2 The contrast picker prefers a real
+     room for A (section 11.6, `CONTRAST_REAL_A_WITHIN`); B is unchanged.
+  Spec sheet: B8 may add "the strong match is a real room when one scores within 5 points of the
+  best"; the rest is below its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
