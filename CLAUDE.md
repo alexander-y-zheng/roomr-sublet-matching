@@ -263,7 +263,10 @@ possible answer still has rooms to show:
   `withdrawn`, `fraud`}.
 - Payment (simulated): at signing the subletter pays first month + deposit -> `held`.
   Move-in confirmed -> first month `released_to_sublessor`. Move-out check passed -> deposit
-  `returned_to_subletter`. (A dispute path to staff is optional, only if time allows.)
+  `returned_to_subletter`. A deal cancelled while money is still `held` (for example fraud
+  confirmed after payment) returns it to the subletter (`returned_to_subletter`, event
+  `payments_refunded`; PR #5 review, 2026-12-03). (A dispute path to staff is optional, only if
+  time allows.)
 
 ## 8. Database schema (SQLModel)
 
@@ -284,7 +287,7 @@ possible answer still has rooms to show:
 | `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`; a `note_flag` refers to a swipe whose like note was flagged), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
 | `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
-| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
+| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing`, `reset_generation` (new on every reset; a cache key, no event) |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
 A due-time event (the 48 h reminder, the 72 h expiry) is stamped with its due time, not the
@@ -1099,4 +1102,22 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   plus 14 synthetic top-ups"), B8 (the 30-point contrast holds for almost every answer, not all).
   Spec sheet: B2 Synthetic Data may add one line (households are partly drawn, with a minimum of
   smoking-and-pets-friendly ones); otherwise below its level of detail.
+- Decided 2026-12-03 (fixes from the PR #5 review, team asked to fix them):
+  1. Every service takes SQLite's write lock first (`db.session_scope(write=True)`, `BEGIN
+     IMMEDIATE`), so two windows can't both pass a guard (R-HOLD-01, signing) and both commit.
+  2. Cancelling a deal returns money still held to the subletter (section 7).
+  3. A flagged like note confirmed as fraud cancels only the match between the two people on that
+     swipe (section 13.2).
+  4. Landlord approval is refused, with nothing changed, when the subletter's current request no
+     longer covers `MIN_OVERLAP_FRAC` of their dates with this room (section 11.1's rule).
+  5. Signing a second deal is refused once another deal is landlord-approved, signed or not
+     (R-HOLD-01; before, only a signed one blocked it).
+  6. Matching's CF cache also keys on `reset_generation` (section 8), because a reset reuses ids.
+  7. The contrast picker counts the audience's like notes, as the spotlight does (section 11.6).
+  8. A refusal for an unknown persona is logged without an actor instead of failing (R-UX-01).
+  9. Generated descriptions follow the listing's room type (private, shared, entire unit).
+  10. `test_TC_LIVE_01_coverage_random_habits` is one test per random cell; only the 2 accepted
+      cells are strict xfails.
+  Spec sheet: B5 R-PAY-01 may add "a cancelled deal's held money is returned"; the rest is below
+  its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

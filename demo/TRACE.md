@@ -691,3 +691,61 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      Spec sheet B2 should say the pool is 200 real rooms plus 14 synthetic top-ups.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: PR #5 review fixes (Copilot)
+- Prompt (summary): "please check the comments made on the pr and fix it to the best of your
+  ability." Copilot left 11 inline comments on PR #5. All 11 were valid, and all are fixed.
+- What was built or changed (files), comment by comment:
+  1. **Flagged sublessor note cancelled unrelated matches** (`core/services.py` `confirm_fraud`).
+     It now cancels only the match whose two people are the flagged swipe's sender and recipient.
+  2. **Held money stranded on a cancelled deal** (`_cancel_match`). Payments still `held` go back
+     to the subletter (`returned_to_subletter`), with a new `payments_refunded` event and a notice
+     (`core/events.py`).
+  3. **Approval checks not atomic** (`core/db.py`). `session_scope(write=True)` issues `BEGIN
+     IMMEDIATE`, and every service session uses it (31 sessions). A second window waits for the
+     first, then reads its result. No service nests sessions, so this can't deadlock.
+  4. **Stale request dates at landlord approval** (`landlord_decide_match`). The approval is now
+     refused before anything changes when the subletter's current request overlaps the room by
+     less than `MIN_OVERLAP_FRAC` of their dates. The old fallback silently used the listing's
+     dates.
+  5. **Second signing allowed while the first deal was unsigned** (`sign_agreement`). Signing now
+     uses the same check as landlord approval: any other deal at landlord approval or later. The
+     old helper, which only counted signed deals, was removed.
+  6. **Concurrent signatures** (`sign_agreement`). Fixed by the write lock (3), plus a re-read of
+     the agreement after saving this side's signature.
+  7. **CF cache reused after a reset** (`core/matching.py`). `reset_db` writes a new
+     `reset_generation` setting (`core/models.py`, `core/db.py`), and the CF cache keys on it.
+  8. **Contrast picker dropped the audience's like notes** (`_listing_cards`). It now passes the
+     subletter's own like notes (model B reads `note_present`), so the picker's numbers equal
+     `pair_score` and the spotlight. Scoring at 0 swipes (`use_history=False`) is unchanged.
+  9. **Refusal for an unknown persona raised a foreign-key error** (`_refuse`). It is now logged
+     with no actor (`unknown_actor_id` in the payload) and returns its explanation.
+  10. **Descriptions always said "Private room"** (`describe_listing`). The wording now follows
+      the room type: private room, shared room or entire unit (no roommates line for an entire
+      unit with none).
+  11. **One expected failure covered all 200 random cells** (`tests/test_live.py`). Now one test
+      per cell; only the 2 accepted cells (`ACCEPTED_GAP_CELLS`) are strict xfails. A new failing
+      cell now fails the suite.
+- Tests added:
+  - `tests/test_flow.py`: refund on a cancelled paid deal; note flag cancels only that pair;
+    stale dates refused; second signing refused while the first is unsigned; unknown persona;
+    write sessions run one at a time (two threads); descriptions by room type (4 cases); the
+    reset generation changes on every reset.
+  - `tests/test_matching.py`: the picker counts like notes; the CF state is rebuilt after a reset.
+  - The two matching tests fail on the old `core/matching.py` and pass on the fix (checked).
+- Rule or threshold changes:
+  - Section 7: the new payment transition (cancel while held -> returned to the subletter).
+  - Section 8: `reset_generation` setting.
+  - Section 22: decision entry for all 10 code changes.
+  - No threshold changed.
+- Tests run and results: `pytest -q`: 452 passed, 2 xfailed. The count grew from 241 because
+  the random-habit test is now 200 tests. Re-score after a swipe: median 63 ms, max 144 ms.
+- What broke and how it was fixed:
+  - Removing the old signing helper also cut the three refusal-text constants defined after it.
+    The flow tests caught it (`NameError`), and the constants were restored.
+  - The step 1 reset test counted only the default settings; it now expects the reset
+    generation too.
+- Open questions for the team: none new. Spec sheet B5 R-PAY-01 may add "a cancelled deal's held
+  money is returned".
+- Steering (team writes this):
+- Verification (team writes this):
