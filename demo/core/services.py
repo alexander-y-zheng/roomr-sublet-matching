@@ -567,9 +567,21 @@ def clear_staff_item(item_id: int, staff_user_id: int | None = None) -> Result:
         return Result(True, "Cleared.")
 
 
+def _remove_listing(s: Session, listing: Listing, staff_user_id: int | None) -> list[Match]:
+    """Staff confirmed fraud on this listing: it is `removed` (never back in a deck); returns its
+    open matches for the caller to cancel. Removing first means a cancelled hold can't put it back
+    to `live`."""
+    listing.status = ListingStatus.REMOVED.value
+    s.add(listing)
+    _log(s, EventKind.LISTING_REMOVED, actor_id=staff_user_id, ref=listing,
+         notify=[listing.sublessor_id], message="Your listing was removed after a staff review.")
+    return _open_matches_on(s, listing.id)
+
+
 def confirm_fraud(item_id: int, staff_user_id: int | None = None) -> Result:
-    """Staff confirmed fraud: a listing is removed and its open matches cancelled (`fraud`); a
-    flagged message or like note cancels its match."""
+    """Staff confirmed fraud (R-FLAG-01): a flagged listing, or the listing of a flagged chat
+    message its sublessor sent (Part 0 B), is removed and its open matches cancelled (`fraud`,
+    held money returned); a flagged message from a subletter, or a like note, cancels its match."""
     with db.session_scope(write=True) as s:
         item = s.get(StaffItem, item_id)
         if item is None or item.status != StaffItemStatus.OPEN.value:
@@ -580,15 +592,15 @@ def confirm_fraud(item_id: int, staff_user_id: int | None = None) -> Result:
         _log(s, EventKind.FRAUD_CONFIRMED, actor_id=staff_user_id, ref=item, item_kind=item.kind)
         matches: list[Match] = []
         if item.kind == StaffItemKind.LISTING_FLAG.value:
-            listing = s.get(Listing, item.ref_id)
-            listing.status = ListingStatus.REMOVED.value
-            s.add(listing)
-            _log(s, EventKind.LISTING_REMOVED, actor_id=staff_user_id, ref=listing,
-                 notify=[listing.sublessor_id], message="Your listing was removed after a staff review.")
-            matches = _open_matches_on(s, listing.id)
+            matches = _remove_listing(s, s.get(Listing, item.ref_id), staff_user_id)
         elif item.kind == StaffItemKind.MESSAGE_FLAG.value:
             message = s.get(Message, item.ref_id)
-            matches = [s.get(Match, message.match_id)] if message else []
+            match = s.get(Match, message.match_id) if message else None
+            if match is not None and message.sender_id == match.sublessor_id:
+                # The sublessor asked for off-platform payment: the listing itself is the scam.
+                matches = _remove_listing(s, s.get(Listing, match.listing_id), staff_user_id)
+            else:
+                matches = [match] if match else []
         else:
             swipe = s.get(Swipe, item.ref_id)
             if swipe is not None:
@@ -823,6 +835,7 @@ ON_HOLD = ("This room is on hold for another subletter.",
            "It's reserved until that deal completes or is cancelled; we'll keep your match open.")
 ACTIVE_SUBLET = ("You already have an active sublet.", "Finish or cancel it before signing another.")
 SUBLETTER_BUSY = ("This subletter already has an active sublet.", "Pick another match.")
+ALREADY_PAID = "Already paid: the first month and deposit are held until move-in."  # Part 0 C: no next step
 
 
 def _request_landlord(s: Session, match: Match, actor_id: int | None) -> None:
@@ -1027,6 +1040,11 @@ def pay(match_id: int, subletter_id: int) -> Result:
         match = _match_for(s, match_id, subletter_id)
         if match is None or match.subletter_id != subletter_id:
             return _refuse(s, "pay", "Only the subletter of this deal pays.", "Open your own deal.", actor_id=subletter_id)
+        if match.status == MatchStatus.PAID.value:
+            return _refuse(s, "pay", ALREADY_PAID, "", actor_id=subletter_id, match_id=match.id)
+        if match.status in (MatchStatus.MOVED_IN.value, MatchStatus.COMPLETED.value):
+            return _refuse(s, "pay", "Already paid: the first month went to the sublessor at move-in.", "",
+                           actor_id=subletter_id, match_id=match.id)
         if match.status != MatchStatus.SIGNED.value:
             return _refuse(s, "pay", "Payment opens after both sides sign.", "Sign the agreement first.",
                            actor_id=subletter_id)
