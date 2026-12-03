@@ -235,9 +235,11 @@ _CF_CACHE: dict[str, tuple[tuple, CFState]] = {}
 
 
 def get_cf_state(session: Session, models: Models) -> CFState:
-    """Training swipes plus the database's subletter swipes; rebuilt when the swipes change."""
+    """Training swipes plus the database's subletter swipes; rebuilt when the swipes change. A
+    reset reuses swipe ids, so the key includes the reset generation (new on every reset_db)."""
     count, max_id = session.exec(select(func.count(Swipe.id), func.max(Swipe.id))).one()
-    key = (str(db.db_path()), count, max_id, id(models))
+    generation = db.get_setting(session, SettingKey.RESET_GENERATION)
+    key = (str(db.db_path()), generation, count, max_id, id(models))
     cached = _CF_CACHE.get("cf")
     if cached is not None and cached[0] == key:
         return cached[1]
@@ -835,7 +837,14 @@ def _top_pick(session: Session, kind: str, owner_id: int, ids: Sequence[int]) ->
 def _listing_cards(session: Session, person: _Person, rooms: list[_Room], eligibilities: list[Eligibility],
                    models: Models, mode: ModelMode, cf_state: CFState | None,
                    *, use_history: bool = True) -> tuple[list[ListingCard], ModelMode]:
-    inputs = [_pair_input(r, person) for r in rooms]
+    # The subletter's own like notes (rooms in the contrast picker may already be liked): model B
+    # reads note_present, and spotlight() / pair_score() count them too. Not with use_history=False,
+    # which scores as at 0 swipes.
+    notes = ({lid: note for lid, note in session.exec(
+        select(Swipe.listing_id, Swipe.note).where(Swipe.from_user_id == person.user.id,
+                                                   Swipe.liked == True))}  # noqa: E712
+             if use_history else {})
+    inputs = [_pair_input(r, person, notes.get(r.listing.id)) for r in rooms]
     if not use_history:
         inputs = [PairInput(i.profile, i.listing, i.household, i.commute) for i in inputs]
     scores = score_rows(inputs, models, mode, cf_state if use_history else None)
