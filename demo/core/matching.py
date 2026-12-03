@@ -1003,9 +1003,12 @@ def sublessor_deck(listing_id: int, *, session: Session | None = None, models: M
 
 def _household_candidates_cards(session: Session, room: _Room, models: Models, mode: ModelMode,
                                 cf_state: CFState | None, *, swiped: Callable[[int], bool],
-                                ids: Iterable[int] | None = None) -> tuple[list[SubletterCard], ModelMode]:
+                                ids: Iterable[int] | None = None,
+                                everyone: dict[int, _Person] | None = None) -> tuple[list[SubletterCard], ModelMode]:
+    """`everyone`: the subletters already loaded with `_people(session)`, to reuse across rooms."""
     people, eligibilities = [], []
-    for person in _people(session, ids).values():
+    pool = everyone if everyone is not None and ids is None else _people(session, ids)
+    for person in pool.values():
         if person.profile is None:
             continue
         e = _check(room, person, swiped(person.user.id))
@@ -1101,11 +1104,27 @@ def spotlight(listing_id: int, *, session: Session | None = None, models: Models
         if not own.ok or person.profile is None:
             why = HOUSEHOLD_INELIGIBLE_TEXT.get(own.failed[0] if own.failed else elig.NO_ACTIVE_REQUEST)
             return Spotlight(None, None, 0, False, f"Not shown for this room: {why}.", seen.get(audience_id))
-        cards, _ = _household_candidates_cards(
-            s, room, models, mode, cf_state, swiped=lambda uid: uid in seen and uid != audience_id)
-        rank = next(i for i, c in enumerate(cards, start=1) if c.user_id == audience_id)
-        return Spotlight(cards[rank - 1], rank, len(cards), True,
-                         f"Ranked #{rank} of {len(cards)} for this room", seen.get(audience_id))
+        card, rank, of = _household_rank(s, room, audience_id, models, mode, cf_state)
+        return Spotlight(card, rank, of, True, f"Ranked #{rank} of {of} for this room", seen.get(audience_id))
+
+
+def _household_rank(session: Session, room: _Room, subletter_id: int, models: Models, mode: ModelMode,
+                    cf_state: CFState | None, everyone: dict[int, _Person] | None = None,
+                    ) -> tuple[SubletterCard, int, int]:
+    """(card, rank, list length) of one subletter in this household's list: the household's
+    eligible, not-yet-swiped subletters plus this one, best first (what the spotlight shows). The
+    subletter must be eligible for the room from the household side, swipe aside."""
+    seen = _household_swipes(session, room.listing)
+    cards, _ = _household_candidates_cards(
+        session, room, models, mode, cf_state, swiped=lambda uid: uid in seen and uid != subletter_id,
+        everyone=everyone)
+    rank = next(i for i, c in enumerate(cards, start=1) if c.user_id == subletter_id)
+    return cards[rank - 1], rank, len(cards)
+
+
+def in_bottom_half(rank: int, of: int) -> bool:
+    """Rank below the middle of a list of `of` (8 or lower of 14, 9 or lower of 15; never 1 of 1)."""
+    return 2 * rank > of + 1
 
 
 # --- Admin: ranking before and after swipes (L6) ----------------------------------------------
@@ -1148,6 +1167,8 @@ class ContrastPair:
     b_landlord_user_id: int | None
     summary: str  # "A: Maya, 84% · B: Sam, 31%"
     warning: str | None  # gap under CONTRAST_MIN_GAP
+    b_rank: int | None = None  # the profile's rank in B's household list ...
+    b_of: int | None = None  # ... of this many (what B's spotlight shows)
 
     @property
     def gap(self) -> float:
@@ -1156,8 +1177,11 @@ class ContrastPair:
 
 def pick_contrast_pair(subletter_id: int, *, session: Session | None = None,
                        models: Models | None = None) -> ContrastPair | None:
-    """A = the best-scoring room the subletter hasn't passed; B = the worst of the rest. Both are
-    eligible from the household side (decision 9). Computes only; services.save_contrast_pair saves."""
+    """A = the best-scoring room the subletter hasn't passed. B (pre-step-7 Part 0 B, for L9's low
+    rank): among the other rooms that give a gap of at least CONTRAST_MIN_GAP, the lowest-scoring
+    one whose household list has the profile in its bottom half; if none does, the worst of the
+    rest (section 11.6). Both are eligible from the household side (decision 9). Computes only;
+    services.save_contrast_pair saves."""
     with _session(session) as s:
         models, mode, cf_state = _mode_and_cf(s, models)
         person = _people(s, [subletter_id]).get(subletter_id)
@@ -1171,9 +1195,22 @@ def pick_contrast_pair(subletter_id: int, *, session: Session | None = None,
         rest = [c for c in cards if a is not None and c.listing_id != a.listing_id]
         if a is None or not rest:
             return None
-        b = rest[-1]
-        landlords = {l.id: l.user_id for l in s.exec(select(Landlord))}
         listings = {r.listing.id: r.listing for r in rooms}
+        by_id = {r.listing.id: r for r in rooms}
+        everyone = _people(s)
+        ranks: dict[int, tuple[int, int]] = {}
+
+        def rank_of(card: ListingCard) -> tuple[int, int]:
+            if card.listing_id not in ranks:
+                _, rank, of = _household_rank(s, by_id[card.listing_id], subletter_id, models, mode,
+                                              cf_state, everyone)
+                ranks[card.listing_id] = (rank, of)
+            return ranks[card.listing_id]
+
+        gap_rooms = [c for c in reversed(rest) if a.match_score - c.match_score >= config.CONTRAST_MIN_GAP]
+        b = next((c for c in gap_rooms if in_bottom_half(*rank_of(c))), rest[-1])  # lowest score first
+        b_rank, b_of = rank_of(b)
+        landlords = {l.id: l.user_id for l in s.exec(select(Landlord))}
         gap = a.match_score - b.match_score
         warning = None
         if gap < config.CONTRAST_MIN_GAP:
@@ -1185,5 +1222,5 @@ def pick_contrast_pair(subletter_id: int, *, session: Session | None = None,
             a_landlord_user_id=landlords.get(listings[a.listing_id].landlord_id),
             b_landlord_user_id=landlords.get(listings[b.listing_id].landlord_id),
             summary=f"A: {a.sublessor_name}, {a.match_pct}% · B: {b.sublessor_name}, {b.match_pct}%",
-            warning=warning,
+            warning=warning, b_rank=b_rank, b_of=b_of,
         )

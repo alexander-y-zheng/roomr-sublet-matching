@@ -28,6 +28,8 @@ class EventKind(StrEnum):
     PROFILE_ANSWERS_SAVED = "profile_answers_saved"
     REQUEST_CREATED = "request_created"
     AUDIENCE_PROFILE_CREATED = "audience_profile_created"
+    WAITLIST_JOINED = "waitlist_joined"  # F10 (step 7)
+    WAITLIST_ALERT = "waitlist_alert"  # a newly live listing fits a waitlisted request
     # Listings (R-TRUST-01, R-FLAG-01, R-TRUST-03)
     LISTING_CREATED = "listing_created"
     LISTING_FLAGGED = "listing_flagged"

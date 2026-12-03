@@ -246,12 +246,14 @@ def _create_request(s: Session, user: User, start_date: date, end_date: date, bu
     if needs_furnished not in config.NEEDS_FURNISHED:
         return _refuse(s, "create_request", "Pick yes, no or any for furnished.", "Choose a furnished option.",
                        actor_id=user.id)
+    waitlisted = False
     for old in s.exec(select(Request).where(Request.subletter_id == user.id, Request.active == True)):  # noqa: E712
         old.active = False
+        waitlisted = waitlisted or old.waitlisted  # widening a request keeps the waitlist (F10)
         s.add(old)
     request = Request(subletter_id=user.id, start_date=start_date, end_date=end_date, budget=int(budget),
                       work_area=work_area, needs_furnished=needs_furnished, wants_private_bath=wants_private_bath,
-                      needs_step_free=needs_step_free, free_text=free_text)
+                      needs_step_free=needs_step_free, free_text=free_text, waitlisted=waitlisted)
     s.add(request)
     s.flush()
     _log(s, EventKind.REQUEST_CREATED, actor_id=user.id, ref=request, budget=int(budget), work_area=work_area)
@@ -268,6 +270,53 @@ def create_request(subletter_id: int, *, start_date: date, end_date: date, budge
             return _refuse(s, "create_request", "Only a subletter can make a request.", "Pick a subletter persona.")
         return _create_request(s, user, start_date, end_date, budget, work_area, needs_furnished,
                                wants_private_bath, needs_step_free, free_text)
+
+
+def _active_request(s: Session, subletter_id: int) -> Request | None:
+    return s.exec(select(Request).where(Request.subletter_id == subletter_id, Request.active == True)  # noqa: E712
+                  .order_by(Request.id.desc())).first()
+
+
+def join_waitlist(subletter_id: int) -> Result:
+    """F10 (section 14.3): no room fits yet, so alert this subletter when a newly live listing fits
+    their current request (`_alert_waitlist`)."""
+    with db.session_scope(write=True) as s:
+        user = _user(s, subletter_id, Role.SUBLETTER)
+        if user is None:
+            return _refuse(s, "join_waitlist", "Only a subletter can join the waitlist.", "Pick a subletter persona.")
+        if not _verified(user):
+            return _refuse(s, "join_waitlist", "Verify your school email before you join the waitlist.",
+                           NOT_VERIFIED_STEP, actor_id=user.id)
+        request = _active_request(s, user.id)
+        if request is None:
+            return _refuse(s, "join_waitlist", "Tell us your dates, budget and work area first.",
+                           "Fill in your request.", actor_id=user.id)
+        if request.waitlisted:
+            return Result(True, "You're already on the waitlist.", "We'll alert you when a room fits.")
+        request.waitlisted = True
+        s.add(request)
+        _log(s, EventKind.WAITLIST_JOINED, actor_id=user.id, ref=request)
+        return Result(True, "You're on the waitlist.", "We'll alert you here when a new room fits your request.",
+                      {"request_id": request.id})
+
+
+def _alert_waitlist(s: Session, listing: Listing, actor_id: int | None) -> None:
+    """A listing just went live: alert each waitlisted subletter it now fits (F10), once per room."""
+    s.flush()
+    waiting = s.exec(select(Request).where(Request.active == True, Request.waitlisted == True)).all()  # noqa: E712
+    if not waiting:
+        return
+    alerted = {uid for e in events.list_events(s, kind=EventKind.WAITLIST_ALERT, ref_table="listing", ref_id=listing.id)
+               for uid in (e.payload or {}).get("notify", ())}
+    for request in waiting:
+        if request.subletter_id in alerted:
+            continue
+        if not matching.eligibility_for(request.subletter_id, listing.id, matching.SUBLETTER, session=s).ok:
+            continue
+        _log(s, EventKind.WAITLIST_ALERT, actor_id=actor_id, ref=listing, request_id=request.id,
+             notify=[request.subletter_id],
+             message=f"A new room fits your request: {listing.neighborhood}, ${listing.rent:,}/month. "
+                     "It's in your deck now.")
 
 
 def create_audience_profile(display_name: str, email: str, *, period_key: str, budget: int, work_area: str,
@@ -360,6 +409,7 @@ def _send_to_landlord(s: Session, listing: Listing, actor_id: int | None) -> Res
         s.add(listing)
         _log(s, EventKind.LISTING_APPROVED, actor_id=actor_id, ref=listing, via="staff_cleared",
              notify=[listing.sublessor_id], message="Your listing is live again.")
+        _alert_waitlist(s, listing, actor_id)
         return Result(True, "Your listing is live again.", data={**data, "status": listing.status})
     listing.status = ListingStatus.PENDING_LANDLORD.value
     approval = Approval(listing_id=listing.id, approver_kind=ApproverKind.LANDLORD.value,
@@ -489,6 +539,7 @@ def landlord_decide_listing(approval_id: int, landlord_user_id: int, *, approve:
             s.add_all([approval, listing])
             _log(s, EventKind.LISTING_APPROVED, actor_id=landlord_user_id, ref=listing, approval_id=approval.id,
                  notify=[listing.sublessor_id], message=f"{landlord.company} approved your listing. It's live.")
+            _alert_waitlist(s, listing, landlord_user_id)
             return Result(True, "Approved: the listing is live.", data={"listing_id": listing.id})
         if reason not in config.LANDLORD_REJECT_REASONS:
             return _refuse(s, "landlord_decide_listing", "Pick a reason for the rejection.",
@@ -812,6 +863,7 @@ def _cancel_match(s: Session, match: Match, reason: CancelReason, actor_id: int 
         listing.status = ListingStatus.LIVE.value
         s.add(listing)
         _log(s, EventKind.LISTING_RELEASED, actor_id=actor_id, ref=listing, match_id=match.id, at=at)
+        _alert_waitlist(s, listing, actor_id)
 
 
 def _held_elsewhere(s: Session, match: Match) -> bool:
@@ -1208,7 +1260,21 @@ def set_clock(when: datetime, *, actor_id: int | None = None) -> Result:
         return Result(True, f"Clock: {when:%a %b %d, %H:%M}.", data={"now": when, **counts})
 
 
-# --- Demo Control settings --------------------------------------------------------------------
+# --- App start and Demo Control settings ------------------------------------------------------
+
+OLD_SCHEMA = ("This database was built by an older version of the app.",
+              "Rebuild it: python -m seed.reset --scenario LIVE")
+
+
+def ensure_database() -> Result:
+    """App start (section 14.1): create a missing database with its default settings. A file built
+    by an older models.py is left alone (a reset would erase the demo state) and reported, so the
+    window can say how to rebuild it (R-UX-01). No event: nothing in the demo changes."""
+    db.init_db()
+    if not db.schema_is_current():
+        return Result(False, OLD_SCHEMA[0], OLD_SCHEMA[1])
+    return Result(True, "Database ready.")
+
 
 
 def set_model_mode(mode: ModelMode | str, actor_id: int | None = None) -> Result:
