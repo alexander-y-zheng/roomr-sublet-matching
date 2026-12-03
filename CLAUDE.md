@@ -543,7 +543,13 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    - **Synthetic top-up only if needed:** if the coverage test (section 16.3) fails with the 200
      real rooms, add the fewest synthetic listings that make it pass (sampled from the scraped
      distributions, `source = "synthetic"`, `synthetic=True`). Do not remove real rooms to make
-     room for them.
+     room for them. The eligibility half needs none. For the contrast-gap half (2026-12-03,
+     option (iii)) the generator adds `GAP_TOP_UP_ROOMS` = 8 spring, 4 summer, 2 fall synthetic
+     rooms at or below $1,000 covering their whole period (place and facts from a random
+     candidate, rent from a random low-price one), so the pool is 200 real + 14 synthetic rooms.
+     "Fewest that make it pass" could not be met: every regeneration retrains the models, which
+     moves the gaps, and no count made all 200 seeded cells pass. The counts were chosen on 2,000
+     fresh random answer sets instead (3.1% -> 0.7% under the gap; default grid >= 0.38).
    - **Data card reports:** snapshot file and hash, candidate count, real rooms in the pool,
      rooms per period, how many dates were adjusted per period, synthetic top-ups, and how many
      pool rooms are priced under 60% of their comparable median and were kept without the price
@@ -603,7 +609,8 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `noise_diff`, `smoking_conflict`, `pets_conflict`.
 - Also train logistic regression on the same features as a **baseline** for the model card.
   Model B stays LightGBM even though logistic regression edges it on household AUC (step 4:
-  0.749 vs. 0.737 on 1,810 fit rows; after option (a): 0.754 vs. 0.745 on 1,609, within noise): LightGBM keeps the monotone constraints and
+  0.749 vs. 0.737 on 1,810 fit rows; with the step 5 pool changes, 0.721 vs. 0.706, within
+  noise): LightGBM keeps the monotone constraints and
   the per-card contributions the reasons need (step 5 decision 2, 2026-12-02). Logistic
   regression stays a baseline and never ranks.
 - Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
@@ -631,8 +638,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   depends on how much CF adds beyond what content already knows. On the step 4 data it does not:
   hybrid stays within noise of content-only (k = 10: 0.665 vs. 0.669, paired difference
   -0.004 ± 0.015 se), and the team accepted that result as it is (step 5 decision 1,
-  2026-12-02). After the option (a) households (section 12.2 step 2) it is 0.658 vs. 0.669,
-  -0.011 ± 0.017 se: still within the non-inferiority bound. The model card reports the curve as it comes out; never claim that hybrid ranks
+  2026-12-02). With the step 5 pool changes (section 12.2: smoking-and-pets households and gap
+  top-ups) it is 0.641 vs. 0.652, -0.010 ± 0.010 se: still within the non-inferiority bound.
+  The model card reports the curve as it comes out; never claim that hybrid ranks
   better than content. Do not tune the generator or the hidden preferences to change the shape.
 - Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
   the curve, LightGBM feature importance. Print (do not save to the app) a comparison of learned
@@ -782,7 +790,7 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 | Quick Keys Management | landlord | **not** verified; manages Chris's unit |
 
 ### 15.2 Background population (`seed/population.py`)
-Loads the shared 200-room listings pool, all live except about 15 shown as filled or pending for
+Loads the shared listings pool (200 real rooms + 14 synthetic gap top-ups), all live except about 15 shown as filled or pending for
 realism (picked by the generator from periods and price bands with rooms to spare, and loaded
 as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
@@ -1081,7 +1089,14 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   only drawn households (section 12.2 step 2, `SMOKING_PETS_HOUSEHOLDS_PER_BAND`). Data regenerated
   and models retrained; the step 4 decisions still hold (section 12.5). Random-habit cells under
   `CONTRAST_MIN_GAP`: 29 -> 7 of 200, all at $1,150 or less, 6 in spring, 2 with no smoking or pet
-  answer at all; `CONTRAST_MIN_GAP` unchanged. The 7 are open for the team (`demo/TRACE.md`).
+  answer at all; `CONTRAST_MIN_GAP` unchanged.
+- Decided 2026-12-03 (team: "go with whatever gives the best demo"): options (iii) then (i). The
+  generator adds 14 synthetic gap top-ups (section 12.2 step 1, `GAP_TOP_UP_ROOMS`); 2 of 200
+  random-habit cells (smokers with a pet at $1,000) stay under the gap and are accepted: the picker
+  returns its widest pair with a warning (section 11.6). `test_TC_LIVE_01_coverage_random_habits`
+  stays a strict xfail naming them. Not chosen: re-dating real rooms (ii) and raising
+  `BUDGET_MIN` (iv). Spec sheet: B2 Scraped Boston Listings / Synthetic Data ("200 real rooms
+  plus 14 synthetic top-ups"), B8 (the 30-point contrast holds for almost every answer, not all).
   Spec sheet: B2 Synthetic Data may add one line (households are partly drawn, with a minimum of
   smoking-and-pets-friendly ones); otherwise below its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
