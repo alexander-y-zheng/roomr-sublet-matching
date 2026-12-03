@@ -142,6 +142,7 @@ class SettingKey(StrEnum):
     AUDIENCE_USER_ID = "audience_user_id"
     CONTRAST_A_LISTING = "contrast_a_listing"
     CONTRAST_B_LISTING = "contrast_b_listing"
+    RESET_GENERATION = "reset_generation"  # new on every reset_db (cache key; no event)
 
 
 def suggested_persona_key(role: Role | str) -> str:
