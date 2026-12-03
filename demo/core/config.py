@@ -5,7 +5,7 @@ final and wait on the team's survey. Hidden generator preferences do NOT live he
 `ml/generator_config.py`, which only the generator imports (section 12.2).
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
@@ -300,6 +300,15 @@ N_TRAINING_SUBLETTERS = 300
 MAX_CARDS_PER_SUBLETTER = 30
 N_BACKGROUND_SUBLETTERS = 60
 N_BACKGROUND_NOT_LIVE = 15  # pool rooms shown as filled or pending for realism
+
+# --- Seed and scenario presets (section 15) ---------------------------------------------------
+
+SCENARIO_LOAD_MAX_SECONDS = 2.0  # each preset loads in under this, from a warm process (section 15.4)
+BACKGROUND_SWIPES_BEFORE_START = timedelta(days=7)  # background swipes are stamped from here, 1 min apart
+# Suggested-persona setting values besides a user id (step 6 decision 3): open the sign-up form
+# prefilled with that cast member's Fill demo values, or the New audience profile form.
+SUGGEST_SIGNUP_PREFIX = "signup:"
+SUGGEST_NEW_AUDIENCE = "new_audience"
 
 # --- Models and evaluation (sections 12.3 and 12.5) -------------------------------------------
 

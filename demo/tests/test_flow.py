@@ -611,7 +611,8 @@ def test_RT_HOLD_01_double_booking(world):
     assert not refused.ok and refused.message == "This room is on hold for another subletter." and refused.next_step
     ok(services.sign_agreement(leo_match, world.leo))
 
-    # The second deal reached signing (as the F8 preset will set it up).
+    # The signing guard is defense in depth: no service reaches a second agreement, because landlord
+    # approval already refuses a busy subletter (step 6 decision 1), so the deal is staged here.
     with db_session() as s:
         match = s.get(Match, second)
         match.status = MatchStatus.LANDLORD_APPROVED.value
@@ -834,7 +835,7 @@ def test_second_signing_is_refused_while_the_first_deal_is_unsigned(world):
     second_listing = make_live_listing(sam, world.northline, place="Fenway", rent=1200, household=LIVELY_HOUSEHOLD)
     second = _matched(world, listing=second_listing)
     ok(services.landlord_decide_match(_to_landlord(world, leo_match), world.northline[0], approve=True))
-    with db_session() as s:  # the second deal at signing, as the F8 preset sets it up
+    with db_session() as s:  # the second deal at signing: unreachable through services (step 6 decision 1)
         match = s.get(Match, second)
         match.status = MatchStatus.LANDLORD_APPROVED.value
         s.add(Agreement(match_id=second, rent=1200, deposit=1200, fee=config.FEE_USD, start_date=date(2027, 1, 3),

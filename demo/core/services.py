@@ -1263,3 +1263,15 @@ def remember_top_pick(kind: str, owner_id: int, target_id: int) -> Result:
         db.set_setting(s, key, f"{today}:{target_id}")
         _log(s, EventKind.TOP_PICK_CHOSEN, owner_kind=kind, owner_id=owner_id, target_id=target_id, day=today)
         return Result(True, "Top pick set.", data={"target_id": target_id})
+
+
+def record_scenario(name: str, suggestions: Mapping[Role | str, str]) -> Result:
+    """A preset finished loading (section 15.4): save its name and the windows' suggested personas
+    (a user id, `signup:<persona>` or `new_audience`; step 6 decision 3)."""
+    with db.session_scope(write=True) as s:
+        db.set_setting(s, SettingKey.SCENARIO, name)
+        suggested = {Role(role).value: str(value) for role, value in suggestions.items()}
+        for role, value in suggested.items():
+            db.set_setting(s, suggested_persona_key(role), value)
+        _log(s, EventKind.SCENARIO_LOADED, scenario=name, suggested=suggested)
+        return Result(True, f"Loaded {name}.", data={"scenario": name, "suggested": suggested})

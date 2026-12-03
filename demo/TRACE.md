@@ -838,3 +838,88 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      sublessor's confirmed scam message removes the listing).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 6: Seed (cast, population, scenario presets, reset command)
+- Prompt (summary): Part 1: plan step 6 (cast, population, scenarios, reset; one loader for the
+  tests; how CF avoids counting background swipes twice; every preset through services at a
+  fixed clock time, deterministic, under 2 s warm; LIVE, LIVE_BACKUP, F3 and F8 details; tests).
+  Stop for OK. The team answered: "the plan looks good, lets go with your recommendations".
+  Part 2: build on feat/step-6-seed, rebuild demo.db as LIVE, test, commit, push, log.
+- The plan (Part 1), as OK'd:
+  - TC_MATCH_02 holds from the section 15.1 facts, so no cast change was needed. On the real
+    pool, Maya's room is #1 of 44 in Leo's deck (92.4%, next 82.2%), and Leo tops Maya's Likes
+    you (95%) above Jordan (47%).
+  - Decisions 1-7 (CLAUDE.md section 22):
+    1. F8 shows the landlord's refusal, not a second signing.
+    2. The population is bulk-loaded with one `population_loaded` event.
+    3. Suggested-persona values: a user id, `signup:<persona>` or `new_audience`.
+    4. Cast facts beyond section 15.1.
+    5. Each preset holds only the cast it needs.
+    6. A schema fingerprint in `PRAGMA user_version`.
+    7. New `tests/test_seed.py`.
+- Branch: PR #5 (step 5) is not merged yet, so `feat/step-6-seed` branches from
+  `feat/step-5-matching`. Once #5 merges into main, step 6's PR shows only its own commits.
+- What was built or changed (files):
+  - `seed/cast.py`: every cast member's facts and the Fill demo values:
+    - landlords, staff (Pat), Maya, Leo, Jordan, Taylor, Alex, Riley's two listings, Chris,
+      Noor (F8), Elena (F10 Add listing);
+    - the four openers: Ava (Allston $1,050 spring), Ben (Jamaica Plain $1,300 summer), Carmen
+      (Somerville $1,550 fall), Dev (South End $1,450, "Lease requires owner consent; not
+      confirmed");
+    - Quinn's form and swipe pattern; chat lines.
+  - `seed/population.py` (replaces `tests/pool_loader.py`):
+    - bulk-inserts the 220 pool rooms, households, sublessors and 60 background subletters with
+      2,328 swipes;
+    - every room is price-checked, with its reference stored; a flagged room stops the load;
+    - one `population_loaded` event; parsed CSVs and price references are cached per process.
+  - `seed/scenarios.py`:
+    - `load_scenario(name)` and the 15 presets, built through services at 2026-12-08 09:00;
+    - the `Build` helper (sign up, submit, match, propose, roommates, landlord);
+    - `ScenarioError` when a step is refused.
+  - `seed/reset.py`: `python -m seed.reset --scenario NAME` and `--list`. It prints whether the
+    schema was rebuilt, row counts, the background, the suggested personas and both times.
+  - `core/db.py`:
+    - `schema_fingerprint`, `schema_is_current`;
+    - `init_db` stamps a new file;
+    - `reset_db` rebuilds a file made by an older models.py and returns whether it did.
+  - `core/events.py`: `population_loaded`, `scenario_loaded`.
+  - `core/services.py`: `record_scenario` (scenario setting, suggested personas, event).
+  - `core/config.py`: `SCENARIO_LOAD_MAX_SECONDS`, `BACKGROUND_SWIPES_BEFORE_START`,
+    `SUGGEST_SIGNUP_PREFIX`, `SUGGEST_NEW_AUDIENCE`.
+  - Tests: `tests/conftest.py` (`pool` uses the population); `tests/pool_loader.py` deleted; new
+    `tests/test_seed.py`; comments in `tests/factories.py` and `tests/test_flow.py`.
+  - CLAUDE.md sections 4, 8, 14.1, 15.1-15.4, 16.2 F8, 17 and 22.
+  - `demo/demo.db` rebuilt with `python -m seed.reset --scenario LIVE`. Its Dec 2 schema
+    predated `note_flag` and was rebuilt.
+- Results:
+  - **Loads (warm, in a test process):** every preset loads in 0.40-0.76 s, except
+    LIVE_BACKUP at about 1.24 s.
+  - **Cold command (`python -m seed.reset`):** LIVE takes 2.8 s in all (1.1 s load), and
+    LIVE_BACKUP 5.1 s (3.6 s load, mostly the first model load).
+  - **LIVE_BACKUP:**
+    - A is Stephanie's Mission Hill room at $950 (78.9%), ranked #1 of 14 in A's spotlight;
+    - B is Ava's Allston opener (18.9%), so the gap is 0.60;
+    - Quinn's deck after 8 swipes: CF weight 0.44, 21 of 36 cards with "Because you liked...".
+  - **Determinism:** two loads of each preset give identical tables, except `reset_generation`.
+  - **CF:** the 1,641 database swipes from background subletters fall into the 8,569 training
+    cells (8,569 before and after).
+- Rule or threshold changes: no threshold changed. F8's second refusal is now the landlord's
+  (sections 15.4, 16.2, 17). New event kinds and setting values (sections 8, 15.2).
+- Tests run and results: `pytest -q`: 482 passed, 3 xfailed (the 3 accepted gap cells), 96 s.
+  New tests:
+  - `test_scenarios_load` (15 presets, each loaded twice and checked against its section 16 line);
+  - `test_TC_MATCH_02_seed_ranking`, `test_M1_main_end_to_end`;
+  - population, price-check refusal, CF single-count, cast price checks, old-schema rebuild, and
+    the reset command.
+- What broke and how it was fixed:
+  - A dataclass field named `population` shadowed the module; the two names are now imported
+    directly.
+  - A heredoc edit put a literal newline in a string in `db.py`; fixed.
+  - The planning probe used a wrong work-area key for Jordan (`longwood_medical_area`); the key
+    is `longwood`.
+- Open questions for the team:
+  1. Spec sheet Part C RT-HOLD-01 and B8 need F8's new second refusal.
+  2. Step 7 reads `cast.DEMO_VALUES` for the Fill demo values buttons. Say if any prefilled
+     value should change.
+- Steering (team writes this):
+- Verification (team writes this):
