@@ -206,6 +206,9 @@ CF_REASON_MIN_WEIGHT = 0.2  # show "Because you liked..." only when w is at leas
 # --- Contrast pair and coverage guarantee (sections 11.6 and 16.3) -----------------------------
 
 CONTRAST_MIN_GAP = 0.30
+# A real room (source "scraped") within this much of the top room's score is A, if the gap rule
+# still holds for it (step 7 follow-up, team decision B2, 2026-12-03).
+CONTRAST_REAL_A_WITHIN = 0.05
 MIN_ELIGIBLE = 8
 COVERAGE_RANDOM_HABIT_COMBOS = 200
 

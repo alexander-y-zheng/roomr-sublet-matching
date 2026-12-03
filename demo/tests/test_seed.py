@@ -27,6 +27,7 @@ from core.models import (
     Event,
     Landlord,
     Listing,
+    ListingSource,
     ListingStatus,
     Match,
     MatchStatus,
@@ -135,6 +136,7 @@ def _check_live_backup(b: scenarios.Build) -> None:
     assert _suggested(Role.LANDLORD) == str(_one(Landlord, Landlord.id == a.landlord_id).user_id)
     assert _suggested(Role.SUBLETTER) == str(quinn.id)
     assert a.id not in {s.listing_id for s in swipes if not s.liked}  # A can still match (L10)
+    assert a.source == ListingSource.SCRAPED  # a real room within 0.05 of the top room (decision B2)
     deck = matching.subletter_deck(quinn.id)
     assert deck.n_swipes == 8 and deck.cf_weight > 0
     assert any("Because you liked the room in" in c.reasons_text for c in deck.cards)  # L5

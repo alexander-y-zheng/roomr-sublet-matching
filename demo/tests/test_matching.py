@@ -678,3 +678,22 @@ def test_cf_state_is_rebuilt_after_a_reset(world):
     db.reset_db()
     with db.session_scope() as s:
         assert matching.get_cf_state(s, models) is not before
+
+
+def test_contrast_a_prefers_a_real_room_within_005():
+    """Section 11.6 / decision B2: a real room within CONTRAST_REAL_A_WITHIN of a synthetic top
+    room is A when the gap rule holds for it; otherwise A is the top room."""
+    from core import matching
+
+    card = lambda lid, score: SimpleNamespace(listing_id=lid, match_score=score)  # noqa: E731
+    src = lambda **kinds: {lid: SimpleNamespace(source=k) for lid, k in  # noqa: E731
+                           ((int(n[1:]), v) for n, v in kinds.items())}
+    cards = [card(1, 0.80), card(2, 0.77), card(3, 0.74), card(4, 0.30)]
+    listings = src(l1="synthetic", l2="synthetic", l3="scraped", l4="scraped")
+    assert matching._contrast_a(cards, cards, listings).listing_id == 1  # 3 is 0.06 below: too far
+    listings = src(l1="synthetic", l2="scraped", l3="scraped", l4="scraped")
+    assert matching._contrast_a(cards, cards, listings).listing_id == 2  # the best real room within 0.05
+    assert matching._contrast_a(cards, cards, src(l1="scraped", l2="scraped", l3="scraped", l4="x")).listing_id == 1
+    low_gap = [card(1, 0.60), card(2, 0.57), card(4, 0.29)]  # 0.57 - 0.29 < 0.30: the gap rule fails for 2
+    assert matching._contrast_a(low_gap, low_gap, listings).listing_id == 1
+    assert matching._contrast_a([], cards, listings) is None

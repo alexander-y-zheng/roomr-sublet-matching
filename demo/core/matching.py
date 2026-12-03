@@ -1298,9 +1298,32 @@ class ContrastPair:
         return self.a_score - self.b_score
 
 
+def _contrast_a(open_cards: list[ListingCard], cards: list[ListingCard],
+                listings: dict[int, Listing]) -> ListingCard | None:
+    """Section 11.6 A: the top room the subletter hasn't passed, unless that room is synthetic and
+    a real room (source "scraped") scores within CONTRAST_REAL_A_WITHIN of it with the gap rule
+    still holding for it (some other room at least CONTRAST_MIN_GAP below); then the best such
+    real room (team decision B2, 2026-12-03). Cards are best first."""
+    if not open_cards:
+        return None
+    top = open_cards[0]
+    if listings[top.listing_id].source == ListingSource.SCRAPED.value:
+        return top
+    for c in open_cards:
+        if top.match_score - c.match_score > config.CONTRAST_REAL_A_WITHIN:
+            break
+        if listings[c.listing_id].source != ListingSource.SCRAPED.value:
+            continue
+        lowest_other = min((o.match_score for o in cards if o.listing_id != c.listing_id), default=None)
+        if lowest_other is not None and c.match_score - lowest_other >= config.CONTRAST_MIN_GAP:
+            return c
+    return top
+
+
 def pick_contrast_pair(subletter_id: int, *, session: Session | None = None,
                        models: Models | None = None) -> ContrastPair | None:
-    """A = the best-scoring room the subletter hasn't passed. B (pre-step-7 Part 0 B, for L9's low
+    """A = the best-scoring room the subletter hasn't passed, or a real room within
+    CONTRAST_REAL_A_WITHIN of it when that one is synthetic (`_contrast_a`). B (pre-step-7 Part 0 B, for L9's low
     rank): among the other rooms that give a gap of at least CONTRAST_MIN_GAP, the lowest-scoring
     one whose household list has the profile in its bottom half; if none does, the worst of the
     rest (section 11.6). Both are eligible from the household side (decision 9). Computes only;
@@ -1314,11 +1337,11 @@ def pick_contrast_pair(subletter_id: int, *, session: Session | None = None,
         rooms, eligibilities, _ = _listing_candidates(s, person, swiped=lambda r: r.listing.id in hh_seen)
         cards, _ = _listing_cards(s, person, rooms, eligibilities, models, mode, cf_state)
         passed = {lid for lid, liked in _subletter_swipes(s, subletter_id).items() if not liked}
-        a = next((c for c in cards if c.listing_id not in passed), None)
+        listings = {r.listing.id: r.listing for r in rooms}
+        a = _contrast_a([c for c in cards if c.listing_id not in passed], cards, listings)
         rest = [c for c in cards if a is not None and c.listing_id != a.listing_id]
         if a is None or not rest:
             return None
-        listings = {r.listing.id: r.listing for r in rooms}
         by_id = {r.listing.id: r for r in rooms}
         everyone = _people(s)
         ranks: dict[int, tuple[int, int]] = {}
