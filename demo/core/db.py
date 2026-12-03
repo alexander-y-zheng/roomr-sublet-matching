@@ -7,6 +7,7 @@ The settings helpers here are low level and write no events: callers that change
 """
 
 import os
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -63,13 +64,19 @@ def dispose_engine() -> None:
 
 
 @contextmanager
-def session_scope() -> Iterator[Session]:
+def session_scope(*, write: bool = False) -> Iterator[Session]:
     """A session that commits on success and rolls back on any error.
 
     Objects stay readable after the commit (`expire_on_commit=False`), which views need.
+    `write=True` takes SQLite's write lock first (`BEGIN IMMEDIATE`), so a service's checks and
+    its changes run as one serial step: two windows acting at once can't both pass a guard such
+    as R-HOLD-01 and both commit. The other waits up to `SQLITE_BUSY_TIMEOUT_MS`, then reads the
+    first one's result. Readers are never blocked (WAL).
     """
     with Session(get_engine(), expire_on_commit=False) as session:
         try:
+            if write:
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
             yield session
             session.commit()
         except BaseException:
@@ -106,11 +113,15 @@ def reset_db(*, recreate_schema: bool = False) -> None:
     if recreate_schema:
         SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
-    with session_scope() as session:
+    with session_scope(write=True) as session:
         connection = session.connection()
         for table in reversed(SQLModel.metadata.sorted_tables):  # children before parents
             connection.execute(table.delete())
     init_db()
+    with session_scope(write=True) as session:
+        # Ids restart after a reset, so caches keyed on row counts and ids (matching's CF state)
+        # also key on this, which changes on every reset, from any process.
+        set_setting(session, SettingKey.RESET_GENERATION, uuid.uuid4().hex)
 
 
 def get_setting(session: Session, key: str, default: str | None = None) -> str | None:

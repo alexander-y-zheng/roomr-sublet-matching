@@ -456,3 +456,385 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   4. Merge `feat/step-4-models` (it also carries the step 3 follow-up commits).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-02 19:25 EST · Step 5: Matching, services, flow tests
+- Prompt (summary): record the step 4 decisions (accept the hybrid result, non-inferiority test,
+  `CF_K = 10` stays, model B stays LightGBM) as the first commit on `feat/step-5-matching`; plan
+  step 5 and stop; after the OK ("those look good, please start building") build
+  `core/matching.py`, `core/services.py` and the section 17 tests for step 5, the full
+  TC_LIVE_01 and an L5 test; report failing contrast-gap cells and stop rather than lower
+  `CONTRAST_MIN_GAP` or change the pool (decision F); report the re-score time after a swipe.
+- What was built or changed (files):
+  - `CLAUDE.md`: step 4 decisions (sections 12.3, 12.5, 17, 22, with the list of documents that
+    claim hybrid "pulls ahead"); step 5 decisions 1–10 (sections 3, 8, 10, 11.4, 11.5 with the
+    full reason / watch-out template table, 11.6, 13.2, 16.3, 22).
+  - `core/config.py`: `HYBRID_NONINFERIORITY_SES`, `SCHOOL_NAMES`, `MESSAGE_MAX_CHARS`, watch-out
+    thresholds, answer labels, `TOP_PICK_SETTING`, `GENERATED_PERSONA_PREFIX`, `RESCORE_TARGET_MS`.
+  - `core/models.py`: staff item kind `note_flag` (the CHECK constraint changes, so an existing
+    `demo.db` must be recreated; step 6's reset will do it).
+  - `core/events.py`: the full event-kind list, `log_event(at=...)` for due-time events,
+    `notifications_for` / `notification_text` (notifications are events, decision 2).
+  - `core/matching.py` (new): model loading with the hybrid -> content -> rules fallback and its
+    label; CF state rebuilt from training swipes plus demo swipes (cached on the swipe count);
+    batched scoring; reasons and watch-outs from `pred_contrib` with the fill rules; card data
+    (`ListingCard`, `SubletterCard`, first name, school, dates, answers, note and badge only on the
+    household side); subletter deck, sublessor deck, both Likes you lists, top pick, audience
+    spotlight, ranking before/after, contrast-pair picker.
+  - `core/services.py` (new): every section 7 transition (sign-up and school check, audience
+    profile, listing creation with price reference and red flags, landlord decisions, resend,
+    staff Clear / Confirm fraud, swipes and matches, chat with flagging, propose, roommates,
+    landlord approval of the subletter, fictional address, signing, payments, move-in, room
+    checked, outcome, withdraw, 48 h reminder and 72 h expiry, clock, switches, contrast pair,
+    top pick). Every refusal returns what happened and what to do next (R-UX-01) and logs
+    `action_refused`.
+  - Tests: `tests/factories.py`, `tests/pool_loader.py` (loads the real pool into a temp
+    database, no `seed/` yet), fixtures `world` and `pool` in `tests/conftest.py`; new tests in
+    `test_flow.py`, `test_matching.py`, `test_rules.py`, `test_live.py`, `test_privacy.py`;
+    `test_ML_hybrid_curve` is now the non-inferiority test.
+- Rule or threshold changes: step 5 decisions 1–10 as recorded in CLAUDE.md section 22. No
+  threshold changed. `CONTRAST_MIN_GAP` and the pool are unchanged (decision F).
+- Tests run and results: `pytest -q`: 240 passed, 1 xfailed (strict) in 56 s.
+  - **TC_LIVE_01 eligibility half: passes** (950 cells, at least 12 eligible live rooms each).
+  - **TC_LIVE_01 contrast gap, default-answer grid (750 cells): passes.**
+  - **TC_LIVE_01 contrast gap, 200 random habit cells: fails, 29 cells under 0.30** (smallest gap
+    0.071, median gap over all 950 cells 0.745). Recorded as
+    `test_TC_LIVE_01_coverage_random_habits`, strict xfail, pending the team. In every failing
+    cell the worst match is about 0.01, and no room scores above 0.32, so there is no strong match
+    to contrast with. 24 of the 29 are smokers (24 of the 61 random smokers fail; 0 of the 70
+    non-smokers fail). 27 are pet owners (27 of 112). The pool explains it: of 185 live
+    households, 12 allow smoking and 3 allow smoking and pets (spring: 0). 13 of the 29 are at
+    $1,150 or less. Failing cells (period, budget, work area: gap; smoking / pets):
+    summer $1,000 Seaport 0.071 (yes/pet); summer $1,000 Davis 0.103 (yes/pet); spring $1,000
+    Back Bay 0.107 (yes/pet); spring $1,000 Fenway 0.123 (yes/pet); summer $1,000 Davis 0.140
+    (outside/pet); spring $1,100 Downtown 0.141 (yes/pet); summer $1,150 Waltham 0.153
+    (yes/pet); summer $1,000 Northeastern 0.159 (outside/pet); summer $1,050 Davis 0.163
+    (yes/pet); spring $1,000 Waltham 0.189 (outside/none); fall $1,550 Davis 0.209 (yes/pet);
+    summer $1,000 Northeastern 0.209 (outside/pet); spring $1,150 Seaport 0.211 (yes/pet);
+    summer $1,300 Back Bay 0.223 (yes/pet); summer $1,350 Waltham 0.223 (yes/pet); fall $1,250
+    Downtown 0.235 (yes/pet); spring $1,800 Seaport 0.236 (yes/pet); summer $1,550 Longwood
+    0.240 (yes/pet); summer $1,050 Seaport 0.242 (outside/pet); spring $1,600 Back Bay 0.248
+    (yes/pet); spring $1,700 Seaport 0.255 (yes/pet); spring $2,100 Fenway 0.255 (yes/pet); fall
+    $1,550 Harvard Sq 0.256 (yes/pet); spring $2,100 Downtown 0.262 (yes/pet); spring $2,100
+    Seaport 0.273 (yes/pet); spring $1,800 Harvard Sq 0.274 (yes/pet); spring $2,100 Downtown
+    0.293 (yes/none); summer $1,550 Longwood 0.294 (yes/pet); fall $1,250 Kendall 0.296
+    (yes/pet).
+  - Re-score after a swipe (full subletter deck rebuild with CF): **median 60 ms, max 74 ms**
+    (target 300 ms).
+  - L5: in each period a fresh audience profile's deck re-ordered after 8 of 8 swipes; the first
+    "Because you liked the room in ..." reason appeared at swipe 3; counter and CF weight bar rise
+    every swipe.
+  - TC_LIVE_02 example: "A: Jeanette, 74% · B: Roger, 14%"; A ranks 1 of 28 in its household's
+    list, B ranks 6 of 11.
+  - TC_EXPL_01/02: 689 subletter cards per mode; every reason and watch-out recomputed from the
+    facts. Cards with fewer than 2 reasons: 3 (hybrid), 6 (content), 6 (rules), each with no
+    other true favorable fact; 1 card with no watch-out.
+  - TC_CF_02 (deck): after 3 likes, rooms CF rates similar move up in every period (+3.7 to
+    +5.4%). Hidden-cluster rooms move less and not always up (-0.5, +3.8, +3.1, -1.9%).
+- What broke and how it was fixed:
+  1. PR #4 (step 4) was not merged, so `feat/step-5-matching` starts from `feat/step-4-models`,
+     not `main`.
+  2. Long shell heredocs failed to parse again; scripts were written with the file tool.
+  3. A cancelled match first wrote two `match_cancelled` events; it now writes one with a
+     message per side.
+  4. A test's `monkeypatch.undo()` also undid the temp database path, so one deck read
+     `demo/demo.db` (reads only). Replaced with explicit restores.
+  5. Some cards have only one true favorable fact; the test allows one reason only when no
+     other favorable fact holds (R-ML-02 wins over "2–3 reasons").
+  6. The privacy test flagged "Fenwood Road": it is an MBTA station name used in the generated
+     descriptions (and one room's scraped street). Station names are excluded from the leak check.
+- Open questions for the team:
+  1. **Contrast gap (decision F, blocking L7 for some live answers):** 29 of 200 random habit
+     cells fail, almost all smokers and/or pet owners. Options: (a) let the generator give more
+     pool households `smoking_ok` and `pets_ok` where the scrape doesn't state a preference
+     (a pool change, so a data card change too); (b) state in 16.3 that the gap is required for
+     non-smoking profiles only, and the picker warns otherwise (already does); (c) lower
+     `CONTRAST_MIN_GAP` for those cells; (d) accept and rehearse with non-smoking answers. Not
+     changed without your decision.
+  2. L9 says B should rank low in its own household's list; in the example B ranks 6 of 11, the
+     middle. The picker chooses B by lowest match score, not by rank. Should the picker prefer a
+     B where the profile ranks in the bottom half?
+  3. A few cards show 1 reason instead of 2–3 because only one true favorable fact exists. Keep
+     (R-ML-02) or change the L4 wording?
+  4. Hidden neighborhood clusters barely move the deck (CF finds swipe similarity, which only
+     partly follows the clusters). Fine for L5's story; don't claim CF learns neighborhoods on stage.
+  5. "Fenwood Road" is a station name and also one scraped street: is showing station names OK?
+  6. Merge PR #4 before this branch; recreate `demo.db` at step 6 (new `note_flag` constraint).
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: contrast gap, option (a)
+- Prompt (summary): "go with option (a), more smoking and pets households."
+- What was built or changed (files):
+  - `ml/generator_config.py`: `SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3`.
+  - `ml/generate_training_data.py`: `ensure_smoking_pets_households` runs after the household
+    draws. Each period x price band (<= $1,000, $1,000–1,400, above) gets at least 3 live rooms
+    whose household allows both smoking and pets. Only drawn households change, never one whose
+    scrape states "no smoking" or "no pets", picked with its own seeded stream, so no other draw
+    shifts. The data card and the printed report say how many changed.
+  - Data regenerated (24 households changed: spring 9, summer 7, fall 8; now 36 of 200 allow
+    smoking, 77 pets, 28 both) and models retrained (`models/`, `ml/DATA_CARD.md`).
+  - `CLAUDE.md`: sections 12.2 step 2, 12.3, 12.5, 16.3, 17 and 22.
+  - `tests/test_live.py`: the strict xfail's reason now gives the new count.
+- How it was chosen (all in memory with the step 4 models, before changing the generator):
+  - Raising the draw rates (smoking OK 10% -> 20–30%, pets OK 30% -> 45–60%) left 6–25 failing
+    cells and one default-grid cell at 0.286. Random draws rarely land on the rooms that are
+    otherwise good fits at low budgets.
+  - Making every household smoking-and-pets-OK broke the default grid (223 failures), because
+    non-smokers then conflict everywhere.
+  - A quota per period x price band of 2–5 left 3–9 failures, with no gain past 3. K = 3 was
+    chosen as the smallest that worked in every trial. The generator's own seed was used as is,
+    not picked to pass the test.
+- Rule or threshold changes: no threshold changed (`CONTRAST_MIN_GAP` is still 0.30). Pool rooms,
+  dates and prices are unchanged; only 24 drawn household answers changed.
+- Tests run and results: `pytest -q`: 240 passed, 1 xfailed (strict).
+  - Model card after retraining: content AUC 0.853, hybrid after 10 swipes 0.842. Learning curve
+    at k = 10: hybrid 0.658 vs. content 0.669, paired difference -0.011 ± 0.017 se (non-inferiority
+    holds). Household AUC: LightGBM 0.745, logistic 0.754 (1,609 fit rows). Smoking conflict
+    learned -1.96 (was -1.6), pets conflict -3.87 (was -4.2).
+  - TC_LIVE_01: eligibility passes in all 950 cells (minimum 12 eligible rooms). Default-answer
+    grid gaps all pass, but the smallest is now 0.308 (was 0.354). **Random habit cells under
+    0.30: 7 of 200 (was 29)**, all at $1,150 or less, 6 in spring:
+    - spring $1,000 Waltham 0.197 (outside only, no pet, wants a private bath);
+    - summer $1,000 Davis 0.254 (outside only, pet);
+    - spring $1,050 Kendall 0.261 (smoker, no pet);
+    - spring $1,050 Longwood 0.271 (smoker, no pet);
+    - spring $1,000 Fenway 0.277 (smoker, pet);
+    - spring $1,150 Seaport 0.291 (non-smoker, no pet);
+    - spring $1,000 Back Bay 0.292 (smoker, pet).
+  - The best room in these cells scores 0.28–0.38. Spring's low-price rooms keep their real dates
+    (several cover only 79–85% of the period), and the rooms are far from these work areas.
+  - L5 unchanged: re-ordered after 8 of 8 swipes, first CF reason at swipe 3 in every period.
+    Re-score median 56 ms, max 104 ms.
+  - TC_LIVE_02 example: "A: Ellen, 71% · B: Roger, 20%"; A ranks 1 of 15, B ranks 9 of 13.
+- What broke and how it was fixed: the data card first printed the counts as "…2027 9"; it now
+  reads "Jan 4 to Jun 26, 2027: 9".
+- Open questions for the team:
+  1. **The 7 remaining cells (decision F):** more of option (a) won't fix them; they are
+     low-budget spring rooms that fit poorly. Options:
+     - (i) accept them: the picker already returns the widest pair with a warning, and the
+       driver can rehearse with a budget above $1,150;
+     - (ii) let the generator re-date a few spring low-price rooms to cover the full period;
+     - (iii) a synthetic top-up of a few low-price spring rooms (section 12.2 allows top-ups only
+       for the coverage test, which this is);
+     - (iv) set the live form's budget floor above $1,150.
+  2. The default grid's smallest gap is now 0.308, close to the bound. Any later pool or model
+     change could push it under.
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: gap top-ups for the best demo
+- Prompt (summary): "go with whatever gives the best demo and then create a pr."
+- Choice: (iii) synthetic top-ups, then (i) for what remains.
+  - (iii) is what section 12.2 prescribes when the coverage test fails. It keeps the full budget
+    slider and leaves the real rooms' dates alone.
+  - Not chosen: (ii) re-dating real rooms (it would show invented dates on real rooms that
+    already fit) and (iv) raising `BUDGET_MIN` (it removes a realistic student budget from the
+    live form).
+- What was built or changed (files):
+  - `ml/generator_config.py`: `GAP_TOP_UP_ROOMS = {spring 8, summer 4, fall 2}`.
+  - `ml/generate_training_data.py`: `gap_top_up` adds that many synthetic rooms per period at or
+    below $1,000, covering the whole period. Place and room facts come from a random scraped
+    candidate, the rent from a random low-price candidate (own seeded stream). The synthetic-room
+    builder is shared with the eligibility `top_up` (`_synthetic_room`). The data card reports the
+    top-ups and how their counts were chosen.
+  - Data regenerated (pool 214 = 200 real + 14 synthetic) and models retrained.
+  - `tests/test_ml.py`: the step 3 pool checks now apply to the 200 real rooms. The new
+    `test_gap_top_ups_are_synthetic_full_period` checks the top-ups (synthetic, live,
+    <= $1,000, whole period, no scraped id, a real candidate's place).
+  - `tests/test_live.py`: the strict xfail now names the 2 accepted cells.
+  - `CLAUDE.md`: sections 12.2, 12.3, 12.5, 15.2 and 22.
+- How the counts were chosen (search script in the scratchpad, temp folders only):
+  - Each configuration was regenerated, retrained and scored on the 950 coverage cells plus 2,000
+    fresh random answer sets (seed 20261203).
+  - Results (Spring / Summer / Fall: seeded cells under the gap, fresh share under the gap,
+    smallest default-grid gap):
+    - 0/0/0: 7, 3.1%, 0.308
+    - 2/0/0: 2, 1.9%, 0.348
+    - 4/0/0: 2, 1.9%, 0.302
+    - 4/2/0: 3, 1.4%, 0.277 (breaks the default grid)
+    - 6/3/0: 3, 0.9%, 0.293 (breaks the default grid)
+    - 6/3/2: 3, 0.6%, 0.325
+    - 8/4/0: 2, 0.9%, 0.342
+    - **8/4/2: 2, 0.7%, 0.380**
+    - 10/5/3: 1, 1.6%, 0.502
+    - 8/6/4: 1, 1.8%, 0.346
+  - The numbers move by retraining noise as much as by the counts. No configuration passes all
+    200 seeded cells, so tuning further would fit noise in those 200. 8/4/2 was chosen: one of
+    the lowest fresh rates, with a wide default-grid margin.
+- Rule or threshold changes: no threshold changed. 14 synthetic rooms added to the pool; no real
+  room removed. Section 12.2's "fewest that make it pass" could not be met (no count passes), and
+  CLAUDE.md now says so.
+- Tests run and results: `pytest -q`: 241 passed, 1 xfailed (strict).
+  - TC_LIVE_01:
+    - eligible rooms at least 14 in every cell (was 12);
+    - default grid smallest gap 0.380, median 0.840;
+    - random habit cells under 0.30: **2 of 200**: summer $1,000 Davis Square 0.179 and spring
+      $1,000 Back Bay 0.263, both smokers with a pet.
+  - TC_LIVE_02 example: "A: Ellen, 74% · B: Steven, 12%". A ranks 2 of 19 in its household's
+    list and B ranks 19 of 21, so L9's "low rank" now shows.
+  - L5 unchanged (re-ordered after 8 of 8 swipes, first CF reason at swipe 3). Re-score median
+    64 ms, max 174 ms.
+  - Model card:
+    - content AUC 0.874; hybrid after 10 swipes 0.870;
+    - learning curve at k = 10: hybrid 0.641 vs. content 0.652, difference -0.010 ± 0.010 se
+      (non-inferiority holds);
+    - household AUC: LightGBM 0.706, logistic 0.721.
+- What broke and how it was fixed: three step 3 pool tests assumed every pool room is scraped.
+  They now check the real rooms, and the top-ups have their own test. Tests read the top-up counts
+  from the generator's report, because only the generator may import `generator_config`.
+- Open questions for the team:
+  1. The 2 accepted cells: the admin view (step 8) should show the picker's warning clearly, so
+     the driver knows when the contrast is weaker than 30 points.
+  2. Household AUC dropped to 0.706 (logistic 0.721). Model B stays LightGBM (step 5 decision 2),
+     but the gap to logistic regression grew slightly.
+  3. The 14 synthetic rooms show the "Synthetic" badge, not "Synthetic · real room facts".
+     Spec sheet B2 should say the pool is 200 real rooms plus 14 synthetic top-ups.
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: PR #5 review fixes (Copilot)
+- Prompt (summary): "please check the comments made on the pr and fix it to the best of your
+  ability." Copilot left 11 inline comments on PR #5. All 11 were valid, and all are fixed.
+- What was built or changed (files), comment by comment:
+  1. **Flagged sublessor note cancelled unrelated matches** (`core/services.py` `confirm_fraud`).
+     It now cancels only the match whose two people are the flagged swipe's sender and recipient.
+  2. **Held money stranded on a cancelled deal** (`_cancel_match`). Payments still `held` go back
+     to the subletter (`returned_to_subletter`), with a new `payments_refunded` event and a notice
+     (`core/events.py`).
+  3. **Approval checks not atomic** (`core/db.py`). `session_scope(write=True)` issues `BEGIN
+     IMMEDIATE`, and every service session uses it (31 sessions). A second window waits for the
+     first, then reads its result. No service nests sessions, so this can't deadlock.
+  4. **Stale request dates at landlord approval** (`landlord_decide_match`). The approval is now
+     refused before anything changes when the subletter's current request overlaps the room by
+     less than `MIN_OVERLAP_FRAC` of their dates. The old fallback silently used the listing's
+     dates.
+  5. **Second signing allowed while the first deal was unsigned** (`sign_agreement`). Signing now
+     uses the same check as landlord approval: any other deal at landlord approval or later. The
+     old helper, which only counted signed deals, was removed.
+  6. **Concurrent signatures** (`sign_agreement`). Fixed by the write lock (3), plus a re-read of
+     the agreement after saving this side's signature.
+  7. **CF cache reused after a reset** (`core/matching.py`). `reset_db` writes a new
+     `reset_generation` setting (`core/models.py`, `core/db.py`), and the CF cache keys on it.
+  8. **Contrast picker dropped the audience's like notes** (`_listing_cards`). It now passes the
+     subletter's own like notes (model B reads `note_present`), so the picker's numbers equal
+     `pair_score` and the spotlight. Scoring at 0 swipes (`use_history=False`) is unchanged.
+  9. **Refusal for an unknown persona raised a foreign-key error** (`_refuse`). It is now logged
+     with no actor (`unknown_actor_id` in the payload) and returns its explanation.
+  10. **Descriptions always said "Private room"** (`describe_listing`). The wording now follows
+      the room type: private room, shared room or entire unit (no roommates line for an entire
+      unit with none).
+  11. **One expected failure covered all 200 random cells** (`tests/test_live.py`). Now one test
+      per cell; only the 2 accepted cells (`ACCEPTED_GAP_CELLS`) are strict xfails. A new failing
+      cell now fails the suite.
+- Tests added:
+  - `tests/test_flow.py`: refund on a cancelled paid deal; note flag cancels only that pair;
+    stale dates refused; second signing refused while the first is unsigned; unknown persona;
+    write sessions run one at a time (two threads); descriptions by room type (4 cases); the
+    reset generation changes on every reset.
+  - `tests/test_matching.py`: the picker counts like notes; the CF state is rebuilt after a reset.
+  - The two matching tests fail on the old `core/matching.py` and pass on the fix (checked).
+- Rule or threshold changes:
+  - Section 7: the new payment transition (cancel while held -> returned to the subletter).
+  - Section 8: `reset_generation` setting.
+  - Section 22: decision entry for all 10 code changes.
+  - No threshold changed.
+- Tests run and results: `pytest -q`: 452 passed, 2 xfailed. The count grew from 241 because
+  the random-habit test is now 200 tests. Re-score after a swipe: median 63 ms, max 144 ms.
+- What broke and how it was fixed:
+  - Removing the old signing helper also cut the three refusal-text constants defined after it.
+    The flow tests caught it (`NameError`), and the constants were restored.
+  - The step 1 reset test counted only the default settings; it now expects the reset
+    generation too.
+- Open questions for the team: none new. Spec sheet B5 R-PAY-01 may add "a cancelled deal's held
+  money is returned".
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: Part 0 (scam-priced rooms, fraud on a sublessor's message, double pay)
+- Prompt (summary): Part 0 before PR #5 is merged. A: every room in the demo passes R-FLAG-01
+  (reverse decision 3a; leave scam-priced candidates out; price synthetic top-ups at or above 60%
+  of their place's median, rounded up to $25, inside their band; re-choose the top-up counts the
+  same way; regenerate, retrain and report). B: confirming fraud on a chat message the sublessor
+  sent also removes the listing. C: `pay()` on a paid deal is refused with "Already paid: the
+  first month and deposit are held until move-in." and no next step. One regression test each;
+  update the data card, CLAUDE.md and the other tests.
+- What was built or changed (files):
+  - `ml/generate_training_data.py`: `place_reference` / `rent_floor`. `load_candidates` drops
+    candidates priced under 60% of their comparable median, using the app's reference (section
+    13.1), with a room never its own comparable. `priced_synthetic` draws a top-up's rent from the
+    candidates in its band and raises it to the place's floor, skipping places where that leaves
+    the band. Both `top_up` and `gap_top_up` use it. `generate()` checks every pool room and
+    stops if any is flagged. Data card: "Synthetic" column; the low-price paragraph is now
+    "Every room passes the price check".
+  - `ml/generator_config.py`: `GAP_TOP_UP_ROOMS` 8 / 4 / 2 -> 8 / 6 / 4.
+  - `core/config.py`: `SYNTHETIC_RENT_STEP = 25`, `SYNTHETIC_PLACE_TRIES = 2000`.
+  - `core/services.py`: `_remove_listing` (shared by listing flags and sublessor messages).
+    `confirm_fraud` on a message the sublessor sent removes the listing and cancels every open
+    match on it (`fraud`, held money returned); on a message the subletter sent it still cancels
+    only that match. `pay()`: `ALREADY_PAID` when paid; "Already paid: the first month went to
+    the sublessor at move-in." after move-in. No next step on either.
+  - `ml/DATA_CARD.md` and `models/*` regenerated; CLAUDE.md sections 9, 12.2, 12.3, 12.5, 13.2,
+    15.2 and 22.
+- How the top-up counts were re-chosen (same method as before: regenerate, retrain, then score
+  the 950 default-grid cells, the 200 seeded random cells and 2,000 fresh random answer sets,
+  seed 20261203):
+
+  | Gap top-ups (spring / summer / fall) | Fresh sets under the gap | Smallest default-grid gap | Seeded random cells under | Synthetic #1 cards (search) |
+  |---|---|---|---|---|
+  | 0 / 0 / 0 | 2.5% | 0.227 | 18 | 1 |
+  | 2 / 1 / 1 | 4.2% | 0.248 | 11 | 5 |
+  | 4 / 2 / 2 | 2.1% | 0.280 | 4 | 13 |
+  | 6 / 3 / 2 | 3.4% | 0.320 | 4 | 20 |
+  | 8 / 4 / 2 | 1.4% | 0.358 | 3 | 22 |
+  | **8 / 6 / 4 (chosen)** | **1.1%** | **0.386** | **3** | 20 |
+  | 10 / 6 / 6 | 1.1% | 0.391 | 3 | 18 |
+
+  8 / 6 / 4 is the smallest count with the best fresh-set rate; 10 / 6 / 6 adds 4 rooms for no gain.
+- Pool: 329 candidates (349 minus 20 price-flagged, 15 of them at $1,000 or less). 220 rooms =
+  200 real + 2 eligibility top-ups (fall, $1,000) + 18 gap top-ups (8 / 6 / 4). Synthetic per
+  period: spring 8, summer 6, fall 6. Live: 205. Real rooms miss the <= $1,000 minimum in summer
+  and fall (6 each, reported as missed targets); the full pool has 20 / 12 / 12. Every pool room
+  passes the price check.
+- TC_LIVE_01: at least 12 eligible live rooms in every cell (fall, $1,000). Default-answer grid:
+  smallest gap 0.386, median 0.823. Random-habit cells: 197 of 200 pass. The 2 previously accepted
+  cells now pass, so their strict xfails would XPASS. 3 different cells fall under the gap:
+  random 192 (spring, Waltham, $1,000) at 0.188, random 99 (summer, Northeastern, $1,000) at
+  0.283, and random 78 (summer, Waltham, $1,150) at 0.298. Under standing decision (i) they
+  replace the old pair in `ACCEPTED_GAP_CELLS`. Median gap over all cells: 0.814.
+- Model card (old -> new): content ROC AUC 0.874 -> 0.825; hybrid after 10 swipes 0.870 ->
+  0.819; logistic 0.875 -> 0.832; rule score 0.710 -> 0.684. Precision@5 of mutual likes:
+  LightGBM 0.390 -> 0.352, hybrid 0.403 -> 0.334, logistic 0.407 -> 0.362. Learning curve at
+  k = 10: content 0.652 -> 0.569, hybrid 0.641 -> 0.572 (hybrid - content -0.010 ± 0.010 ->
+  +0.003 ± 0.012). At k = 15 it is -0.021 ± 0.013, inside the 2-se bound. Household AUC:
+  LightGBM 0.706 -> 0.692, logistic 0.721 -> 0.737. Everything drops because the 20 cheapest-for-
+  their-area rooms, the easiest likes, are gone.
+- 40 random live-form profiles (seed `config.SEED`): #1 card under 60% of its median **0** of 40
+  (was 13). #1 card synthetic **16** of 40, while synthetic rooms are 9% of the pool.
+- Tests added: `test_fraud_on_a_sublessor_message_removes_the_listing`,
+  `test_fraud_on_a_subletter_message_cancels_only_that_match`,
+  `test_paying_twice_is_refused_as_already_paid` (`test_flow.py`);
+  `test_every_pool_room_passes_the_price_check`,
+  `test_top_cards_for_live_form_profiles_pass_the_price_check`,
+  `test_load_candidates_leaves_out_scam_priced_rooms`,
+  `test_priced_synthetic_rent_passes_the_price_check_inside_the_band`, and the renamed
+  `test_synthetic_rooms_are_live_full_period_and_priced` (`test_ml.py`). The earlier refund test
+  now expects the listing `removed` (Maya sent the message).
+- Rule or threshold changes: decision 3a reversed (sections 9 R-FLAG-01, 12.2, 13.2, 15.2, 22);
+  `GAP_TOP_UP_ROOMS` 8 / 6 / 4; accepted gap cells re-picked. No threshold changed
+  (`CONTRAST_MIN_GAP`, `MIN_ELIGIBLE`, `PRICE_LOW_FRAC` unchanged).
+- Tests run and results: `pytest -q`: 458 passed, 3 xfailed (the 3 accepted gap cells), 75 s.
+- What broke and how it was fixed:
+  - The fixture medians in the new `priced_synthetic` test first made one place impossible
+    (floor $1,025 above the $1,000 band). Fixed by changing the fixture median.
+  - Wrong `PriceReference` fields in the test stub; fixed.
+- Open questions for the team:
+  1. **Synthetic rooms are 40% of #1 cards but 9% of the pool.** They sit near 60% of their
+     place's median and cover the whole period, so they are unusually good deals for low budgets.
+     Options: price them nearer their place's median (clipped to the band; fewer low-band places
+     qualify), or keep them as they are. Not changed without the team's say.
+  2. Confirm the 3 re-picked accepted cells (decision (i) named the cells, not the rule).
+  3. Spec sheet: B5 R-FLAG-01 and B2 Scraped Boston Listings (scam-priced rooms left out, no
+     unchecked seeded pool), B2 Synthetic Data (200 real + 20 synthetic), B5 R-FLAG-01 or B4b (a
+     sublessor's confirmed scam message removes the listing).
+- Steering (team writes this):
+- Verification (team writes this):

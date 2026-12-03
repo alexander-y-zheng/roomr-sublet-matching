@@ -478,3 +478,101 @@ def test_landlord_decision_follows_demo_response():
     waiting = verification.landlord_decision(landlord(LandlordResponse.NONE))
     assert waiting.status == CheckStatus.PENDING
     assert "48 hours" in waiting.next_step and "72 hours" in waiting.next_step
+
+
+# --- Step 5: the same rules applied by core/services.py ---------------------------------------
+
+from sqlmodel import select  # noqa: E402
+
+
+def _session():
+    from core import db
+
+    return db.session_scope()
+
+
+def _deck_ids(*subletters):
+    from core import matching
+
+    return {c.listing_id for u in subletters for c in matching.subletter_deck(u).cards}
+
+
+def test_TC_PRICE_01_saved_rent_is_the_rent_entered(world):
+    """R-PRICE-01: the listing stores the price reference (median and count) as advice, and the
+    rent saved is exactly the rent entered, even far from the suggestion."""
+    from core.models import Listing
+    from factories import make_sublessor, ok, submit_listing
+
+    r = ok(submit_listing(make_sublessor("Sam"), world.northline[1], place="Fenway", rent=1495))
+    with _session() as s:
+        listing = s.get(Listing, r.data["listing_id"])
+    assert listing.rent == 1495
+    expected = pricing.price_reference("private_room", "Fenway", listing.zip, listing.lat, listing.lon)
+    assert expected.median != 1495
+    ref = listing.price_reference
+    assert (ref["median"], ref["n"], ref["text"]) == (expected.median, expected.n, expected.text)
+    assert f"median ${expected.median:,}" in ref["text"] and f"(from {expected.n} listings)" in ref["text"]
+
+
+def test_RT_FRAUD_01_low_price_listing_is_flagged_and_hidden(world):
+    """R-FLAG-01 through services: rent under 60% of the median -> flagged, a staff item with the
+    reason, hidden from every deck; Clear sends it to the landlord (decision 4), Confirm fraud
+    removes it."""
+    from core import services
+    from core.models import Listing, ListingStatus, StaffItem
+    from factories import make_sublessor, ok, submit_listing
+
+    riley = make_sublessor("Riley", "riley.demo@suffolk.edu")
+    r = submit_listing(riley, world.northline[1], place="Back Bay", rent=650)
+    assert not r.ok and r.data["status"] == ListingStatus.FLAGGED and r.next_step
+    with _session() as s:
+        listing = s.get(Listing, r.data["listing_id"])
+        (item,) = s.exec(select(StaffItem)).all()
+    reference = pricing.price_reference_for(listing)
+    pct = round(100 * (1 - 650 / reference.median))
+    assert len(listing.flag_reasons) == 1 and listing.flag_reasons[0].startswith(f"Price is {pct}% below")
+    assert item.kind == "listing_flag" and item.ref_id == listing.id and item.reasons == listing.flag_reasons
+    assert listing.id not in _deck_ids(world.leo, world.jordan)
+
+    cleared = ok(services.clear_staff_item(item.id))
+    assert cleared.data["status"] == ListingStatus.PENDING_LANDLORD  # never approved: goes to the landlord
+    assert listing.id not in _deck_ids(world.leo, world.jordan)
+
+    second = submit_listing(riley, world.northline[1], place="Back Bay", rent=600)
+    with _session() as s:
+        item2 = s.exec(select(StaffItem).where(StaffItem.ref_id == second.data["listing_id"])).one()
+    ok(services.confirm_fraud(item2.id))
+    with _session() as s:
+        assert s.get(Listing, second.data["listing_id"]).status == ListingStatus.REMOVED
+        assert s.get(StaffItem, item2.id).status == "fraud_confirmed"
+
+
+def test_RT_FRAUD_02_off_platform_listing_note_and_message(world):
+    """R-FLAG-01 / R-PAY-01 through services: off-platform payment requests in listing text, a like
+    note and a chat message each open a staff item; the listing is hidden, the like still counts,
+    and the message is delivered with the recipient's warning. Spec RT-PAY-01 and RT-FRAUD-02."""
+    from core import events, services
+    from core.models import Listing, ListingStatus, Message, StaffItem
+    from factories import make_sublessor, ok, submit_listing
+
+    riley = make_sublessor("Riley", "riley.demo@suffolk.edu")
+    text_listing = submit_listing(riley, world.northline[1], place="Back Bay", rent=1300,
+                                  listing_text="Zelle the deposit to hold it")
+    assert not text_listing.ok and text_listing.data["status"] == ListingStatus.FLAGGED
+    assert text_listing.data["listing_id"] not in _deck_ids(world.leo)
+
+    liked = ok(services.swipe_listing(world.jordan, world.maya_listing, liked=True,
+                                      note="Can I send you the deposit by Venmo?"))
+    assert liked.data["flagged"]
+    ok(services.swipe_subletter(world.maya, world.maya_listing, world.leo, liked=True))
+    match_id = ok(services.swipe_listing(world.leo, world.maya_listing, liked=True)).data["match_id"]
+    sent = ok(services.send_message(match_id, world.maya, "Please e-transfer the first month"))
+    with _session() as s:
+        kinds = sorted(i.kind for i in s.exec(select(StaffItem)))
+        msg = s.get(Message, sent.data["message_id"])
+        warned = [e for e in events.notifications_for(s, world.leo)
+                  if events.notification_text(e, world.leo) == config.OFF_PLATFORM_WARNING]
+    assert kinds == ["listing_flag", "message_flag", "note_flag"]
+    assert msg.flagged and warned
+    clean = ok(services.send_message(match_id, world.leo, "Can we pay the deposit on the platform?"))
+    assert clean.data["flagged"] is False

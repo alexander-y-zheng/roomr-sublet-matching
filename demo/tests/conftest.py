@@ -39,6 +39,32 @@ def generated(tmp_path_factory):
     return out, report
 
 
+@pytest.fixture
+def world(db, tmp_path, monkeypatch):
+    """A hand-made world (tests/factories.py) in a fresh database: committed models, fixed
+    comparables (no snapshot needed) and no training swipes, so CF learns only from the test."""
+    import factories
+
+    from core import pricing
+
+    empty = tmp_path / "no_training_data"
+    empty.mkdir()
+    monkeypatch.setattr(config, "ML_DATA_DIR", empty)
+    monkeypatch.setattr(pricing, "load_comparables", factories.fake_comparables)
+    return factories.make_world()
+
+
+@pytest.fixture
+def pool(db, generated, monkeypatch):
+    """The real generated pool loaded into a fresh database (tests/pool_loader.py), with the
+    generated training swipes as CF history. Skips without the frozen snapshot."""
+    import pool_loader
+
+    data_dir, _ = generated
+    monkeypatch.setattr(config, "ML_DATA_DIR", data_dir)
+    return pool_loader.load_pool(data_dir)
+
+
 @pytest.fixture(scope="session")
 def trained(generated, tmp_path_factory):
     """One training run (section 12.3-12.5) on the `generated` data: (models folder, TrainResult).

@@ -52,7 +52,9 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
   orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
   `lgbtq_friendly`: do not load them into the demo database. Accessibility is a property of
   the listing (elevator, step-free entry), never of the person.
-- **No real money, no real email or SMS.** Payments and notifications are database records.
+- **No real money, no real email or SMS.** Payments and notifications are database records
+  (a notification is an `event` whose payload carries `notify` user ids and a `message`; step 5
+  decision 2, 2026-12-02).
 - **No login.** Each window picks a role from the URL and a persona from an "Acting as" dropdown.
 - **Read-only folders:** do not modify anything in `data/` or `data-scrape/` unless the team
   explicitly asks. The demo reads the frozen snapshot in `demo/data_frozen/` (section 6.1) and
@@ -261,7 +263,10 @@ possible answer still has rooms to show:
   `withdrawn`, `fraud`}.
 - Payment (simulated): at signing the subletter pays first month + deposit -> `held`.
   Move-in confirmed -> first month `released_to_sublessor`. Move-out check passed -> deposit
-  `returned_to_subletter`. (A dispute path to staff is optional, only if time allows.)
+  `returned_to_subletter`. A deal cancelled while money is still `held` (for example fraud
+  confirmed after payment) returns it to the subletter (`returned_to_subletter`, event
+  `payments_refunded`; PR #5 review, 2026-12-03). (A dispute path to staff is optional, only if
+  time allows.)
 
 ## 8. Database schema (SQLModel)
 
@@ -279,12 +284,15 @@ possible answer still has rooms to show:
 | `agreement` | match_id, rent, deposit, fee, start_date, end_date, address (fictional, generated when the agreement is created; shown only on the signed agreement, R-PRIV-01), landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
 | `payment` | id, match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
 | `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
-| `staff_item` | id, kind (`listing_flag`/`message_flag`), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
+| `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`; a `note_flag` refers to a swipe whose like note was flagged), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
 | `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
-| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
+| `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing`, `reset_generation` (new on every reset; a cache key, no event) |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
+A due-time event (the 48 h reminder, the 72 h expiry) is stamped with its due time, not the
+time the clock jump found it, so one +72 h jump logs the reminder at +48 h (`log_event(at=...)`,
+step 5 decision 3).
 Timestamps are naive datetimes in Boston local time (the demo runs in one place).
 
 Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
@@ -311,7 +319,7 @@ enforces it.
 | R-TRUST-03 | The landlord approves the **specific subletter** before the agreement can be signed. Reminder at `LANDLORD_REMINDER_HOURS = 48`, expiry at `LANDLORD_TIMEOUT_HOURS = 72`: the match is cancelled (`landlord_timeout`) and the listing returns to `live`. The same timings apply to listing approval (expiry sets `landlord_no_response`). |
 | R-ROOM-01 | All remaining roommates approve the subletter before the request goes to the landlord. Any rejection cancels the match (`roommate_rejected`). |
 | R-PAY-01 | Deposits and rent are paid only on the platform. Text asking for off-platform payment is flagged (section 13.2). |
-| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). The price check is skipped for the seeded listings pool, whose real rents are kept (section 12.2). |
+| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). Every room in the demo passes the price check, seeded pool rooms included (Part 0 A, 2026-12-03, section 12.2). |
 | R-HOLD-01 | One active deal per listing and per subletter. A listing is `on_hold` from landlord approval of a subletter until the deal completes or is cancelled. Proposing on a held listing, or signing a second deal, is refused with a clear message. |
 | R-MATCH-01 | A match exists only after a mutual like (in either order). A one-sided like never opens a chat and the liker never sees a rejection. |
 | R-FAIR-01 | Matching uses only the fixed answers, dates, price, commute, listing features and swipe history. No protected traits anywhere (section 3). |
@@ -338,6 +346,10 @@ and Demo Control switches, never random.
 | `landlord_decision(landlord)` | `demo_response` is `approve` (the landlord window can still click either button) | `reject` -> rejected with reason; `none` -> stays pending until timeout |
 
 Non-school demo emails use the reserved domain `example.com`.
+
+`demo_response` never fires by itself: only the landlord window's **Approve** / **Reject** buttons
+decide. `services.simulate_landlord(approval_id)` applies `landlord_decision` for tests and
+scenario presets; `none` simply means nobody clicks, so the request times out (step 5 decision 5).
 
 The checks are pure functions: they read their inputs (the email, the `force_fail_student_check`
 switch, the tries already used) and return a `CheckResult`; they never write to the database.
@@ -400,30 +412,67 @@ Straight-line based and always labeled "estimate":
 - **Sublessor deck:** the same card style for subletters, ranked by `match_score` for that
   listing, plus a **Likes you** tab sorted the same way.
 - **Top pick:** the highest-scoring eligible card per user per demo-clock day, highlighted.
+  Remembered in the setting `top_pick_subletter_<user_id>` (or `top_pick_listing_<listing_id>`
+  for a household) as `<day>:<id>`, so it stays fixed for that day; once swiped, there is no new
+  top pick until the next demo day (step 5 decision 7).
 - **Audience spotlight (demo mode):** when `audience_user_id` is set, the sublessor window shows a
   pinned "Audience profile" card above its deck with that profile's match % and its rank in this
   household's list ("Ranked #37 of 52 for this room"), so the audience can find it whatever its rank.
 
 ### 11.5 Reasons and watch-outs (R-ML-02)
 - **Content contributions:** LightGBM `pred_contrib=True` gives each feature's contribution to
-  the card's score. Take the top 2–3 positive contributions that have a template:
-  `bedtime_match` -> "Same bedtime"; `commute_min` -> "{n} min to {work_area}";
-  `price_ratio` -> "${budget - rent} under budget"; `date_overlap_frac` -> "Covers your dates" or
-  "Covers {pct}% of your dates"; `cleanliness_match` -> "Both {answer}".
+  the card's score. Take the top 2–3 positive contributions whose **favorable** template's fact
+  holds (table below). If fewer than 2 have a positive contribution, fill up to 2 with the
+  remaining favorable facts in contribution order: every one is still a true fact, never an
+  invented one (step 5 decision 10).
 - **CF reason:** when `w >= 0.2` and the CF contribution `w * (p_cf - pA_content)` is positive,
   add "Because you liked the room in {neighborhood}" using the liked listing with the highest
   similarity to this card.
 - **Watch-outs:** the 1–2 most negative contributions, shown as amber chips:
   "Different bedtimes ({theirs} vs {yours})", "{n} min commute", "Smoking conflict",
   "No pets allowed", "Only covers {pct}% of your dates", "Near the top of your budget".
-- In rule mode, use the largest and smallest rule-score components instead.
-- Join reasons with " · ". Commute always appears as a fact, either as a reason or a watch-out.
+- **Watch-outs** are filled the same way from the **unfavorable** templates (at least 1, at most 2).
+  A feature's two templates never both hold, so a fact is never both a reason and a watch-out.
+- In rule mode, use the largest and smallest rule-score components instead (each component
+  centered at 0.5 and weighted; habit parts at a sixth of the habit weight each).
+- Join reasons with " · ". On the subletter deck commute always appears as a fact, either as a
+  reason or a watch-out (it replaces the last reason or watch-out when the list is full).
+- **Household side (sublessor deck):** reasons come from model B and use only the profile's
+  answers, dates and whether the like carried a note. Budget, work area and commute never appear,
+  because R-PRIV-01 allows only first name, school, dates, answers, note and badge before a match
+  (step 5 decision 6).
+- **Templates** (S = subletter deck, theirs = the household's answer; H = sublessor deck, theirs =
+  the subletter's answer). `WATCHOUT_COMMUTE_MIN = 30`, `PARTIAL_DATES_WATCHOUT_BELOW = 0.9`,
+  `BUDGET_WATCHOUT_RATIO = 0.9`; percentages are rounded down:
+
+  | Feature | Favorable (reason) | Unfavorable (watch-out) |
+  |---|---|---|
+  | `date_overlap_frac` | S: "Covers your dates" (100%), "Covers {pct}% of your dates" (>= 90%) | S: "Only covers {pct}% of your dates" (< 90%); H: "Your room covers {pct}% of their dates" (< 90%) |
+  | `coverage_frac` | H: "Takes your whole sublet period" (100%), "Takes {pct}% of your sublet period" (>= 90%) | H: "Only takes {pct}% of your sublet period" (< 90%) |
+  | `price_ratio` | S: "${budget - rent} under budget" (ratio < 0.9) | S: "Near the top of your budget" (ratio >= 0.9) |
+  | `commute_min` | S: "{n} min to {work_area}" (< 30 min) | S: "{n} min commute" (>= 30 min) |
+  | `bedtime_match` | "Same bedtime" | "Different bedtimes ({theirs} vs {yours})" |
+  | `cleanliness_diff` | "Both {answer}" (e.g. "Both very tidy") | "Different tidiness ({theirs} vs {yours})" |
+  | `guests_diff` | "Both have guests {answer}" | "Different guest habits ({theirs} vs {yours})" |
+  | `noise_diff` | "Both prefer quiet" / "Both fine with some noise" / "Both like a lively home" | "Different noise levels ({theirs} vs {yours})" |
+  | `smoking_conflict` | S: "Smoke-free home" (non-smoker, no-smoking home), "Smoking OK here"; H: "Non-smoker", "Smokes outside only", "Smoker (your household allows smoking)" | "Smoking conflict" |
+  | `pets_conflict` | S: "Pets allowed" (has a pet); H: "No pets", "Has a pet (you allow pets)" | S: "No pets allowed"; H: "Has a pet (your household: no pets)" |
+  | `furnished_match` | S: "Furnished" (asked for furnished) | S: "Furnished not listed", "Comes furnished (you asked for unfurnished)" |
+  | `private_bath_match` | S: "Private bathroom" (asked for one) | S: "Private bathroom not listed" |
+  | `laundry_in_unit` | S: "In-unit laundry" | S: "In-unit laundry not listed" |
+  | `note_present` | H: "Left a note with their like" | (none) |
+
+  "Not listed" is used because a blank room fact means "not stated", not "no" (section 6.1).
 
 ### 11.6 Contrast-pair picker (`pick_contrast_pair(subletter_id)`)
 Used after the live audience profile is created. Among listings eligible for that subletter:
-- **A (strong match):** highest `match_score`.
+- **A (strong match):** highest `match_score` among listings the subletter has not **passed**
+  (a passed room can never match, and L10 needs A to be able to match).
 - **B (weak match):** lowest `match_score` among the rest, still eligible (so the profile appears
   on B's side).
+- Eligibility here is the household side's: "already swiped" means the household has swiped this
+  subletter, so a room the audience already liked can still be A (step 5 decision 9).
+- `matching.pick_contrast_pair` only computes; `services.save_contrast_pair` saves the settings.
 - Require `score(A) - score(B) >= CONTRAST_MIN_GAP = 0.30`; if no pair reaches it, return the
   pair with the largest gap and a warning.
 - Saves `contrast_a_listing` and `contrast_b_listing`, sets the sublessor window's suggested
@@ -459,15 +508,14 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      highest budget can never be eligible). Drop rows whose `possible_duplicate_of` points at
      another candidate (none do in the snapshot). Also drop private rooms priced for the whole
      unit (`price_basis == "whole_listing"`, 3 rows), since their price isn't the room's rent.
-     In the snapshot that leaves 349 candidates (352 before that drop).
-   - **Low-price rooms stay in, unchecked** (team decision, 2026-12-02). 20 of the 349
-     candidates are priced under 60% of their comparable median (R-FLAG-01), 15 of them at
-     $1,000 or less. The team's first choice was to drop them, but that leaves 33 candidates at
-     $1,000 or less against the 36 needed (12 per period), and summer plus fall would have only
-     12 flexible low-price rooms for the 24 they need. So they stay in the pool, and seeded pool
-     rooms are **not** run through the price check (they load `live`, never `flagged`). Every
-     listing created or submitted through `core/services.py` (cast, openers, Add listing, the
-     sublessor form) is still checked. The data card says so.
+     That leaves 349 rows (352 before that drop).
+   - **Scam-priced rooms are left out** (Part 0 A, 2026-12-03, reversing decision 3a of
+     2026-12-02). Drop candidates priced under 60% of their comparable median (R-FLAG-01, with
+     the reference the app computes, section 13.1; a room is never its own comparable): 20 rows,
+     15 of them at $1,000 or less, leaving **329 candidates**. Every room in the demo passes the
+     price check; seeded rooms are checked like any other listing. The cost: only 33 candidates
+     at $1,000 or less, so the real rooms miss the 12-per-period minimum in summer and fall (6
+     each; reported as missed targets). The synthetic top-ups below bring every period back to 12.
    - **Dates: keep real dates where they fit, re-date the rest.** For each candidate, measure
      how much of each `CO_OP_PERIOD` its real dates cover (ignore `available_to` when
      `dates_inconsistent` is True; a blank `available_to` means open-ended).
@@ -497,7 +545,17 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    - **Synthetic top-up only if needed:** if the coverage test (section 16.3) fails with the 200
      real rooms, add the fewest synthetic listings that make it pass (sampled from the scraped
      distributions, `source = "synthetic"`, `synthetic=True`). Do not remove real rooms to make
-     room for them.
+     room for them. **Every synthetic top-up passes the price check** (Part 0 A2): its rent is
+     at least 60% of its place's price-reference median, rounded up to $25
+     (`SYNTHETIC_RENT_STEP`), and inside the band it fills; a place where that is impossible is
+     skipped. The eligibility half now needs 2 (fall, at $1,000). For the contrast-gap half
+     (2026-12-03, option (iii)) the generator adds `GAP_TOP_UP_ROOMS` = 8 spring, 6 summer, 4
+     fall synthetic rooms at or below $1,000 covering their whole period (place and facts from a
+     candidate, rent drawn from the low-price candidates and raised to the place's floor), so the
+     pool is 200 real + 20 synthetic rooms. "Fewest that make it pass" could not be met: every
+     regeneration retrains the models, which moves the gaps, and no count made all 200 seeded
+     cells pass. The counts were re-chosen after Part 0 A on 2,000 fresh random answer sets
+     (2.5% -> 1.1% under the gap; default grid 0.23 -> 0.386).
    - **Data card reports:** snapshot file and hash, candidate count, real rooms in the pool,
      rooms per period, how many dates were adjusted per period, synthetic top-ups, and how many
      pool rooms are priced under 60% of their comparable median and were kept without the price
@@ -509,6 +567,11 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    Mapping: `pref_quiet` -> `noise = quiet`; `pref_clean` -> `cleanliness = very_tidy`;
    `pref_no_smoking` -> `smoking_ok = no`; `pref_no_parties` -> `guests = rarely`;
    `pets_text` `allowed` / `not_allowed` -> `pets_ok` / `no_pets`.
+   Then each co-op period x price band (<= $1,000, $1,000–1,400, above) gets at least
+   `SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3` live rooms whose household allows both smoking and pets,
+   changing only drawn households (never one whose scrape states no smoking or no pets), so a
+   smoker or pet owner on the live form still has a strong match (section 16.3; step 5 option (a),
+   2026-12-03). In the snapshot this changes 24 households: 36 of 200 allow smoking, 77 pets, 28 both.
 3. **Subletters (about 300):** periods from `CO_OP_PERIODS` with a few days of jitter; budgets
    around the rent distribution; weighted work areas; answers from the same distributions.
 4. **Hidden preferences** (in `ml/generator_config.py`, realistic and non-linear, so trees and
@@ -551,6 +614,11 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `note_present`; -1 for `price_ratio`, `commute_min`, `cleanliness_diff`, `guests_diff`,
   `noise_diff`, `smoking_conflict`, `pets_conflict`.
 - Also train logistic regression on the same features as a **baseline** for the model card.
+  Model B stays LightGBM even though logistic regression edges it on household AUC (step 4:
+  0.749 vs. 0.737 on 1,810 fit rows; with the step 5 pool changes and Part 0 A, 0.737 vs.
+  0.692): LightGBM keeps the monotone constraints and
+  the per-card contributions the reasons need (step 5 decision 2, 2026-12-02). Logistic
+  regression stays a baseline and never ranks.
 - Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
 
 ### 12.4 Collaborative filtering (`core/cf.py`)
@@ -571,14 +639,24 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   order, rule score, logistic regression, LightGBM content model, and hybrid after 10 swipes.
 - **Learning curve:** for each held-out subletter, reveal their first k swipes (k = 0, 5, 10, 15)
   as history and rank the rest. Report precision@5 of subletter likes for content-only, CF-only
-  and hybrid at each k. Expected shape: CF-only starts near random, content-only stays flat, hybrid
-  starts equal to content and pulls ahead. If the results do not show that, tell the team; do not
-  tune the generator to force it.
+  and hybrid at each k. Expected shape: CF-only starts near random and rises, content-only stays
+  flat, and hybrid starts equal to content (w = 0 at k = 0). Whether hybrid then pulls ahead
+  depends on how much CF adds beyond what content already knows. On the step 4 data it does not:
+  hybrid stays within noise of content-only (k = 10: 0.665 vs. 0.669, paired difference
+  -0.004 ± 0.015 se), and the team accepted that result as it is (step 5 decision 1,
+  2026-12-02). With the step 5 pool changes (section 12.2: smoking-and-pets households, gap
+  top-ups, Part 0 A's price check) it is 0.572 vs. 0.569, +0.003 ± 0.012 se: still within the
+  non-inferiority bound.
+  The model card reports the curve as it comes out; never claim that hybrid ranks
+  better than content. Do not tune the generator or the hidden preferences to change the shape.
 - Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
   the curve, LightGBM feature importance. Print (do not save to the app) a comparison of learned
   effects against the hidden preferences.
-- Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 at least as good as
-  content-only at k = 10.
+- Sanity tests: content model AUC at least random + 0.1; hybrid at k = 10 **not worse** than
+  content-only at k = 10 by more than `HYBRID_NONINFERIORITY_SES = 2` standard errors of the
+  paired per-user difference (non-inferiority: mean(hybrid - content) >= -2 * se(hybrid -
+  content), step 5 decision 1). `CF_K = 10` stays: L5 needs a visible CF weight bar and a CF
+  reason by swipe 8.
 - **Evaluation details** (step 4 decisions 2–4, 2026-12-02):
   - Held-out subletters (by subletter) and held-out listings (by listing) are drawn separately.
     Model B's training rows also leave out every pair with a held-out subletter, so neither
@@ -622,7 +700,8 @@ updates the model card. CF already updates after every swipe without retraining.
 
 ### 13.2 Red flags (`core/rules.py`, R-FLAG-01)
 - `PRICE_LOW`: rent < `0.6 * median` -> "Price is {pct}% below the neighborhood median."
-  Not applied to the seeded listings pool (section 12.2).
+  Every room in the demo passes it: scam-priced candidates are left out of the pool and synthetic
+  top-ups are priced to pass (section 12.2, Part 0 A).
 - `OFF_PLATFORM`: case-insensitive patterns in listing text, like notes and chat messages:
   venmo, zelle, cash app / cashapp, wire transfer, e-transfer / etransfer / e transfer,
   western union, gift card, paypal friends, bitcoin / crypto (whole words: "cryptography" is not
@@ -631,9 +710,18 @@ updates the model card. CF already updates after every swipe without retraining.
   to catch "send me the deposit", "send us a deposit", "e-transfer" and "pay the deposit before
   you see it"; "pay the deposit on the platform" is not flagged.
 - A flagged listing goes to `flagged`, disappears from all decks, and opens a `staff_item`.
-  Staff can **Clear** (back to live) or **Confirm fraud** (`removed`, events logged).
+  Staff can **Clear** or **Confirm fraud** (`removed`, its open matches cancelled with `fraud`,
+  events logged). **Clear** returns the listing to `live` only if its landlord already approved it;
+  otherwise it goes on to the landlord check (`pending_landlord`, or `blocked` under an unverified
+  landlord), because R-TRUST-01 lets a listing go live only after landlord approval (step 5
+  decision 4).
+- A flagged like note opens a `note_flag` staff item; the like still counts (step 5 decision 1).
 - A flagged message is still shown, with a warning banner on the recipient's side:
   "Only deposits paid here are protected. Never pay outside the platform." A `staff_item` opens.
+  **Confirm fraud** on a message the **sublessor** sent removes that match's listing (`removed`,
+  events logged), cancels every open match on it with `fraud` and returns held money; the listing
+  never goes back to `live`. On a message the **subletter** sent it cancels only that match
+  (Part 0 B, 2026-12-03).
 
 ## 14. The app
 
@@ -714,9 +802,9 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 | Quick Keys Management | landlord | **not** verified; manages Chris's unit |
 
 ### 15.2 Background population (`seed/population.py`)
-Loads the shared 200-room listings pool, all live except about 15 shown as filled or pending for
+Loads the shared listings pool (200 real rooms + 20 synthetic top-ups), all live except about 15 shown as filled or pending for
 realism (picked by the generator from periods and price bands with rooms to spare, and loaded
-as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
+as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), through the same price check as any listing (every pool room passes it, Part 0 A), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
 Demo clock starts at `2026-12-08 09:00`.
 
@@ -785,9 +873,12 @@ The build is done when every item below works, run through the four windows with
 For every combination of `CO_OP_PERIODS` x budget steps x work areas (with the default habit answers
 `config.DEFAULT_SUBLETTER_ANSWERS`: the middle answer of each question, non-smoker, no pet; team
 decision, 2026-12-02),
-and for 200 random combinations of habit answers (fixed seed): at least `MIN_ELIGIBLE = 8`
-eligible live listings, and a contrast pair with a gap of at least `CONTRAST_MIN_GAP`.
-This is a test (`test_TC_LIVE_01_coverage`). If it fails, fix the listings pool, not the test.
+and for 200 random combinations of habit answers (fixed seed; each drawn with a random period,
+budget step, work area and live-form needs, step 5 decision 8, since the full cross would be 150,000
+cells): at least `MIN_ELIGIBLE = 8` eligible live listings, and a contrast pair with a gap of at
+least `CONTRAST_MIN_GAP`. Scored with no swipe history (w = 0), as a fresh live profile is.
+This is a test (`test_TC_LIVE_01_coverage`, with the random-habit gap half in
+`test_TC_LIVE_01_coverage_random_habits`). If it fails, fix the listings pool, not the test.
 
 ## 17. Tests (`demo/tests/`, pytest)
 
@@ -801,7 +892,8 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_TC_EXPL_02_watchouts_are_true` | every watch-out matches a real negative fact |
 | `test_TC_CF_01_weight` | `w = 0` at 0 swipes, rises with swipes, and is 0 for a listing with no history |
 | `test_TC_CF_02_reranks` | after liking 3 rooms in one neighborhood cluster, similar rooms move up the deck |
-| `test_TC_LIVE_01_coverage` | section 16.3 |
+| `test_TC_LIVE_01_coverage` | section 16.3: eligible rooms in every cell, contrast gap on the default-answer grid |
+| `test_TC_LIVE_01_coverage_random_habits` | section 16.3: contrast gap for the 200 random habit combinations |
 | `test_TC_LIVE_02_contrast_pair` | picker returns two eligible listings, A above B, gap rule respected |
 | `test_TC_FLOW_01_happy_path` | `MAIN` flow reaches `completed` and writes the expected events |
 | `test_RT_TRUST_01_student_check` | non-.edu fails; third failure locks |
@@ -819,7 +911,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_ML_02_monotone` | sweeping commute up (or price ratio up) never raises the content score |
 | `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
-| `test_ML_hybrid_curve` | hybrid at k = 10 is at least as good as content-only at k = 10 |
+| `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
 | `test_scenarios_load` | every preset in section 15.4 loads without errors |
 
 ## 18. Build order and checkpoints
@@ -936,7 +1028,8 @@ Demo windows (tile the first three side by side, keep admin in a tab):
      deposit before you see it" (section 13.2).
   3a. Pool rooms under 60% of their comparable median: dropping them was tried first and leaves
      too few $1,000-or-less rooms (33 for 36 needed), so they stay and seeded pool rooms skip the
-     price check; the data card says so (sections 9 R-FLAG-01, 12.2, 13.2, 15.2).
+     price check; the data card says so (sections 9 R-FLAG-01, 12.2, 13.2, 15.2). Reversed by Part 0 A
+     (2026-12-03, below): scam-priced rooms are left out and every room is price-checked.
   3b. Every demo listing has `synthetic=True`; scraped rooms show "Synthetic · real room facts"
      (sections 3, 6.3, 9 R-DATA-02, 14.6; CHECK constraint in `models.py`).
   3c. Coverage-test default habit answers stay as they are (section 16.3).
@@ -964,10 +1057,96 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   The CSV-row helpers moved from the generator to `core/features.py` (`from_record`) so
   `ml/train.py` never imports the generator. Spec sheet: B5 R-ML-03 may add "and zero when no
   swiped room is similar"; 2–5 are below its level of detail.
+- Decided 2026-12-02 (team answers to the step 4 open questions, recorded at the start of step 5):
+  1. The hybrid result is accepted as it is: on the step 4 data hybrid stays within noise of
+     content-only and does not pull ahead. `test_ML_hybrid_curve` is now a non-inferiority test
+     (hybrid at k = 10 >= content-only at k = 10 minus 2 standard errors of the paired
+     difference, `HYBRID_NONINFERIORITY_SES`), replacing the strict xfail. `CF_K = 10` stays (L5
+     needs a visible weight bar and a CF reason by swipe 8). The generator and the hidden
+     preferences are unchanged (section 12.5).
+  2. Model B stays LightGBM (monotone constraints, per-card contributions); logistic regression
+     stays the baseline (section 12.3).
+  Documents that claim or imply the hybrid ranks better after swipes, and need the same change:
+  - Spec sheet B8: "Users will swipe enough (about 10 swipes) for the model to learn their
+    tastes" (say instead that swipes add "Because you liked..." reasons and re-order the deck,
+    and that ranking quality after 10 swipes matched the content model's on our synthetic data).
+  - Spec sheet B7, matching metric: "the hybrid model after 10 swipes does at least as well as
+    the content model alone" (now: no worse than it, within 2 standard errors).
+  - Spec sheet Part A key activities: "Improving the matching model as swipes come in" (optional:
+    true of the per-user deck, not of ranking quality).
+  - `docs/Demo_Brief.pdf`, stage 8: "the hybrid starts equal to content and pulls ahead as swipes
+    come in. 'That's why we use both.'" (must change: say what the curve shows).
+  - `docs/Business_Model_Team_Brief.pdf`: moat table "a matching model that improves with every
+    swipe", and the goals row "whether the ranking improves after 10 swipes" (that row already
+    says it is reported as it comes out; the moat line should not claim improvement).
+  - `docs/Architecture_Brief.pdf` already says "If CF does not beat the content model, we say so":
+    no change needed.
+- Decided 2026-12-02 (team OK'd the step 5 plan in `demo/TRACE.md`): 1 `note_flag` staff items
+  (section 8); 2 notifications are events (section 3); 3 due-time events are stamped with their
+  due time (section 8); 4 **Clear** goes through the landlord check unless the landlord already
+  approved (section 13.2); 5 `demo_response` fires only through `simulate_landlord` (section 10);
+  6 household-side reasons respect R-PRIV-01 (section 11.5); 7 top pick stored per demo day
+  (section 11.4); 8 the 200 random habit combinations each draw their own cell (section 16.3);
+  9 contrast picker skips passed rooms and uses household-side eligibility (section 11.6); 10 the
+  template table and fill rule (section 11.5). Spec sheet: B4b Modules 5-6 (reasons) and B5
+  R-FLAG-01 ("Clear" sends a never-approved listing to the landlord) may need a line each; 1-3
+  and 5-9 are below its level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
   (run in Claude for Word; as of 2026-12-01 the spec still said logistic regression and had no
   R-ML-03). Until the team confirms it has been run, treat this file as the source of
   truth wherever the two disagree.
+- Decided 2026-12-03 (team answer to the step 5 contrast-gap result, option (a)): the generator
+  gives each period x price band at least 3 live smoking-and-pets-friendly households, changing
+  only drawn households (section 12.2 step 2, `SMOKING_PETS_HOUSEHOLDS_PER_BAND`). Data regenerated
+  and models retrained; the step 4 decisions still hold (section 12.5). Random-habit cells under
+  `CONTRAST_MIN_GAP`: 29 -> 7 of 200, all at $1,150 or less, 6 in spring, 2 with no smoking or pet
+  answer at all; `CONTRAST_MIN_GAP` unchanged.
+- Decided 2026-12-03 (team: "go with whatever gives the best demo"): options (iii) then (i). The
+  generator adds 14 synthetic gap top-ups (section 12.2 step 1, `GAP_TOP_UP_ROOMS`); 2 of 200
+  random-habit cells (smokers with a pet at $1,000) stay under the gap and are accepted: the picker
+  returns its widest pair with a warning (section 11.6). `test_TC_LIVE_01_coverage_random_habits`
+  stays a strict xfail naming them. Not chosen: re-dating real rooms (ii) and raising
+  `BUDGET_MIN` (iv). Spec sheet: B2 Scraped Boston Listings / Synthetic Data ("200 real rooms
+  plus 14 synthetic top-ups"), B8 (the 30-point contrast holds for almost every answer, not all).
+  (Superseded in part by Part 0 below: 20 synthetic rooms, 3 accepted cells.)
+- Decided 2026-12-03 (Part 0, step 5 follow-up, before PR #5 is merged):
+  A. Every room in the demo passes R-FLAG-01's price check (reverses decision 3a): candidates
+     under 60% of their comparable median are left out (20; 329 candidates remain), seeded rooms
+     are price-checked like any listing, and both kinds of synthetic top-up are priced at or above
+     60% of their place's median (rounded up to $25) inside their band (section 12.2). Top-up
+     counts re-chosen the same way: eligibility 2 (fall), gap 8 / 6 / 4; pool 200 real + 20
+     synthetic. Real rooms miss the <= $1,000 minimum in summer and fall (6 each); the top-ups
+     bring both back to 12. Over 40 random live-form profiles (fixed seed) no #1 card fails the
+     price check; 16 of 40 #1 cards are synthetic (9% of the pool). Accepted residual cells,
+     re-picked: 3 of 200 (random 78, 99, 192; budgets $1,000-1,150, two in Waltham).
+  B. Confirm fraud on a flagged message the sublessor sent removes the listing too (section 13.2).
+  C. `pay()` on a paid deal is refused with "Already paid: the first month and deposit are held
+     until move-in." and no next step (after move-in: "Already paid: the first month went to the
+     sublessor at move-in.").
+  Spec sheet: B5 R-FLAG-01 and B2 Scraped Boston Listings (drop "the seeded pool is not
+  price-checked"; scam-priced rooms are left out), B2 Synthetic Data ("200 real rooms plus 20
+  synthetic top-ups"), B5 R-FLAG-01 or B4b (a sublessor's confirmed scam message removes the
+  listing). C is below its level of detail.
+  Spec sheet: B2 Synthetic Data may add one line (households are partly drawn, with a minimum of
+  smoking-and-pets-friendly ones); otherwise below its level of detail.
+- Decided 2026-12-03 (fixes from the PR #5 review, team asked to fix them):
+  1. Every service takes SQLite's write lock first (`db.session_scope(write=True)`, `BEGIN
+     IMMEDIATE`), so two windows can't both pass a guard (R-HOLD-01, signing) and both commit.
+  2. Cancelling a deal returns money still held to the subletter (section 7).
+  3. A flagged like note confirmed as fraud cancels only the match between the two people on that
+     swipe (section 13.2).
+  4. Landlord approval is refused, with nothing changed, when the subletter's current request no
+     longer covers `MIN_OVERLAP_FRAC` of their dates with this room (section 11.1's rule).
+  5. Signing a second deal is refused once another deal is landlord-approved, signed or not
+     (R-HOLD-01; before, only a signed one blocked it).
+  6. Matching's CF cache also keys on `reset_generation` (section 8), because a reset reuses ids.
+  7. The contrast picker counts the audience's like notes, as the spotlight does (section 11.6).
+  8. A refusal for an unknown persona is logged without an actor instead of failing (R-UX-01).
+  9. Generated descriptions follow the listing's room type (private, shared, entire unit).
+  10. `test_TC_LIVE_01_coverage_random_habits` is one test per random cell; only the 2 accepted
+      cells are strict xfails.
+  Spec sheet: B5 R-PAY-01 may add "a cancelled deal's held money is returned"; the rest is below
+  its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

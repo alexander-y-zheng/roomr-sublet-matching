@@ -15,10 +15,72 @@ from core.models import Event
 
 
 class EventKind(StrEnum):
-    """Event kinds in use. Later build steps add the kinds for their state transitions."""
+    """Every event kind (R-LOG-01). The dashboard (section 14.5) counts these."""
 
     CLOCK_SET = "clock_set"
     CLOCK_ADVANCED = "clock_advanced"
+    # People (R-TRUST-02)
+    USER_SIGNED_UP = "user_signed_up"
+    LANDLORD_CREATED = "landlord_created"
+    VERIFICATION_PASSED = "verification_passed"
+    VERIFICATION_FAILED = "verification_failed"
+    ACCOUNT_LOCKED = "account_locked"
+    PROFILE_ANSWERS_SAVED = "profile_answers_saved"
+    REQUEST_CREATED = "request_created"
+    AUDIENCE_PROFILE_CREATED = "audience_profile_created"
+    # Listings (R-TRUST-01, R-FLAG-01, R-TRUST-03)
+    LISTING_CREATED = "listing_created"
+    LISTING_FLAGGED = "listing_flagged"
+    LISTING_BLOCKED = "listing_blocked"
+    LISTING_SUBMITTED = "listing_submitted"
+    LISTING_APPROVED = "listing_approved"
+    LISTING_REJECTED = "listing_rejected"
+    LISTING_APPROVAL_EXPIRED = "listing_approval_expired"
+    LISTING_REMOVED = "listing_removed"
+    LISTING_ON_HOLD = "listing_on_hold"
+    LISTING_RELEASED = "listing_released"
+    LISTING_FILLED = "listing_filled"
+    LANDLORD_REMINDER_SENT = "landlord_reminder_sent"
+    # Staff review (R-FLAG-01)
+    STAFF_ITEM_OPENED = "staff_item_opened"
+    STAFF_ITEM_CLEARED = "staff_item_cleared"
+    FRAUD_CONFIRMED = "fraud_confirmed"
+    NOTE_FLAGGED = "note_flagged"
+    # Swipes and matches (R-MATCH-01)
+    SWIPE_LIKED = "swipe_liked"
+    SWIPE_PASSED = "swipe_passed"
+    MATCH_CREATED = "match_created"
+    MESSAGE_SENT = "message_sent"
+    MESSAGE_FLAGGED = "message_flagged"
+    # The deal (R-ROOM-01, R-TRUST-03, R-HOLD-01, R-PAY-01)
+    SUBLET_PROPOSED = "sublet_proposed"
+    ROOMMATE_APPROVED = "roommate_approved"
+    ROOMMATE_REJECTED = "roommate_rejected"
+    ROOMMATES_APPROVED = "roommates_approved"
+    LANDLORD_APPROVAL_REQUESTED = "landlord_approval_requested"
+    LANDLORD_APPROVED_SUBLETTER = "landlord_approved_subletter"
+    LANDLORD_REJECTED_SUBLETTER = "landlord_rejected_subletter"
+    LANDLORD_APPROVAL_EXPIRED = "landlord_approval_expired"
+    AGREEMENT_CREATED = "agreement_created"
+    AGREEMENT_SIGNED_BY = "agreement_signed_by"
+    AGREEMENT_SIGNED = "agreement_signed"
+    PAYMENT_HELD = "payment_held"
+    MOVED_IN = "moved_in"
+    PAYMENT_RELEASED = "payment_released"
+    FEE_CHARGED = "fee_charged"
+    ROOM_CHECKED = "room_checked"
+    DEPOSIT_RETURNED = "deposit_returned"
+    PAYMENTS_REFUNDED = "payments_refunded"  # held money returned when a paid deal is cancelled
+    MATCH_COMPLETED = "match_completed"
+    MATCH_CANCELLED = "match_cancelled"
+    OUTCOME_RECORDED = "outcome_recorded"
+    # Demo Control
+    MODEL_MODE_SET = "model_mode_set"
+    FORCE_FAIL_SET = "force_fail_set"
+    CONTRAST_PAIR_PICKED = "contrast_pair_picked"
+    TOP_PICK_CHOSEN = "top_pick_chosen"
+    # A refused action (R-UX-01): not a state change, logged for the dashboard's drop-off reasons.
+    ACTION_REFUSED = "action_refused"
 
 
 def _jsonable(value: Any) -> Any:
@@ -40,16 +102,24 @@ def log_event(
     ref_table: str | None = None,
     ref_id: int | None = None,
     payload: dict[str, Any] | None = None,
+    at: datetime | None = None,
 ) -> Event:
-    """Record one state change at the current demo time (R-LOG-01) and return the row."""
+    """Record one state change at the current demo time (R-LOG-01) and return the row.
+
+    `at` stamps a due-time event (the 48 h reminder, the 72 h expiry) with its due time instead of
+    the time a clock jump found it (step 5 decision 3). It may not be later than the demo clock.
+    """
     if not str(kind).strip():
         raise ValueError("An event needs a kind.")
     if ref_table is not None and ref_table not in SQLModel.metadata.tables:
         raise ValueError(f"Unknown table for an event reference: {ref_table!r}.")
     if ref_id is not None and ref_table is None:
         raise ValueError("An event that references a row must name its table.")
+    current = clock.now(session)
+    if at is not None and at > current:
+        raise ValueError("An event can't be stamped later than the demo clock.")
     event = Event(
-        at=clock.now(session),
+        at=at or current,
         actor_id=actor_id,
         kind=str(kind),
         ref_table=ref_table,
@@ -80,3 +150,22 @@ def list_events(
     if ref_id is not None:
         statement = statement.where(Event.ref_id == ref_id)
     return list(session.exec(statement.order_by(Event.at, Event.id)))
+
+
+def notifications_for(session: Session, user_id: int, *, since: datetime | None = None) -> list[Event]:
+    """Events addressed to `user_id` (payload `notify`), newest first (step 5 decision 2).
+
+    Notifications are database records (section 3): an event whose payload carries `notify`
+    (user ids) and `message` (the text to show).
+    """
+    statement = select(Event)
+    if since is not None:
+        statement = statement.where(Event.at >= since)
+    rows = session.exec(statement.order_by(Event.at.desc(), Event.id.desc()))
+    return [e for e in rows if user_id in (e.payload or {}).get("notify", ())]
+
+
+def notification_text(event: Event, user_id: int) -> str:
+    """The text for `user_id`: its own entry in `messages` if the event has one, else `message`."""
+    payload = event.payload or {}
+    return (payload.get("messages") or {}).get(str(user_id)) or payload.get("message", "")

@@ -148,19 +148,27 @@ def test_hidden_truth_file(generated):
 
 
 def test_pool_meets_section_12_2_targets(generated):
-    """200 rooms; 65-70 per period, each with at least 12 at <= $1,000 and 15 in $1,000-1,400;
-    both sources; no neighborhood over 15%. A missed target fails here (targets are never relaxed)."""
+    """200 real rooms; 65-70 per period, each with at least 12 at <= $1,000 and 15 in $1,000-1,400;
+    both sources; no neighborhood over 15%. Since Part 0 A leaves out candidates priced under 60%
+    of their median, the real rooms can miss only the <= $1,000 minimum (section 12.2: "meet as many
+    as possible and report which"), and the whole pool, synthetic top-ups included, still meets it.
+    The synthetic rooms come on top of the 200 (test_synthetic_rooms_are_live_full_period_and_priced)."""
     out, report = generated
     pool = _read(out, "listings.csv")
     pool["rent"] = pool["rent"].astype(int)
-    assert report.failed_targets == []
+    everything = pool
+    pool = pool[pool["source"] == "scraped"]
+    low_target = f"rooms at <= ${config.POOL_LOW_PRICE_MAX:,}"
+    assert all(t.endswith(low_target) for t in report.failed_targets), report.failed_targets
+    for period in config.CO_OP_PERIODS:
+        rooms = everything[everything["period"] == period.key]
+        assert (rooms["rent"] <= config.POOL_LOW_PRICE_MAX).sum() >= config.POOL_MIN_LOW_PRICE_ROOMS, period.key
     assert len(pool) == config.POOL_SIZE == pool["pool_id"].nunique()
     lo, hi = config.POOL_ROOMS_PER_PERIOD
     mid_lo, mid_hi = config.POOL_MID_PRICE_RANGE
     for period in config.CO_OP_PERIODS:
         rooms = pool[pool["period"] == period.key]
         assert lo <= len(rooms) <= hi, period.key
-        assert (rooms["rent"] <= config.POOL_LOW_PRICE_MAX).sum() >= config.POOL_MIN_LOW_PRICE_ROOMS, period.key
         mid = (rooms["rent"] > mid_lo) & (rooms["rent"] <= mid_hi)
         assert mid.sum() >= config.POOL_MIN_MID_PRICE_ROOMS, period.key
     assert {"craigslist", "portal"} <= set(pool["origin"])
@@ -174,6 +182,7 @@ def test_pool_dates_follow_section_12_2(generated):
     period."""
     out, _ = generated
     pool = _read(out, "listings.csv")
+    pool = pool[pool["source"] == "scraped"]  # synthetic rooms: test_gap_top_ups_are_synthetic_full_period
     real = snapshot.load_usable().set_index("listing_id")
     periods = {p.key: p for p in config.CO_OP_PERIODS}
     for row in pool.itertuples():
@@ -193,17 +202,109 @@ def test_pool_dates_follow_section_12_2(generated):
 
 
 def test_pool_rooms_are_real_scraped_rooms(generated):
-    """Section 12.2: room facts come from the snapshot row (we expect no synthetic top-ups)."""
+    """Section 12.2: every room except the synthetic top-ups (eligibility and gap) is a real
+    scraped room, its facts from the snapshot row."""
     out, report = generated
     pool = _read(out, "listings.csv")
-    assert report.top_ups == 0 and (pool["source"] == "scraped").all()
+    assert (pool["source"] == "scraped").sum() == config.POOL_SIZE
+    assert (pool["source"] == "synthetic").sum() == report.top_ups + sum(report.gap_top_ups.values())
     real = snapshot.load_usable().set_index("listing_id")
-    for row in pool.itertuples():
+    for row in pool[pool["source"] == "scraped"].itertuples():
         src = real.loc[row.source_listing_id]
         assert int(row.rent) == round(src["price_low"]) and row.zip == src["zip"]
         assert row.neighborhood == src["neighborhood"]
         assert row.step_free == str(bool(src["wheelchair_accessible"]))
         assert row.furnished == str(bool(src["furnished"]))
+
+
+def test_synthetic_rooms_are_live_full_period_and_priced(generated):
+    """Section 12.2 / 16.3: every synthetic top-up (eligibility and gap) is synthetic, live, at or
+    below POOL_LOW_PRICE_MAX (the band both kinds fill here), covers its whole period with its own
+    dates, carries no scraped id, its place is a real candidate's, and its rent passes R-FLAG-01
+    there (Part 0 A2: at least 60% of the place's median)."""
+    from core import pricing, rules
+
+    out, report = generated
+    pool = _read(out, "listings.csv")
+    synth = pool[pool["source"] == "synthetic"]
+    assert report.gap_top_ups and len(synth) == report.top_ups + sum(report.gap_top_ups.values())
+    for period, n in report.gap_top_ups.items():
+        assert (synth["period"] == period).sum() >= n
+    comps = pricing.load_comparables()
+    periods = {p.key: p for p in config.CO_OP_PERIODS}
+    places = set(map(tuple, snapshot.load_usable()[["zip", "neighborhood"]].to_numpy()))
+    for row in synth.itertuples():
+        period = periods[row.period]
+        assert row.synthetic == "True" and row.origin == "synthetic" and row.demo_status == "live"
+        assert row.source_listing_id == "" and row.dates_adjusted == "False"
+        assert int(row.rent) <= config.POOL_LOW_PRICE_MAX
+        assert (pd.Timestamp(row.start_date).date(), pd.Timestamp(row.end_date).date()) == (period.start, period.end)
+        assert (row.zip, row.neighborhood) in places
+        ref = pricing.price_reference("private_room", row.neighborhood, row.zip, float(row.lat), float(row.lon), comps=comps)
+        assert rules.price_low_flag(int(row.rent), ref) is None, (row.pool_id, row.rent, ref.median)
+
+
+@pytest.mark.skipif(not snapshot.snapshot_available(), reason="frozen snapshot not present (not in git)")
+def test_every_pool_room_passes_the_price_check(generated):
+    """Part 0 A (reverses decision 3a): every room in the demo pool passes R-FLAG-01's price check,
+    with the reference the app computes for it (section 13.1, never its own comparable); the
+    candidates priced under 60% of their median were left out and counted."""
+    from core import pricing, rules
+
+    out, report = generated
+    pool = _read(out, "listings.csv")
+    comps = pricing.load_comparables()
+    flagged = []
+    for row in pool.itertuples():
+        ref = pricing.price_reference("private_room", row.neighborhood, row.zip, float(row.lat), float(row.lon),
+                                      exclude_listing_id=row.source_listing_id or None, comps=comps)
+        if rules.price_low_flag(int(row.rent), ref) is not None:
+            flagged.append((row.pool_id, row.source, row.rent, ref.median))
+    assert flagged == []
+    assert report.counts["price_flagged"] > 0 and report.price_flagged == {}
+    assert report.counts["candidates"] == report.counts["after_whole_unit_prices"] - report.counts["price_flagged"]
+
+
+@pytest.mark.skipif(not snapshot.snapshot_available(), reason="frozen snapshot not present (not in git)")
+def test_top_cards_for_live_form_profiles_pass_the_price_check(generated):
+    """Part 0 A: over 40 random live-form profiles (fixed seed), the #1 card (hybrid, no swipe
+    history, as a fresh profile sees it) is never priced under 60% of its median. Also prints how
+    many #1 cards are synthetic."""
+    import numpy as np
+
+    from core import commute, matching, pricing, rules
+    from core.eligibility import EligibilityListing, EligibilityRequest, check_eligibility
+    from core.features import HouseholdAnswers, ListingFacts, SubletterProfile
+    from core.models import ModelMode
+
+    out, _ = generated
+    live = [r for r in _read(out, "listings.csv").to_dict("records") if r["demo_status"] == "live"]
+    facts = [ListingFacts.from_record(r) for r in live]
+    models = matching.get_models()
+    comps = pricing.load_comparables()
+    rng = np.random.default_rng(config.SEED)
+    budgets = list(range(config.BUDGET_MIN, config.BUDGET_MAX + 1, config.BUDGET_STEP))
+    areas = sorted(commute.work_areas())
+    synthetic = flagged = 0
+    for _ in range(40):
+        period = config.CO_OP_PERIODS[int(rng.integers(len(config.CO_OP_PERIODS)))]
+        answers = {q: str(rng.choice(c)) for q, c in config.SUBLETTER_QUESTIONS.items()}
+        profile = SubletterProfile(period.start, period.end, int(rng.choice(budgets)), str(rng.choice(areas)),
+                                   str(rng.choice(config.NEEDS_FURNISHED)), bool(rng.integers(2)), **answers)
+        request = EligibilityRequest(profile.start_date, profile.end_date, profile.budget, needs_step_free=False)
+        pairs = [(r, f) for r, f in zip(live, facts) if check_eligibility(
+            EligibilityListing("live", True, f.rent, f.start_date, f.end_date, False, False), request).ok]
+        scores = matching.score_rows([matching.PairInput(profile, f, HouseholdAnswers.from_record(r),
+                                                         matching.commute_for(f.lat, f.lon, profile.work_area))
+                                      for r, f in pairs], models, ModelMode.HYBRID)
+        (best, _), _ = max(zip(pairs, scores), key=lambda t: t[1].match)
+        ref = pricing.price_reference("private_room", best["neighborhood"], best["zip"], float(best["lat"]),
+                                      float(best["lon"]), exclude_listing_id=best["source_listing_id"] or None,
+                                      comps=comps)
+        synthetic += best["source"] == "synthetic"
+        flagged += rules.price_low_flag(int(best["rent"]), ref) is not None
+    print(f"40 live-form profiles: #1 card synthetic {synthetic}, priced under 60% of its median {flagged}")
+    assert flagged == 0
 
 
 def test_every_pool_room_has_a_cluster(generated):
@@ -305,6 +406,65 @@ def _candidates(prices: list[int]) -> pd.DataFrame:
     } for i, price in enumerate(prices)])
 
 
+def _no_reference(row, exclude_listing_id=None):
+    """A place with no price reference: never flagged (unit tests run without the snapshot)."""
+    return None
+
+
+def _median_reference(medians: dict[str, float]):
+    """A stub price reference: each candidate place's median by neighborhood."""
+    from core.pricing import PriceReference
+
+    def reference(row, exclude_listing_id=None):
+        return PriceReference(median=int(medians[row["neighborhood"]]), n=12, level="neighborhood",
+                              area=row["neighborhood"], room_type="private_room", small_sample=False)
+    return reference
+
+
+def test_load_candidates_leaves_out_scam_priced_rooms():
+    """Part 0 A1: a candidate priced under 60% of its comparable median is left out and counted;
+    the room itself is excluded from its own comparables."""
+    from ml import generate_training_data as gen
+
+    rows = _candidates([500, 900, 1200]).assign(
+        is_active=True, room_type="private_room", possible_duplicate_of=None, price_basis="per_room")
+    seen = []
+
+    def reference(row, exclude_listing_id=None):
+        seen.append(exclude_listing_id)
+        return _median_reference({"Area 0": 1000, "Area 1": 1400, "Area 2": 1500})(row)
+
+    cands, counts = gen.load_candidates(rows, reference)
+    assert list(cands["price_low"]) == [900, 1200]  # $500 vs. $1,000 median is under 60%
+    assert counts["price_flagged"] == 1 and counts["candidates"] == 2
+    assert seen == list(rows["listing_id"])
+
+
+def test_priced_synthetic_rent_passes_the_price_check_inside_the_band():
+    """Part 0 A2: a synthetic top-up's rent is at least 60% of its place's median, rounded up to
+    $25, and inside the band it fills; a place whose floor is above the band is never used."""
+    from core import rules
+    from ml import generate_training_data as gen
+
+    cands = _candidates([600, 700, 950, 1300])
+    medians = {"Area 0": 1600, "Area 1": 1555, "Area 2": 1200, "Area 3": 2600}  # Area 3 floor $1,575 > band
+    reference = _median_reference(medians)
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    used = set()
+    for _ in range(200):
+        template, rent = gen.priced_synthetic(rng, cands, reference, 0, config.POOL_LOW_PRICE_MAX)
+        used.add(template["neighborhood"])
+        assert 0 < rent <= config.POOL_LOW_PRICE_MAX
+        assert rules.price_low_flag(rent, reference(template)) is None
+        assert rent >= gen.rent_floor(reference(template)) and gen.rent_floor(reference(template)) % 25 == 0
+    assert "Area 3" not in used and {"Area 0", "Area 1", "Area 2"} <= used
+    assert gen.rent_floor(reference({"neighborhood": "Area 1"})) == 950  # 0.6 x 1,555 = 933 -> 950
+    with pytest.raises(RuntimeError):
+        gen.priced_synthetic(rng, cands.iloc[[3]], reference, 0, config.POOL_LOW_PRICE_MAX)
+
+
 def _deficit_pool() -> pd.DataFrame:
     """Spring fully covered; summer 3 rooms short at every budget; fall has no room under $1,500
     (8 short below it); non-live rooms must not count toward coverage."""
@@ -336,7 +496,7 @@ def test_top_up_restores_every_coverage_cell_with_fewest_rooms(prices):
 
     pool = _deficit_pool()
     assert _min_rooms_needed(pool) == 3 + config.MIN_ELIGIBLE  # the fixture really is short
-    out, added = gen.top_up(pool, _candidates(prices))
+    out, added = gen.top_up(pool, _candidates(prices), _no_reference)
     assert added == _min_rooms_needed(pool) == len(out) - len(pool)
     assert min(gen.coverage_counts(out).values()) >= config.MIN_ELIGIBLE
 
@@ -348,7 +508,7 @@ def test_top_up_preserves_the_real_rooms():
 
     pool = _deficit_pool()
     before = pool.copy(deep=True)
-    out, added = gen.top_up(pool, _candidates([900, 1200, 1800]))
+    out, added = gen.top_up(pool, _candidates([900, 1200, 1800]), _no_reference)
     assert added > 0
     pd.testing.assert_frame_equal(pool, before)
     pd.testing.assert_frame_equal(out.iloc[:len(pool)], before, check_dtype=False)
@@ -361,7 +521,7 @@ def test_top_up_rooms_are_synthetic_live_and_eligible():
 
     pool = _deficit_pool()
     cands = _candidates([900, 1200, 1800])
-    out, added = gen.top_up(pool, cands)
+    out, added = gen.top_up(pool, cands, _no_reference)
     new = out.iloc[len(pool):]
     periods = {p.key: p for p in config.CO_OP_PERIODS}
     assert list(new["pool_id"]) == list(range(int(pool["pool_id"].max()) + 1, int(pool["pool_id"].max()) + 1 + added))
@@ -381,7 +541,7 @@ def test_top_up_is_a_no_op_when_coverage_passes():
     pool = pd.DataFrame([_pool_row(i, p.key, config.BUDGET_MIN)
                          for i, p in enumerate([p for p in config.CO_OP_PERIODS
                                                 for _ in range(config.MIN_ELIGIBLE)], start=1)])
-    out, added = gen.top_up(pool, _candidates([900]))
+    out, added = gen.top_up(pool, _candidates([900]), _no_reference)
     assert added == 0
     pd.testing.assert_frame_equal(out, pool)
 
@@ -389,8 +549,8 @@ def test_top_up_is_a_no_op_when_coverage_passes():
 def test_top_up_is_deterministic():
     from ml import generate_training_data as gen
 
-    first, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
-    second, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]))
+    first, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]), _no_reference)
+    second, _ = gen.top_up(_deficit_pool(), _candidates([900, 1200, 1800]), _no_reference)
     pd.testing.assert_frame_equal(first, second)
 
 
@@ -420,16 +580,17 @@ def test_ML_hybrid_equals_content_at_k0(trained):
     assert curve["hybrid"][0] == curve["content"][0]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Step 4 result (2026-12-02), reported to the team in TRACE.md: on this data hybrid precision@5 at "
-    "k=10 is 0.665 vs. content-only 0.669 (difference -0.004, se 0.015), so the section 12.5 sanity "
-    "check fails. Not tuned (CLAUDE.md 12.5). strict=True: this flags as soon as it starts passing."))
 def test_ML_hybrid_curve(trained):
-    """Section 12.5: hybrid at k = 10 is at least as good as content-only at k = 10."""
+    """Section 12.5 (step 5 decision 1, 2026-12-02): hybrid at k = 10 is not worse than
+    content-only at k = 10 by more than HYBRID_NONINFERIORITY_SES standard errors of the paired
+    per-user difference. On the step 4 data: -0.004 against a floor of -2 * 0.015."""
     _, result = trained
     curve = result.card["learning_curve"]
     i = curve["k"].index(config.HYBRID_TABLE_K)
-    assert curve["hybrid"][i]["mean"] >= curve["content"][i]["mean"]
+    diff = curve["hybrid_minus_content"][i]
+    assert diff["mean"] == pytest.approx(curve["hybrid"][i]["mean"] - curve["content"][i]["mean"])
+    assert diff["se"] > 0  # a real paired spread, so the margin is not vacuous
+    assert diff["mean"] >= -config.HYBRID_NONINFERIORITY_SES * diff["se"]
 
 
 def test_TC_CF_01_weight():

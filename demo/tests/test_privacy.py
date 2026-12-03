@@ -1,7 +1,8 @@
 """Privacy and fairness tests (R-FAIR-01, R-DATA-01, R-PRIV-01).
 
 Step 1 checks the database schema. Step 2 adds the feature lists (RT-FAIR-01) and the columns
-the snapshot loader lets in (R-FAIR-01, R-DATA-01).
+the snapshot loader lets in (R-FAIR-01, R-DATA-01). Step 5 adds what the cards carry
+(RT-DATA-01, R-PRIV-01).
 """
 
 import pytest
@@ -70,3 +71,84 @@ def test_schema_has_no_column_for_scraped_identifiers():
     to land in the demo database."""
     columns = {c.name for t in _tables() for c in t.columns}
     assert columns.isdisjoint(config.NEVER_SHOW_COLUMNS)
+
+
+# --- Step 5: what the cards carry (R-DATA-01, R-PRIV-01) --------------------------------------
+
+# Card keys that must never exist before a match (R-PRIV-01) or at all (R-DATA-01).
+FORBIDDEN_CARD_KEYS = {"email", "last_name", "address", "lat", "lon", "zip", "source_listing_id", "pool_id",
+                       "budget", "work_area", "free_text", *config.NEVER_SHOW_COLUMNS}
+
+
+def _keys(value) -> set[str]:
+    if isinstance(value, dict):
+        return set(value) | {k for v in value.values() for k in _keys(v)}
+    if isinstance(value, (list, tuple)):
+        return {k for v in value for k in _keys(v)}
+    return set()
+
+
+def _rendered_cards(pool) -> list[dict]:
+    """Every kind of card the views receive: subletter decks (fresh profile and background users),
+    likes-you lists, sublessor decks and the audience spotlight."""
+    from core import matching, services
+    from factories import ok
+
+    audience = ok(services.create_audience_profile(
+        "Quinn", config.AUDIENCE_DEFAULT_EMAIL, period_key="spring_2027", budget=1600,
+        work_area="kendall_square", answers=dict(config.DEFAULT_SUBLETTER_ANSWERS))).data["user_id"]
+    cards = []
+    for uid in [audience, *sorted(pool["background"].values())[:10]]:
+        cards += list(matching.subletter_deck(uid).cards) + matching.likes_you_subletter(uid)
+    for lid in sorted(pool["listing_by_pool"].values())[:40]:
+        cards += list(matching.sublessor_deck(lid).cards) + matching.likes_you_listing(lid)
+        spot = matching.spotlight(lid)
+        if spot and spot.card:
+            cards.append(spot.card)
+    assert len(cards) > 500
+    return [c.to_dict() for c in cards]
+
+
+@pytest.mark.skipif(not snapshot.snapshot_available(), reason="frozen snapshot not present (not in git)")
+def test_RT_DATA_01_no_scraped_identifiers(pool):
+    """R-DATA-01 and R-PRIV-01: rendered card data never includes a street address, URL, title,
+    original description or post ID from the scrape (values checked against the frozen snapshot),
+    nor a listing's coordinates, ZIP or source id, nor a person's email, budget or work area."""
+    import json
+
+    import pandas as pd
+    from sqlmodel import select
+
+    from core import commute, db
+    from core.models import Listing, Request, User
+
+    dicts = _rendered_cards(pool)
+    text = json.dumps(dicts, default=str)
+    assert not _keys(dicts) & FORBIDDEN_CARD_KEYS, _keys(dicts) & FORBIDDEN_CARD_KEYS
+
+    with db.session_scope() as s:
+        listings = list(s.exec(select(Listing).where(Listing.pool_id.is_not(None))))
+        people = list(s.exec(select(User)))
+        requests = list(s.exec(select(Request)))
+    source_ids = {l.source_listing_id for l in listings if l.source_listing_id}
+    raw = pd.read_csv(config.LISTINGS_SNAPSHOT, dtype=str, keep_default_na=False,
+                      usecols=["listing_id", *config.NEVER_SHOW_COLUMNS])
+    raw = raw[raw["listing_id"].isin(source_ids)]
+    assert len(raw) == len(source_ids)  # every pool room's scraped row was checked
+    leaks = [sid for sid in source_ids if sid in text]
+    # Station names come from the public MBTA reference (the description names the nearest stop);
+    # one scraped street is also a station name ("Fenwood Road"), which is not an address leak.
+    stations = {st.name for st in commute.stations()}
+    for column in config.NEVER_SHOW_COLUMNS:
+        # Short strings ("Room", a bare number) could match template text by chance; anything this
+        # long is specific to the post.
+        leaks += [f"{column}: {v[:40]}" for v in raw[column]
+                  if len(v.strip()) >= 12 and v.strip() not in stations and v.strip() in text]
+    assert leaks == []
+
+    assert not [u.email for u in people if u.email and u.email in text]  # R-PRIV-01: no email on any card
+    assert not [l.id for l in listings if f"{l.lat:.4f}" in text]  # no coordinates
+    names = {wa.name for wa in commute.work_areas().values()}
+    subletter_cards = json.dumps([d for d in dicts if "user_id" in d], default=str)
+    assert not [n for n in names if n in subletter_cards]  # no work area on a subletter card
+    assert not [r.budget for r in requests if f"${r.budget:,}" in subletter_cards]  # no budget either

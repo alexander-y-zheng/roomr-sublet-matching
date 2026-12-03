@@ -31,24 +31,25 @@ hand: rerun the generator. Every number below comes from the run that wrote `ml/
 - Usable rows (in the Boston area, not a price outlier): 905.
 - Active private rooms with a price at or under $2,200: 352;
   after dropping duplicates: 352; after dropping rooms priced for the whole
-  unit: **349 candidates**.
+  unit: 349; after dropping rooms priced under 60% of their comparable median
+  (R-FLAG-01): **329 candidates** (20 dropped).
 
 ## Listings pool (`ml/data/listings.csv`)
 
-- **200 rooms**: 200 real scraped rooms, **0 synthetic top-ups**.
-- Sources: craigslist 120, portal 80.
-- Largest neighborhood: Cambridge, 24 rooms (12.0%; cap 15.0%).
-- Neighborhood names filled from the ZIP (section 6.1): 120 rooms.
+- **220 rooms**: 200 real scraped rooms, **2 synthetic top-ups** for the eligibility half of section 16.3 and **18 for its contrast-gap half** (Jan 4 to Jun 26, 2027: 8, May 10 to Aug 20, 2027: 6, Jul 6 to Dec 18, 2027: 4). Gap top-ups (option (iii), 2026-12-03) cover the whole period at or below $1,000; place and room facts come from a random scraped candidate, the rent from a random low-price one raised to at least 60% of the place's median (rounded up to $25), and the household is drawn. No count makes every seeded coverage cell pass, because each regeneration retrains the models; the counts (`GAP_TOP_UP_ROOMS`) were chosen by regenerating, retraining and scoring 2,000 fresh random answer sets (see `demo/TRACE.md`).
+- Sources: craigslist 121, portal 79, synthetic 20.
+- Largest neighborhood: Cambridge, 29 rooms (13.2%; cap 15.0%).
+- Neighborhood names filled from the ZIP (section 6.1): 130 rooms.
 
-| Period | Rooms | Live in the demo | Dates adjusted (open-ended / re-dated) | <= $1,000 | $1,000-1,400 | Under 60% of median, kept |
+| Period | Rooms | Live in the demo | Dates adjusted (open-ended / re-dated) | <= $1,000 | $1,000-1,400 | Synthetic |
 |---|---|---|---|---|---|---|
-| Jan 4 to Jun 26, 2027 | 67 | 62 | 0 (0 / 0) | 12 | 25 | 0 |
-| May 10 to Aug 20, 2027 | 67 | 62 | 49 (35 / 14) | 12 | 27 | 8 |
-| Jul 6 to Dec 18, 2027 | 66 | 61 | 66 (50 / 16) | 12 | 24 | 7 |
+| Jan 4 to Jun 26, 2027 | 75 | 70 | 0 (0 / 0) | 20 | 31 | 8 |
+| May 10 to Aug 20, 2027 | 73 | 68 | 49 (31 / 18) | 12 | 24 | 6 |
+| Jul 6 to Dec 18, 2027 | 72 | 67 | 66 (46 / 20) | 12 | 28 | 6 |
 
 Targets (section 12.2): 65 to 70 rooms per period, at least 12 at $1,000 or less and 15
 between $1,000 and $1,400 per period, both sources represented, no neighborhood over 15%.
-**Targets missed: none.**
+**Targets missed: summer_2027: 6 rooms at <= $1,000; fall_2027: 6 rooms at <= $1,000.**
 
 **Dates.** A room whose real dates cover at least 60% of a co-op period keeps them and is
 assigned that period. An open-ended room (no end date) available by a period's start gets that
@@ -58,27 +59,35 @@ period (start up to 7 days early, end up to 7 days late). `dates_adjusted=True` 
 the poster's own. Almost no scraped room has real dates in fall 2027, so **most fall rooms are
 re-dated**; the app must never show adjusted dates as the poster's own.
 
-**Low-price rooms kept without the price check.** 15 pool rooms are priced under 60% of their
-comparable median (R-FLAG-01). They stay in the pool and load `live`, because dropping them leaves
-too few rooms at $1,000 or less for the bottom of the budget slider (team decision 3a,
-2026-12-02). Listings created through `core/services.py` are still price-checked.
+**Every room passes the price check (R-FLAG-01).** 20 candidates priced under 60%
+of their comparable median are left out (Part 0 A, 2026-12-03, reversing decision 3a), and every synthetic
+top-up's rent is at least 60% of its place's median, rounded up to $25, inside the band it
+fills; places where that is impossible are skipped. The generator checks every pool room with the reference
+the app uses (section 13.1) and stops if any is flagged. Seeded rooms go through the same check as any
+listing.
 
 **Not live in the demo (section 15.2).** 15 rooms (`demo_status`: filled 9, pending_landlord 6), 5 per period,
 all priced over $1,400, so the low budget steps keep every room. In training every pool room
 counts as live (each was live at some point).
 
 **Coverage (section 16.3, eligibility half).** Lowest eligible live-room count over every period x
-budget step: **12**, at Jan 4 to Jun 26, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,050; minimum required 8; cells below it: 0.
+budget step: **12**, at Jul 6 to Dec 18, 2027, $1,000; minimum required 8; cells below it: 0.
 
-**Households.** One per room. Stated scraped preferences set the matching answer (pets_text 30, pref_clean 49, pref_no_parties 4, pref_no_smoking 25, pref_quiet 50 rooms); every
+**Households.** One per room. Stated scraped preferences set the matching answer (pets_text 27, pref_clean 40, pref_no_parties 2, pref_no_smoking 18, pref_quiet 42 rooms); every
 blank is drawn from the distributions below. Roommates: beds - 1 (up to 3) when `beds` is 2 or
 more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is usually the room
 on offer, not the unit. Those rooms are described as "Private room in a shared apartment"
-(163 rooms). Names are fictional first names (Faker, seeded).
+(176 rooms). Names are fictional first names (Faker, seeded).
+
+**Smoking-and-pets-friendly households** (team decision, step 5 option (a)). After the draws, each
+period x price band (<= $1,000, $1,000-1,400, above) gets at least 3 live rooms
+whose household allows both smoking and pets, so a smoker or pet owner on the live form still has a
+strong match (section 16.3). Only drawn households change, never one whose scrape states "no
+smoking" or "no pets". Households changed: Jan 4 to Jun 26, 2027: 9; May 10 to Aug 20, 2027: 8; Jul 6 to Dec 18, 2027: 7. In the pool: 38 households allow smoking, 80 allow pets, 28 allow both (of 220).
 
 ## Users (`ml/data/users.csv`)
 
-- 300 subletters and 200 sublessors (one per room). All verified.
+- 300 subletters and 220 sublessors (one per room). All verified.
 - Subletter periods: equal thirds, start and end each moved up to 5 days.
 - Budgets: N(1600, 300), clipped to $1,000-$2,200, rounded to $50.
 - Work areas: kendall_square 18%, longwood 15%, downtown 12%, seaport 10%, back_bay 10%, northeastern 10%, waltham 8%, harvard_square 7%, fenway 6%, davis_square 4%.
@@ -102,9 +111,9 @@ subletter the same way. Values below are what the generator used.
 
 | Persona | Share | Commute weight | Price weight | Habit weight | Like rate |
 |---|---|---|---|---|---|
-| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 36.7% |
-| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 43.2% |
-| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 26.0% |
+| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 33.1% |
+| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 37.5% |
+| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 21.2% |
 
 - Per person: each persona weight x lognormal(0, 0.2); pickiness ~ N(0, 0.5).
 - **Commute**: flat up to a personal tolerance T ~ Uniform(20, 40) min, then
@@ -133,35 +142,30 @@ subletter the same way. Values below are what the generator used.
 
 **Clusters.** Listed names, then how every other pool neighborhood was assigned:
 
-- `allston_brighton_brookline` (53 pool rooms): Allston, Brighton, Brighton/Allston, Packard's Corner, Coolidge Corner, Brookline, Chestnut Hill, Cleveland Circle, Newton, Watertown.
-- `cambridge_somerville_medford` (83 pool rooms): Cambridge, East Cambridge, Cambridgeport, Kendall Square, Somerville, Davis Square, Medford, West Medford, Malden, Everett, Arlington, East Arlington, Belmont.
-- `fenway_missionhill_symphony_roxbury` (32 pool rooms): Fenway/Kenmore, Fenway, Symphony, Mission Hill, Roxbury.
-- `backbay_southend_downtown_jp` (32 pool rooms): Back Bay, Back Bay/South End, South End, Boston Downtown, Beacon Hill, South Boston, East Boston, Jamaica Plain, Dorchester, Roslindale, West Roxbury.
+- `allston_brighton_brookline` (54 pool rooms): Allston, Brighton, Brighton/Allston, Packard's Corner, Coolidge Corner, Brookline, Chestnut Hill, Cleveland Circle, Newton, Watertown.
+- `cambridge_somerville_medford` (112 pool rooms): Cambridge, East Cambridge, Cambridgeport, Kendall Square, Somerville, Davis Square, Medford, West Medford, Malden, Everett, Arlington, East Arlington, Belmont.
+- `fenway_missionhill_symphony_roxbury` (29 pool rooms): Fenway/Kenmore, Fenway, Symphony, Mission Hill, Roxbury.
+- `backbay_southend_downtown_jp` (25 pool rooms): Back Bay, Back Bay/South End, South End, Boston Downtown, Beacon Hill, South Boston, East Boston, Jamaica Plain, Dorchester, Roslindale, West Roxbury.
 
 | Pool neighborhood not listed | Cluster | How | Pool rooms |
 |---|---|---|---|
 | Bedford | `cambridge_somerville_medford` | nearest cluster centre | 2 |
-| Boston | `allston_brighton_brookline` | ZIP majority | 1 |
-| Boston | `backbay_southend_downtown_jp` | ZIP majority | 2 |
+| Boston | `backbay_southend_downtown_jp` | ZIP majority | 1 |
 | Braintree | `backbay_southend_downtown_jp` | nearest cluster centre | 1 |
 | Dedham | `allston_brighton_brookline` | nearest cluster centre | 2 |
-| Lynn | `cambridge_somerville_medford` | nearest cluster centre | 1 |
+| Lynn | `cambridge_somerville_medford` | nearest cluster centre | 3 |
 | Melrose | `cambridge_somerville_medford` | nearest cluster centre | 3 |
-| Milton | `backbay_southend_downtown_jp` | nearest cluster centre | 1 |
-| Norwood | `allston_brighton_brookline` | nearest cluster centre | 1 |
-| Quincy | `backbay_southend_downtown_jp` | nearest cluster centre | 1 |
-| Salem | `cambridge_somerville_medford` | nearest cluster centre | 1 |
-| Wakefield | `cambridge_somerville_medford` | nearest cluster centre | 1 |
+| Salem | `cambridge_somerville_medford` | nearest cluster centre | 5 |
 | Winchester | `cambridge_somerville_medford` | nearest cluster centre | 1 |
 | Woburn | `cambridge_somerville_medford` | nearest cluster centre | 1 |
 
 ## Swipes (`ml/data/swipes.csv`) and outcomes (`ml/data/outcomes.csv`)
 
 - Each subletter sees up to 30 rooms that pass `core.eligibility.check_eligibility`, in random
-  order (not ranked). 39 subletters had fewer than 30 eligible rooms; 0 had none.
-- **Subletter swipes: 8,475**, like rate 36.1%; 799 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
-- **Household swipes: 3,642**, like rate 47.0%. Each household reviews every
+  order (not ranked). 37 subletters had fewer than 30 eligible rooms; 0 had none.
+- **Subletter swipes: 8,569**, like rate 31.5%; 743 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
+- **Household swipes: 3,327**, like rate 48.4%. Each household reviews every
   subletter who liked its room plus 3 eligible subletters who did not.
-- **Mutual likes: 1,509**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
-  77.6% worked out.
+- **Mutual likes: 1,352**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
+  76.1% worked out.
 - `seq` is each person's swipe order (the learning curve in section 12.5 reveals the first k).

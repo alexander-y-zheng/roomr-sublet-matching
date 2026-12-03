@@ -56,6 +56,19 @@ DEPOSIT_MONTHS = 1  # [placeholder] deposit = one month's rent
 MAX_VERIFY_TRIES = 3  # R-TRUST-02: the third failed school-email check locks the account
 SCHOOL_EMAIL_SUFFIX = ".edu"
 NON_SCHOOL_DEMO_DOMAIN = "example.com"  # reserved domain for non-school demo emails
+# School shown on a profile, from the email's domain (fictional demo addresses at real schools).
+SCHOOL_NAMES = {
+    "northeastern.edu": "Northeastern University",
+    "bu.edu": "Boston University",
+    "bc.edu": "Boston College",
+    "drexel.edu": "Drexel University",
+    "tufts.edu": "Tufts University",
+    "suffolk.edu": "Suffolk University",
+    "harvard.edu": "Harvard University",
+    "mit.edu": "MIT",
+    "umb.edu": "UMass Boston",
+    "emerson.edu": "Emerson College",
+}
 LANDLORD_REMINDER_HOURS = 48  # R-TRUST-03
 LANDLORD_TIMEOUT_HOURS = 72  # R-TRUST-03
 
@@ -157,6 +170,31 @@ LANDLORD_REJECT_REASONS = (
     "Other",
 )
 LISTING_TEXT_MAX_CHARS = 500  # sublessor-written listing text (display-only, never a model input)
+MESSAGE_MAX_CHARS = 500  # one chat message
+# Reasons and watch-outs (section 11.5, step 5 decision 10): thresholds that decide whether a
+# fact is favorable (a reason) or unfavorable (a watch-out). Percentages are rounded down.
+WATCHOUT_COMMUTE_MIN = 30  # commute at or above this many minutes is a watch-out
+PARTIAL_DATES_WATCHOUT_BELOW = 0.9  # date overlap / coverage below this share is a watch-out
+BUDGET_WATCHOUT_RATIO = 0.9  # rent at or above this share of the budget is a watch-out
+# Display labels for the fixed answers (section 7), used in reasons and on cards.
+ANSWER_LABELS = {
+    "bedtime": {"before_11": "before 11", "11_to_1": "11 to 1", "after_1": "after 1"},
+    "cleanliness": {"relaxed": "relaxed", "average": "average", "very_tidy": "very tidy"},
+    "guests": {"rarely": "rarely", "sometimes": "sometimes", "often": "often"},
+    "noise": {"quiet": "quiet", "some_noise": "some noise", "lively": "lively"},
+    "smoking": {"no": "non-smoker", "outside_only": "smokes outside only", "yes": "smoker"},
+    "pets": {"none": "no pets", "has_pet": "has a pet"},
+}
+NOISE_BOTH = {  # favorable noise template: both sides gave the same answer
+    "quiet": "Both prefer quiet",
+    "some_noise": "Both fine with some noise",
+    "lively": "Both like a lively home",
+}
+TOP_PICK_SETTING = "top_pick_{kind}_{id}"  # kind: subletter (user id) or listing (household)
+# Users loaded from the generated users.csv carry persona_key "gen:<user_id>", so their demo
+# swipes and their training swipes are the same CF user (section 12.4).
+GENERATED_PERSONA_PREFIX = "gen:"
+RESCORE_TARGET_MS = 300  # one deck re-score after a swipe should take less than this
 
 # --- Collaborative filtering (sections 11.2, 11.5 and 12.4) ------------------------------------
 
@@ -253,6 +291,8 @@ POOL_LOW_PRICE_MAX = 1000
 POOL_MIN_LOW_PRICE_ROOMS = 12  # per period, at or below POOL_LOW_PRICE_MAX
 POOL_MID_PRICE_RANGE = (1000, 1400)  # exclusive low end, inclusive high end
 POOL_MIN_MID_PRICE_ROOMS = 15  # per period, inside POOL_MID_PRICE_RANGE
+SYNTHETIC_RENT_STEP = 25  # a synthetic top-up's minimum rent is rounded up to this (Part 0 A)
+SYNTHETIC_PLACE_TRIES = 2000  # draws before a top-up gives up finding a place it can price
 POOL_MAX_NEIGHBORHOOD_SHARE = 0.15
 REDATE_JITTER_DAYS = 7  # re-dated rooms start up to 7 days early and end up to 7 days late
 REAL_START_MAX_LEAD_DAYS = 14  # decision D: open-ended rooms keep a real start this close
@@ -289,6 +329,9 @@ HYBRID_TABLE_K = 10  # the comparison table's hybrid row reveals this many swipe
 EVAL_FROM_SEQ = max(LEARNING_CURVE_K) + 1
 EVAL_MIN_SWIPES = max(LEARNING_CURVE_K) + PRECISION_AT
 CONTENT_MIN_AUC_GAIN = 0.1  # content model AUC must beat random (0.5) by at least this
+# Non-inferiority (step 5 decision 1): hybrid at k = HYBRID_TABLE_K may trail content-only by at
+# most this many standard errors of the paired per-user difference.
+HYBRID_NONINFERIORITY_SES = 2
 
 # --- UI (section 14) --------------------------------------------------------------------------
 
