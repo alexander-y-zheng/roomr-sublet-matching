@@ -1,10 +1,10 @@
 {
  "cf": {
   "calibration": {
-   "a": 2.260287,
-   "b": -0.665431
+   "a": 2.064672,
+   "b": -0.762076
   },
-  "calibration_rows": 13247,
+  "calibration_rows": 13239,
   "cf_k": 10,
   "pass_weight": 0.5,
   "shrink": 5
@@ -14,8 +14,8 @@
    "label": "Random order",
    "method": "random",
    "precision_at_5": {
-    "mean": 0.180716,
-    "se": 0.020011
+    "mean": 0.187713,
+    "se": 0.017432
    },
    "roc_auc": 0.5
   },
@@ -23,37 +23,37 @@
    "label": "Rule score",
    "method": "rule",
    "precision_at_5": {
-    "mean": 0.276364,
-    "se": 0.030035
+    "mean": 0.301818,
+    "se": 0.030649
    },
-   "roc_auc": 0.720884
+   "roc_auc": 0.720157
   },
   {
    "label": "Logistic regression",
    "method": "logistic",
    "precision_at_5": {
-    "mean": 0.356364,
-    "se": 0.034305
+    "mean": 0.389091,
+    "se": 0.037576
    },
-   "roc_auc": 0.867758
+   "roc_auc": 0.852532
   },
   {
    "label": "LightGBM content",
    "method": "lightgbm",
    "precision_at_5": {
-    "mean": 0.345455,
-    "se": 0.034212
+    "mean": 0.385455,
+    "se": 0.037373
    },
-   "roc_auc": 0.870554
+   "roc_auc": 0.853266
   },
   {
    "label": "Hybrid after 10 swipes",
    "method": "hybrid",
    "precision_at_5": {
-    "mean": 0.349091,
-    "se": 0.0349
+    "mean": 0.385455,
+    "se": 0.037011
    },
-   "roc_auc": 0.862569
+   "roc_auc": 0.841994
   }
  ],
  "data_note": "All training data is synthetic (ml/DATA_CARD.md). Room facts are real, from the frozen scrape snapshot; sublessors, households, subletters, swipes and outcomes are generated. Most summer and all fall pool rooms have adjusted dates (dates_adjusted=True).",
@@ -66,90 +66,90 @@
  },
  "feature_importance": {
   "content_a": {
-   "bedtime_match": 0.026995,
-   "cleanliness_diff": 0.021722,
-   "commute_min": 0.324401,
-   "coverage_frac": 0.019108,
-   "date_overlap_frac": 0.019893,
-   "furnished_match": 0.082183,
-   "guests_diff": 0.009184,
-   "laundry_in_unit": 0.000885,
-   "noise_diff": 0.023071,
-   "pets_conflict": 0.173241,
-   "price_ratio": 0.163696,
-   "private_bath_match": 0.01885,
-   "smoking_conflict": 0.11677
+   "bedtime_match": 0.023445,
+   "cleanliness_diff": 0.027564,
+   "commute_min": 0.280973,
+   "coverage_frac": 0.020296,
+   "date_overlap_frac": 0.02482,
+   "furnished_match": 0.086576,
+   "guests_diff": 0.008194,
+   "laundry_in_unit": 7e-05,
+   "noise_diff": 0.024814,
+   "pets_conflict": 0.150017,
+   "price_ratio": 0.132192,
+   "private_bath_match": 0.011629,
+   "smoking_conflict": 0.20941
   },
   "content_b": {
-   "bedtime_match": 0.151947,
-   "cleanliness_diff": 0.204257,
-   "commute_min": 0.032174,
-   "coverage_frac": 0.184201,
-   "date_overlap_frac": 0.008073,
-   "furnished_match": 0.0,
-   "guests_diff": 0.052082,
-   "laundry_in_unit": 0.01681,
-   "noise_diff": 0.131019,
-   "note_present": 0.091631,
-   "pets_conflict": 0.025737,
-   "price_ratio": 0.048153,
-   "private_bath_match": 0.007177,
-   "smoking_conflict": 0.046738
+   "bedtime_match": 0.149014,
+   "cleanliness_diff": 0.224459,
+   "commute_min": 0.021638,
+   "coverage_frac": 0.225802,
+   "date_overlap_frac": 0.015905,
+   "furnished_match": 0.005615,
+   "guests_diff": 0.045936,
+   "laundry_in_unit": 0.011219,
+   "noise_diff": 0.157963,
+   "note_present": 0.08781,
+   "pets_conflict": 0.01148,
+   "price_ratio": 0.017761,
+   "private_bath_match": 0.003098,
+   "smoking_conflict": 0.022301
   }
  },
  "learning_curve": {
   "cf_only": [
    {
-    "mean": 0.403636,
-    "se": 0.036511
+    "mean": 0.363636,
+    "se": 0.036732
    },
    {
-    "mean": 0.52,
-    "se": 0.045424
+    "mean": 0.461818,
+    "se": 0.039482
    },
    {
-    "mean": 0.56,
-    "se": 0.039662
+    "mean": 0.498182,
+    "se": 0.038094
    },
    {
-    "mean": 0.56,
-    "se": 0.041972
+    "mean": 0.534545,
+    "se": 0.037803
    }
   ],
   "content": [
    {
     "mean": 0.669091,
-    "se": 0.039939
+    "se": 0.037861
    },
    {
     "mean": 0.669091,
-    "se": 0.039939
+    "se": 0.037861
    },
    {
     "mean": 0.669091,
-    "se": 0.039939
+    "se": 0.037861
    },
    {
     "mean": 0.669091,
-    "se": 0.039939
+    "se": 0.037861
    }
   ],
   "hybrid": [
    {
     "mean": 0.669091,
-    "se": 0.039939
+    "se": 0.037861
    },
    {
-    "mean": 0.672727,
-    "se": 0.041638
+    "mean": 0.650909,
+    "se": 0.038215
    },
    {
-    "mean": 0.665455,
-    "se": 0.041538
+    "mean": 0.658182,
+    "se": 0.039754
    },
    {
-    "mean": 0.654545,
-    "se": 0.041989
+    "mean": 0.647273,
+    "se": 0.039513
    }
   ],
   "hybrid_minus_content": [
@@ -158,16 +158,16 @@
     "se": 0.0
    },
    {
-    "mean": 0.003636,
-    "se": 0.014205
+    "mean": -0.018182,
+    "se": 0.011917
    },
    {
-    "mean": -0.003636,
-    "se": 0.015123
+    "mean": -0.010909,
+    "se": 0.016752
    },
    {
-    "mean": -0.014545,
-    "se": 0.015444
+    "mean": -0.021818,
+    "se": 0.015284
    }
   ],
   "k": [
@@ -178,20 +178,20 @@
   ],
   "random": [
    {
-    "mean": 0.400551,
-    "se": 0.030785
+    "mean": 0.361653,
+    "se": 0.024414
    },
    {
-    "mean": 0.400551,
-    "se": 0.030785
+    "mean": 0.361653,
+    "se": 0.024414
    },
    {
-    "mean": 0.400551,
-    "se": 0.030785
+    "mean": 0.361653,
+    "se": 0.024414
    },
    {
-    "mean": 0.400551,
-    "se": 0.030785
+    "mean": 0.361653,
+    "se": 0.024414
    }
   ]
  },
@@ -202,16 +202,16 @@
  ],
  "model_auc": {
   "household_likes": {
-   "lightgbm": 0.736984,
-   "logistic": 0.749052,
-   "n_rows": 881,
-   "rule": 0.576187
+   "lightgbm": 0.745181,
+   "logistic": 0.753633,
+   "n_rows": 728,
+   "rule": 0.601276
   },
   "subletter_likes": {
-   "lightgbm": 0.865776,
-   "logistic": 0.847655,
+   "lightgbm": 0.863685,
+   "logistic": 0.854092,
    "n_rows": 1705,
-   "rule": 0.714383
+   "rule": 0.711963
   }
  },
  "models": {
@@ -258,7 +258,7 @@
     "random_state": 4604,
     "verbose": -1
    },
-   "trees": 133
+   "trees": 119
   },
   "content_b": {
    "features": [
@@ -305,15 +305,15 @@
     "random_state": 4604,
     "verbose": -1
    },
-   "trees": 120
+   "trees": 51
   }
  },
  "rows": {
-  "household_like_rate": 0.469797,
-  "household_swipes": 3642,
+  "household_like_rate": 0.465848,
+  "household_swipes": 3338,
   "listings": 200,
-  "mutual_likes": 1509,
-  "subletter_like_rate": 0.360708,
+  "mutual_likes": 1330,
+  "subletter_like_rate": 0.324838,
   "subletter_swipes": 8475,
   "subletters": 300
  },
@@ -327,18 +327,18 @@
    "train_rows": 6770
   },
   "model_b": {
-   "early_stopping_rows": 375,
-   "fit_rows": 1810,
+   "early_stopping_rows": 428,
+   "fit_rows": 1609,
    "note": "training rows exclude every pair with a held-out subletter",
-   "test_rows": 881,
-   "train_rows": 2185
+   "test_rows": 728,
+   "train_rows": 2037
   },
   "test_listings": 40,
   "test_subletters": 60
  },
  "training_data_sha256": {
-  "listings.csv": "828775debbd2806fa883f180371984485ab6db1745e338f05bed3296dc63c7ec",
-  "swipes.csv": "1ff2585175046d4cfbbf2fa96557575a67d42bc8fad01dc30e7d550c4f53d4ca",
+  "listings.csv": "9775a6498bf34002b27d62af576628d61394034a86612c8214a0acc9b0e8d2f8",
+  "swipes.csv": "fd45d04e69757367fa7de905ae53eba99e1cbdac32a59a8178ffabcade1a6974",
   "users.csv": "fa4901b2bdcb4663189da49e965b307ee06beaf271b56cac1f428518060a5035"
  },
  "versions": {
