@@ -52,7 +52,9 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
   orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
   `lgbtq_friendly`: do not load them into the demo database. Accessibility is a property of
   the listing (elevator, step-free entry), never of the person.
-- **No real money, no real email or SMS.** Payments and notifications are database records.
+- **No real money, no real email or SMS.** Payments and notifications are database records
+  (a notification is an `event` whose payload carries `notify` user ids and a `message`; step 5
+  decision 2, 2026-12-02).
 - **No login.** Each window picks a role from the URL and a persona from an "Acting as" dropdown.
 - **Read-only folders:** do not modify anything in `data/` or `data-scrape/` unless the team
   explicitly asks. The demo reads the frozen snapshot in `demo/data_frozen/` (section 6.1) and
@@ -279,12 +281,15 @@ possible answer still has rooms to show:
 | `agreement` | match_id, rent, deposit, fee, start_date, end_date, address (fictional, generated when the agreement is created; shown only on the signed agreement, R-PRIV-01), landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
 | `payment` | id, match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
 | `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
-| `staff_item` | id, kind (`listing_flag`/`message_flag`), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
+| `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`; a `note_flag` refers to a swipe whose like note was flagged), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
 | `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
 | `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>`, `audience_user_id`, `contrast_a_listing`, `contrast_b_listing` |
 
 All timestamps come from `clock.now()`. Never call `datetime.now()` outside `clock.py`.
+A due-time event (the 48 h reminder, the 72 h expiry) is stamped with its due time, not the
+time the clock jump found it, so one +72 h jump logs the reminder at +48 h (`log_event(at=...)`,
+step 5 decision 3).
 Timestamps are naive datetimes in Boston local time (the demo runs in one place).
 
 Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
@@ -338,6 +343,10 @@ and Demo Control switches, never random.
 | `landlord_decision(landlord)` | `demo_response` is `approve` (the landlord window can still click either button) | `reject` -> rejected with reason; `none` -> stays pending until timeout |
 
 Non-school demo emails use the reserved domain `example.com`.
+
+`demo_response` never fires by itself: only the landlord window's **Approve** / **Reject** buttons
+decide. `services.simulate_landlord(approval_id)` applies `landlord_decision` for tests and
+scenario presets; `none` simply means nobody clicks, so the request times out (step 5 decision 5).
 
 The checks are pure functions: they read their inputs (the email, the `force_fail_student_check`
 switch, the tries already used) and return a `CheckResult`; they never write to the database.
@@ -400,30 +409,67 @@ Straight-line based and always labeled "estimate":
 - **Sublessor deck:** the same card style for subletters, ranked by `match_score` for that
   listing, plus a **Likes you** tab sorted the same way.
 - **Top pick:** the highest-scoring eligible card per user per demo-clock day, highlighted.
+  Remembered in the setting `top_pick_subletter_<user_id>` (or `top_pick_listing_<listing_id>`
+  for a household) as `<day>:<id>`, so it stays fixed for that day; once swiped, there is no new
+  top pick until the next demo day (step 5 decision 7).
 - **Audience spotlight (demo mode):** when `audience_user_id` is set, the sublessor window shows a
   pinned "Audience profile" card above its deck with that profile's match % and its rank in this
   household's list ("Ranked #37 of 52 for this room"), so the audience can find it whatever its rank.
 
 ### 11.5 Reasons and watch-outs (R-ML-02)
 - **Content contributions:** LightGBM `pred_contrib=True` gives each feature's contribution to
-  the card's score. Take the top 2–3 positive contributions that have a template:
-  `bedtime_match` -> "Same bedtime"; `commute_min` -> "{n} min to {work_area}";
-  `price_ratio` -> "${budget - rent} under budget"; `date_overlap_frac` -> "Covers your dates" or
-  "Covers {pct}% of your dates"; `cleanliness_match` -> "Both {answer}".
+  the card's score. Take the top 2–3 positive contributions whose **favorable** template's fact
+  holds (table below). If fewer than 2 have a positive contribution, fill up to 2 with the
+  remaining favorable facts in contribution order: every one is still a true fact, never an
+  invented one (step 5 decision 10).
 - **CF reason:** when `w >= 0.2` and the CF contribution `w * (p_cf - pA_content)` is positive,
   add "Because you liked the room in {neighborhood}" using the liked listing with the highest
   similarity to this card.
 - **Watch-outs:** the 1–2 most negative contributions, shown as amber chips:
   "Different bedtimes ({theirs} vs {yours})", "{n} min commute", "Smoking conflict",
   "No pets allowed", "Only covers {pct}% of your dates", "Near the top of your budget".
-- In rule mode, use the largest and smallest rule-score components instead.
-- Join reasons with " · ". Commute always appears as a fact, either as a reason or a watch-out.
+- **Watch-outs** are filled the same way from the **unfavorable** templates (at least 1, at most 2).
+  A feature's two templates never both hold, so a fact is never both a reason and a watch-out.
+- In rule mode, use the largest and smallest rule-score components instead (each component
+  centered at 0.5 and weighted; habit parts at a sixth of the habit weight each).
+- Join reasons with " · ". On the subletter deck commute always appears as a fact, either as a
+  reason or a watch-out (it replaces the last reason or watch-out when the list is full).
+- **Household side (sublessor deck):** reasons come from model B and use only the profile's
+  answers, dates and whether the like carried a note. Budget, work area and commute never appear,
+  because R-PRIV-01 allows only first name, school, dates, answers, note and badge before a match
+  (step 5 decision 6).
+- **Templates** (S = subletter deck, theirs = the household's answer; H = sublessor deck, theirs =
+  the subletter's answer). `WATCHOUT_COMMUTE_MIN = 30`, `PARTIAL_DATES_WATCHOUT_BELOW = 0.9`,
+  `BUDGET_WATCHOUT_RATIO = 0.9`; percentages are rounded down:
+
+  | Feature | Favorable (reason) | Unfavorable (watch-out) |
+  |---|---|---|
+  | `date_overlap_frac` | S: "Covers your dates" (100%), "Covers {pct}% of your dates" (>= 90%) | S: "Only covers {pct}% of your dates" (< 90%); H: "Your room covers {pct}% of their dates" (< 90%) |
+  | `coverage_frac` | H: "Takes your whole sublet period" (100%), "Takes {pct}% of your sublet period" (>= 90%) | H: "Only takes {pct}% of your sublet period" (< 90%) |
+  | `price_ratio` | S: "${budget - rent} under budget" (ratio < 0.9) | S: "Near the top of your budget" (ratio >= 0.9) |
+  | `commute_min` | S: "{n} min to {work_area}" (< 30 min) | S: "{n} min commute" (>= 30 min) |
+  | `bedtime_match` | "Same bedtime" | "Different bedtimes ({theirs} vs {yours})" |
+  | `cleanliness_diff` | "Both {answer}" (e.g. "Both very tidy") | "Different tidiness ({theirs} vs {yours})" |
+  | `guests_diff` | "Both have guests {answer}" | "Different guest habits ({theirs} vs {yours})" |
+  | `noise_diff` | "Both prefer quiet" / "Both fine with some noise" / "Both like a lively home" | "Different noise levels ({theirs} vs {yours})" |
+  | `smoking_conflict` | S: "Smoke-free home" (non-smoker, no-smoking home), "Smoking OK here"; H: "Non-smoker", "Smokes outside only", "Smoker (your household allows smoking)" | "Smoking conflict" |
+  | `pets_conflict` | S: "Pets allowed" (has a pet); H: "No pets", "Has a pet (you allow pets)" | S: "No pets allowed"; H: "Has a pet (your household: no pets)" |
+  | `furnished_match` | S: "Furnished" (asked for furnished) | S: "Furnished not listed", "Comes furnished (you asked for unfurnished)" |
+  | `private_bath_match` | S: "Private bathroom" (asked for one) | S: "Private bathroom not listed" |
+  | `laundry_in_unit` | S: "In-unit laundry" | S: "In-unit laundry not listed" |
+  | `note_present` | H: "Left a note with their like" | (none) |
+
+  "Not listed" is used because a blank room fact means "not stated", not "no" (section 6.1).
 
 ### 11.6 Contrast-pair picker (`pick_contrast_pair(subletter_id)`)
 Used after the live audience profile is created. Among listings eligible for that subletter:
-- **A (strong match):** highest `match_score`.
+- **A (strong match):** highest `match_score` among listings the subletter has not **passed**
+  (a passed room can never match, and L10 needs A to be able to match).
 - **B (weak match):** lowest `match_score` among the rest, still eligible (so the profile appears
   on B's side).
+- Eligibility here is the household side's: "already swiped" means the household has swiped this
+  subletter, so a room the audience already liked can still be A (step 5 decision 9).
+- `matching.pick_contrast_pair` only computes; `services.save_contrast_pair` saves the settings.
 - Require `score(A) - score(B) >= CONTRAST_MIN_GAP = 0.30`; if no pair reaches it, return the
   pair with the largest gap and a warning.
 - Saves `contrast_a_listing` and `contrast_b_listing`, sets the sublessor window's suggested
@@ -642,7 +688,12 @@ updates the model card. CF already updates after every swipe without retraining.
   to catch "send me the deposit", "send us a deposit", "e-transfer" and "pay the deposit before
   you see it"; "pay the deposit on the platform" is not flagged.
 - A flagged listing goes to `flagged`, disappears from all decks, and opens a `staff_item`.
-  Staff can **Clear** (back to live) or **Confirm fraud** (`removed`, events logged).
+  Staff can **Clear** or **Confirm fraud** (`removed`, its open matches cancelled with `fraud`,
+  events logged). **Clear** returns the listing to `live` only if its landlord already approved it;
+  otherwise it goes on to the landlord check (`pending_landlord`, or `blocked` under an unverified
+  landlord), because R-TRUST-01 lets a listing go live only after landlord approval (step 5
+  decision 4).
+- A flagged like note opens a `note_flag` staff item; the like still counts (step 5 decision 1).
 - A flagged message is still shown, with a warning banner on the recipient's side:
   "Only deposits paid here are protected. Never pay outside the platform." A `staff_item` opens.
 
@@ -796,8 +847,10 @@ The build is done when every item below works, run through the four windows with
 For every combination of `CO_OP_PERIODS` x budget steps x work areas (with the default habit answers
 `config.DEFAULT_SUBLETTER_ANSWERS`: the middle answer of each question, non-smoker, no pet; team
 decision, 2026-12-02),
-and for 200 random combinations of habit answers (fixed seed): at least `MIN_ELIGIBLE = 8`
-eligible live listings, and a contrast pair with a gap of at least `CONTRAST_MIN_GAP`.
+and for 200 random combinations of habit answers (fixed seed; each drawn with a random period,
+budget step, work area and live-form needs, step 5 decision 8, since the full cross would be 150,000
+cells): at least `MIN_ELIGIBLE = 8` eligible live listings, and a contrast pair with a gap of at
+least `CONTRAST_MIN_GAP`. Scored with no swipe history (w = 0), as a fresh live profile is.
 This is a test (`test_TC_LIVE_01_coverage`). If it fails, fix the listings pool, not the test.
 
 ## 17. Tests (`demo/tests/`, pytest)
@@ -999,6 +1052,16 @@ Demo windows (tile the first three side by side, keep admin in a tab):
     says it is reported as it comes out; the moat line should not claim improvement).
   - `docs/Architecture_Brief.pdf` already says "If CF does not beat the content model, we say so":
     no change needed.
+- Decided 2026-12-02 (team OK'd the step 5 plan in `demo/TRACE.md`): 1 `note_flag` staff items
+  (section 8); 2 notifications are events (section 3); 3 due-time events are stamped with their
+  due time (section 8); 4 **Clear** goes through the landlord check unless the landlord already
+  approved (section 13.2); 5 `demo_response` fires only through `simulate_landlord` (section 10);
+  6 household-side reasons respect R-PRIV-01 (section 11.5); 7 top pick stored per demo day
+  (section 11.4); 8 the 200 random habit combinations each draw their own cell (section 16.3);
+  9 contrast picker skips passed rooms and uses household-side eligibility (section 11.6); 10 the
+  template table and fill rule (section 11.5). Spec sheet: B4b Modules 5-6 (reasons) and B5
+  R-FLAG-01 ("Clear" sends a never-approved listing to the landlord) may need a line each; 1-3
+  and 5-9 are below its level of detail.
 - Survey baselines (time to find a subletter, empty months) are not in yet. The dashboard
   shows demo numbers only.
 - The spec sheet is being brought in line with this file by `Word_Prompt_Spec_v3b_fixes.txt`
