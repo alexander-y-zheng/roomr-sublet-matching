@@ -641,3 +641,40 @@ def test_rules_mode_scores_are_the_rule_score(world):
     (card,) = [c for c in matching.subletter_deck(world.leo).cards]
     x = _facts(card.listing_id, world.leo)
     assert card.match_score == pytest.approx(rules.rule_score(x.f).total)
+
+
+# --- PR #5 review fixes ------------------------------------------------------------------------
+
+
+def test_contrast_pair_scores_count_the_audience_like_notes(pool):
+    """Section 11.6: a room the audience liked with a note keeps that note in the picker's score
+    (model B reads note_present), so the pair's numbers equal what pair_score / the spotlight show."""
+    from core import db, services
+    from factories import ok
+
+    uid = ok(services.create_audience_profile(
+        "Quinn", config.AUDIENCE_DEFAULT_EMAIL, period_key="spring_2027", budget=1600,
+        work_area="kendall_square", answers=dict(config.DEFAULT_SUBLETTER_ANSWERS))).data["user_id"]
+    top = matching.subletter_deck(uid).cards[0].listing_id
+    ok(services.swipe_listing(uid, top, liked=True, note="Quiet, tidy, on co-op nearby."))
+    pair = matching.pick_contrast_pair(uid)
+    assert pair.a_listing_id == top
+    with db.session_scope() as s:
+        a = matching.pair_score(uid, pair.a_listing_id, session=s)
+        b = matching.pair_score(uid, pair.b_listing_id, session=s)
+    assert a.features["note_present"] == 1
+    assert (pair.a_score, pair.b_score) == (pytest.approx(a.match), pytest.approx(b.match))
+
+
+def test_cf_state_is_rebuilt_after_a_reset(world):
+    """A reset reuses swipe ids, so the CF cache keys on the reset generation as well: the same
+    swipe count and max id after a reset never return the previous scenario's history."""
+    from core import db
+
+    models = matching.get_models()
+    with db.session_scope() as s:
+        before = matching.get_cf_state(s, models)
+        assert matching.get_cf_state(s, models) is before  # cached while nothing changes
+    db.reset_db()
+    with db.session_scope() as s:
+        assert matching.get_cf_state(s, models) is not before

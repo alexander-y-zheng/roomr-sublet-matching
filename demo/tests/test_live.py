@@ -205,18 +205,30 @@ def test_TC_LIVE_01_coverage(generated):
     assert small == {}, f"{len(small)} default-answer cells with a contrast gap under CONTRAST_MIN_GAP: {small}"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Known residual, accepted 2026-12-03 (best demo: options (a) + (iii), then (i)): after the "
-    "smoking-and-pets households and 14 synthetic gap top-ups, 2 of 200 random habit cells (smokers "
-    "with a pet at a $1,000 budget) have a gap under 0.30; the picker returns its widest pair with a "
-    "warning. Strict, so a pool change that makes them pass is noticed."))
-def test_TC_LIVE_01_coverage_random_habits(generated):
-    """Section 16.3, contrast-gap half for the 200 random habit combinations (step 5 decision 8)."""
-    cells = {label: v for label, v in _coverage(generated).items() if label[3] != "default"}
-    assert len(cells) == config.COVERAGE_RANDOM_HABIT_COMBOS
-    _, small = _report(cells, "random habits")
-    detail = {label: (g, cells[label][0].smoking, cells[label][0].pets) for label, g in small.items()}
-    assert small == {}, f"{len(small)} random-habit cells with a contrast gap under CONTRAST_MIN_GAP: {detail}"
+# Known residual, accepted 2026-12-03 (best demo: options (a) + (iii), then (i)): after the
+# smoking-and-pets households and the 14 synthetic gap top-ups, these random habit cells (smokers
+# with a pet at a $1,000 budget) have a contrast gap under CONTRAST_MIN_GAP; the picker returns its
+# widest pair with a warning. Each is a strict xfail, so it is noticed if it starts passing, and
+# every other cell is an ordinary assertion, so a new failing cell fails the suite.
+ACCEPTED_GAP_CELLS = {
+    ("summer_2027", 1000, "davis_square", "random 167"),
+    ("spring_2027", 1000, "back_bay", "random 157"),
+}
+_RANDOM_LABELS = [label for label, _ in _coverage_cells() if label[3] != "default"]
+
+
+@pytest.mark.parametrize("label", [
+    pytest.param(label, id=label[3].replace(" ", "_"),
+                 marks=[pytest.mark.xfail(strict=True, reason="accepted residual cell (ACCEPTED_GAP_CELLS)")]
+                 if label in ACCEPTED_GAP_CELLS else [])
+    for label in _RANDOM_LABELS
+])
+def test_TC_LIVE_01_coverage_random_habits(generated, label):
+    """Section 16.3, contrast-gap half, one test per random habit combination (step 5 decision 8)."""
+    assert len(_RANDOM_LABELS) == config.COVERAGE_RANDOM_HABIT_COMBOS
+    profile, _, gap = _coverage(generated)[label]
+    assert gap >= config.CONTRAST_MIN_GAP, (
+        f"{label}: gap {gap:.3f} under CONTRAST_MIN_GAP (smoking {profile.smoking}, pets {profile.pets})")
 
 
 def _audience(period_key="spring_2027", budget=1600, work_area="kendall_square", answers=None, name="Quinn"):

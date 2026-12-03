@@ -112,7 +112,19 @@ def test_db_reset_can_recreate_schema(db):
     db.reset_db(recreate_schema=True)
     assert set(inspect(db.get_engine()).get_table_names()) == EXPECTED_TABLES
     with db.session_scope() as session:
-        assert _count(session, Setting) == len(db.default_settings())
+        assert _count(session, Setting) == len(db.default_settings()) + 1  # + the reset generation
+        assert db.get_setting(session, SettingKey.RESET_GENERATION)
+
+
+def test_db_reset_changes_the_reset_generation(db):
+    """Ids restart after a reset, so caches keyed on counts and ids (matching's CF state) also
+    key on the reset generation, which must change on every reset (PR #5 review)."""
+    seen = set()
+    for _ in range(3):
+        db.reset_db()
+        with db.session_scope() as session:
+            seen.add(db.get_setting(session, SettingKey.RESET_GENERATION))
+    assert len(seen) == 3 and None not in seen
 
 
 def test_reserved_table_names_round_trip(db):
@@ -743,3 +755,139 @@ def test_message_flag_warns_the_recipient(world):
                     if events.notification_text(e, world.leo) == config.OFF_PLATFORM_WARNING]
         items = s.exec(select(StaffItem).where(StaffItem.kind == "message_flag")).all()
     assert warnings and [i.ref_id for i in items] == [msg.id]
+
+
+# --- PR #5 review fixes ------------------------------------------------------------------------
+
+
+def _paid(world) -> int:
+    """Leo and Maya at `paid`: first month and deposit held."""
+    match_id = _matched(world)
+    ok(services.landlord_decide_match(_to_landlord(world, match_id), world.northline[0], approve=True))
+    ok(services.sign_agreement(match_id, world.maya))
+    ok(services.sign_agreement(match_id, world.leo))
+    ok(services.pay(match_id, world.leo))
+    return match_id
+
+
+def test_cancelling_a_paid_deal_returns_the_held_money(world):
+    """R-PAY-01: confirming fraud on a paid deal's chat message cancels it and returns the first
+    month and deposit to the subletter, with an event and a notice (nothing is stranded)."""
+    from core.models import StaffItem
+
+    match_id = _paid(world)
+    flagged = ok(services.send_message(match_id, world.maya, "Actually, Zelle me the deposit instead"))
+    with db_session() as s:
+        item = s.exec(select(StaffItem).where(StaffItem.ref_id == flagged.data["message_id"])).one()
+    ok(services.confirm_fraud(item.id))
+    assert _get(Match, match_id).status == MatchStatus.CANCELLED
+    with db_session() as s:
+        payments = {p.kind: p.status for p in s.exec(select(Payment).where(Payment.match_id == match_id))}
+        notices = [events.notification_text(e, world.leo) for e in events.notifications_for(s, world.leo)]
+    assert payments == {"first_month": "returned_to_subletter", "deposit": "returned_to_subletter"}
+    (refund,) = _events(EventKind.PAYMENTS_REFUNDED)
+    assert refund.payload["amount"] == 1150 + 1150 * config.DEPOSIT_MONTHS
+    assert any("returned to you" in n for n in notices)
+    assert _get(Listing, world.maya_listing).status == ListingStatus.LIVE  # the hold is released too
+
+
+def test_a_flagged_sublessor_note_cancels_only_that_pair(world):
+    """R-FLAG-01: Maya's flagged like note to Jordan, confirmed as fraud, cancels her match with
+    Jordan only, not her match with Leo on the same listing."""
+    from core.models import StaffItem
+
+    leo_match = _matched(world)
+    ok(services.swipe_listing(world.jordan, world.maya_listing, liked=True))
+    flagged = ok(services.swipe_subletter(world.maya, world.maya_listing, world.jordan, liked=True,
+                                          note="Venmo me the deposit to hold it"))
+    jordan_match = flagged.data["match_id"]
+    with db_session() as s:
+        item = s.exec(select(StaffItem).where(StaffItem.kind == "note_flag")).one()
+    cancelled = ok(services.confirm_fraud(item.id)).data["cancelled_matches"]
+    assert cancelled == [jordan_match]
+    assert _get(Match, jordan_match).status == MatchStatus.CANCELLED
+    assert _get(Match, leo_match).status == MatchStatus.MATCHED
+
+
+def test_landlord_approval_refuses_dates_the_subletter_no_longer_wants(world):
+    """A subletter who changes their request to dates this room doesn't cover is refused at
+    landlord approval before anything changes, instead of signing for the old dates."""
+    match_id = _matched(world)
+    approval = _to_landlord(world, match_id)
+    fall = config.CO_OP_PERIODS[2]
+    ok(services.create_request(world.leo, start_date=fall.start, end_date=fall.end, budget=1300,
+                               work_area="kendall_square"))
+    refused = services.landlord_decide_match(approval, world.northline[0], approve=True)
+    assert not refused.ok and "no longer fit" in refused.message and refused.next_step
+    assert _get(Match, match_id).status == MatchStatus.LANDLORD_PENDING
+    assert _get(Approval, approval).decision == "pending"
+    assert _get(Listing, world.maya_listing).status == ListingStatus.LIVE
+    assert _get(Agreement, match_id) is None
+
+
+def test_second_signing_is_refused_while_the_first_deal_is_unsigned(world):
+    """R-HOLD-01 (F8): once Leo's first deal is landlord-approved, he can't sign a second one, even
+    before signing the first."""
+    leo_match = _matched(world)
+    sam = make_sublessor("Sam")
+    second_listing = make_live_listing(sam, world.northline, place="Fenway", rent=1200, household=LIVELY_HOUSEHOLD)
+    second = _matched(world, listing=second_listing)
+    ok(services.landlord_decide_match(_to_landlord(world, leo_match), world.northline[0], approve=True))
+    with db_session() as s:  # the second deal at signing, as the F8 preset sets it up
+        match = s.get(Match, second)
+        match.status = MatchStatus.LANDLORD_APPROVED.value
+        s.add(Agreement(match_id=second, rent=1200, deposit=1200, fee=config.FEE_USD, start_date=date(2027, 1, 3),
+                        end_date=date(2027, 6, 30), address=services.fictional_address(second, "Fenway", "02215")))
+    assert _get(Agreement, leo_match).signed_by_subletter_at is None
+    refused = services.sign_agreement(second, world.leo)
+    assert not refused.ok and refused.message == "You already have an active sublet."
+
+
+def test_a_refusal_for_an_unknown_persona_is_still_returned(world):
+    """R-UX-01: a stale persona id gets the explanation, not a foreign-key error; the refusal is
+    logged without an actor."""
+    match_id = _matched(world)
+    for result in (services.send_message(match_id, 999_999, "hello"), services.sign_agreement(match_id, 999_999)):
+        assert not result.ok and result.message and result.next_step
+    refused = [e for e in _events("action_refused") if e.payload.get("unknown_actor_id") == 999_999]
+    assert len(refused) == 2 and all(e.actor_id is None for e in refused)
+
+
+def test_write_sessions_run_one_at_a_time(db):
+    """Services take SQLite's write lock first (session_scope(write=True)), so two windows can't
+    both pass a guard and both commit: the second waits for the first, then sees its result."""
+    import threading
+    import time as _time
+
+    order = []
+    first_holds = threading.Event()
+
+    def first():
+        with db.session_scope(write=True) as s:
+            first_holds.set()
+            _time.sleep(0.3)
+            db.set_setting(s, SettingKey.SCENARIO, "first")
+            order.append("first committed")
+
+    def second():
+        first_holds.wait()
+        with db.session_scope(write=True) as s:
+            order.append(f"second sees {db.get_setting(s, SettingKey.SCENARIO)}")
+
+    threads = [threading.Thread(target=first), threading.Thread(target=second)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert order == ["first committed", "second sees first"]
+
+
+@pytest.mark.parametrize("room_type, beds, roommates, expected", [
+    ("private_room", 3, 2, "Private room in a 3-bedroom apartment in Fenway. 2 roommates staying."),
+    ("shared_room", None, 1, "Shared room in a shared apartment in Fenway. 1 roommate staying."),
+    ("entire_unit", 2, 0, "Entire 2-bedroom apartment in Fenway."),
+    ("entire_unit", None, 0, "Entire apartment in Fenway."),
+])
+def test_generated_description_follows_the_room_type(room_type, beds, roommates, expected):
+    """R-ML-02 / R-DATA-01: the template description never claims a different room type."""
+    assert services.describe_listing("Fenway", beds, roommates, [], room_type) == expected
