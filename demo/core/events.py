@@ -81,6 +81,8 @@ class EventKind(StrEnum):
     TOP_PICK_CHOSEN = "top_pick_chosen"
     # A refused action (R-UX-01): not a state change, logged for the dashboard's drop-off reasons.
     ACTION_REFUSED = "action_refused"
+    POPULATION_LOADED = "population_loaded"  # the seeded background (section 15.2): a starting state
+    SCENARIO_LOADED = "scenario_loaded"  # a preset finished loading (section 15.4)
 
 
 def _jsonable(value: Any) -> Any:
