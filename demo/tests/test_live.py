@@ -206,9 +206,9 @@ def test_TC_LIVE_01_coverage(generated):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "Step 5 result, awaiting the team (decision F: don't lower CONTRAST_MIN_GAP or change the pool "
-    "unasked): 29 of 200 random habit cells have a gap under 0.30, almost all smokers and/or pet "
-    "owners; only 12 of 185 live households allow smoking and 3 allow smoking and pets."))
+    "Awaiting the team (decision F: don't lower CONTRAST_MIN_GAP or change the pool unasked): after "
+    "option (a) (smoking-and-pets-friendly households), 7 of 200 random habit cells still have a gap "
+    "under 0.30, all at a budget of $1,150 or less, 6 of them in spring."))
 def test_TC_LIVE_01_coverage_random_habits(generated):
     """Section 16.3, contrast-gap half for the 200 random habit combinations (step 5 decision 8)."""
     cells = {label: v for label, v in _coverage(generated).items() if label[3] != "default"}
