@@ -20,6 +20,7 @@ picker and the coverage test (section 16.3) all compute the same number for the 
 """
 
 import math
+import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -195,28 +196,43 @@ class CFState:
         return len(liked) + len(passed)
 
 
+def _state(counts: cf.CFCounts, previous: CFState | None = None, changed: Iterable[int] | None = None) -> CFState:
+    """CFState from the running counts; with `previous`, only the `changed` users' history is redone."""
+    if previous is None:
+        users: Iterable[int] = counts.rows
+        liked, passed = {}, {}
+    else:
+        users = changed or ()
+        liked, passed = dict(previous.liked), dict(previous.passed)
+    for u in users:
+        row = counts.rows.get(u, {})
+        likes = tuple(lid for lid, v in row.items() if v > 0)
+        passes = tuple(lid for lid, v in row.items() if v < 0)
+        for target, ids in ((liked, likes), (passed, passes)):
+            if ids:
+                target[u] = ids
+            else:
+                target.pop(u, None)
+    return CFState(counts.model(), liked, passed)
+
+
 def build_cf_state(swipes: Iterable[cf.Swipe]) -> CFState:
     """CF model and per-user history from (user key, listing key, liked); the last swipe of a
     repeated pair wins, as in cf.build."""
-    cells: dict[tuple[int, int], bool] = {}
-    for u, lid, liked in swipes:
-        cells[(int(u), int(lid))] = bool(liked)
-    liked_by: dict[int, list[int]] = defaultdict(list)
-    passed_by: dict[int, list[int]] = defaultdict(list)
-    for (u, lid), liked in cells.items():
-        (liked_by if liked else passed_by)[u].append(lid)
-    model = cf.build((u, lid, liked) for (u, lid), liked in cells.items())
-    return CFState(model, {u: tuple(v) for u, v in liked_by.items()}, {u: tuple(v) for u, v in passed_by.items()})
+    return _state(cf.CFCounts(swipes))
 
 
-def _db_subletter_swipes(session: Session) -> list[cf.Swipe]:
-    rows = session.exec(
+def _db_subletter_swipes(session: Session, after_id: int | None = None) -> list[cf.Swipe]:
+    """The database's subletter swipes as CF triples, oldest first (only ids above `after_id`)."""
+    statement = (
         select(Swipe.from_user_id, Swipe.listing_id, Swipe.liked, User.persona_key, Listing.pool_id)
         .join(User, User.id == Swipe.from_user_id)
         .join(Listing, Listing.id == Swipe.listing_id)
         .where(User.role == Role.SUBLETTER.value)
-        .order_by(Swipe.created_at, Swipe.id)
-    ).all()
+    )
+    if after_id is not None:
+        statement = statement.where(Swipe.id > after_id)
+    rows = session.exec(statement.order_by(Swipe.created_at, Swipe.id)).all()
     out = []
     for uid, lid, liked, persona, pool_id in rows:
         ukey = user_key(_Keyed(uid, persona))
@@ -231,21 +247,62 @@ class _Keyed:
     persona_key: str | None
 
 
-_CF_CACHE: dict[str, tuple[tuple, CFState]] = {}
+@dataclass
+class _CFEntry:
+    base: tuple  # (database file, reset generation, models)
+    count: int  # swipe rows seen (every side)
+    max_id: int  # highest swipe id seen (0 before any)
+    counts: cf.CFCounts
+    state: CFState
+
+
+_CF_CACHE: dict[str, Any] = {}  # "cf": _CFEntry; "training": (id(models), CFCounts)
+_CF_LOCK = threading.Lock()  # Streamlit sessions are threads of one process and share this cache
+
+
+def _training_counts(models: Models) -> cf.CFCounts:
+    """The training swipes' counts, built once per loaded model set (callers copy before updating)."""
+    cached = _CF_CACHE.get("training")
+    if cached is None or cached[0] is not models:
+        cached = (models, cf.CFCounts(models.training_swipes))
+        _CF_CACHE["training"] = cached
+    return cached[1]
 
 
 def get_cf_state(session: Session, models: Models) -> CFState:
-    """Training swipes plus the database's subletter swipes; rebuilt when the swipes change. A
-    reset reuses swipe ids, so the key includes the reset generation (new on every reset_db)."""
+    """Training swipes plus the database's subletter swipes (section 12.4).
+
+    Swipes are only ever added (a reset clears them and changes the reset generation), so when
+    the cached state is for the same database and generation, only the swipes with a higher id
+    are applied (cf.CFCounts.update, exactly the full rebuild's numbers). Anything else (a reset,
+    another database file, new models, a row count that doesn't add up) rebuilds from the
+    training counts. A reset reuses swipe ids, which is why the generation is part of the key.
+    """
     count, max_id = session.exec(select(func.count(Swipe.id), func.max(Swipe.id))).one()
-    generation = db.get_setting(session, SettingKey.RESET_GENERATION)
-    key = (str(db.db_path()), generation, count, max_id, id(models))
-    cached = _CF_CACHE.get("cf")
-    if cached is not None and cached[0] == key:
-        return cached[1]
-    state = build_cf_state(list(models.training_swipes) + _db_subletter_swipes(session))
-    _CF_CACHE["cf"] = (key, state)
-    return state
+    max_id = int(max_id or 0)
+    base = (str(db.db_path()), db.get_setting(session, SettingKey.RESET_GENERATION), id(models))
+    with _CF_LOCK:
+        entry: _CFEntry | None = _CF_CACHE.get("cf")
+        if entry is not None and entry.base == base:
+            if (entry.count, entry.max_id) == (count, max_id):
+                return entry.state
+            if max_id > entry.max_id:
+                added = session.exec(select(func.count(Swipe.id)).where(Swipe.id > entry.max_id)).one()
+                if entry.count + added == count:  # nothing removed: apply only the new swipes
+                    try:
+                        changed = entry.counts.update(_db_subletter_swipes(session, after_id=entry.max_id))
+                        state = _state(entry.counts, entry.state, changed)
+                    except Exception:
+                        _CF_CACHE.pop("cf", None)  # the counts may be half updated
+                        raise
+                    _CF_CACHE["cf"] = _CFEntry(base, count, max_id, entry.counts, state)
+                    return state
+        counts = _training_counts(models).copy()
+        counts.update(_db_subletter_swipes(session))
+        state = _state(counts)
+        if entry is None or entry.base != base or (count, max_id) >= (entry.count, entry.max_id):
+            _CF_CACHE["cf"] = _CFEntry(base, count, max_id, counts, state)  # never step back to an older view
+        return state
 
 
 # --- The scoring core (section 11.2) ----------------------------------------------------------
@@ -322,6 +379,12 @@ def _rules_scores(feats: list[dict[str, float]]) -> list[PairScore]:
     return out
 
 
+def _blend_a(p_a_content: float, p_cf: float | None, n_swipes: int, use_cf: bool) -> tuple[float, float]:
+    """Section 11.2 / R-ML-03: (pA, w) with w = n / (n + CF_K), 0 without CF evidence."""
+    w = cf.cf_weight(n_swipes, has_evidence=p_cf is not None) if use_cf else 0.0
+    return cf.blend(p_a_content, p_cf, w), w
+
+
 def _model_scores(rows: Sequence[PairInput], feats: list[dict[str, float]], models: Models,
                   mode: ModelMode, cf_state: CFState | None) -> list[PairScore]:
     xa = np.array([[f[k] for k in FEATURES_A] for f in feats], dtype=float)
@@ -350,10 +413,8 @@ def _model_scores(rows: Sequence[PairInput], feats: list[dict[str, float]], mode
     out = []
     for i, (r, f) in enumerate(zip(rows, feats)):
         n = cf_state.n_swipes(r.user_key) if (use_cf and r.user_key is not None) else 0
-        w = cf.cf_weight(n, has_evidence=p_cf[i] is not None) if use_cf else 0.0
-        p_a_content = float(pa[i])
-        p_a = cf.blend(p_a_content, p_cf[i], w)
-        p_b = float(pb[i])
+        p_a_content, p_b = float(pa[i]), float(pb[i])
+        p_a, w = _blend_a(p_a_content, p_cf[i], n, use_cf)
         rs = rules.rule_score(f)
         out.append(PairScore(
             match=math.sqrt(p_a * p_b), p_a=p_a, p_a_content=p_a_content, p_b=p_b, p_cf=p_cf[i], w=w,
@@ -953,6 +1014,68 @@ def subletter_deck(user_id: int, *, session: Session | None = None, models: Mode
         return Deck(tuple(cards), used, mode_label(used), n, weight if used == ModelMode.HYBRID else 0.0,
                     top_pick_id=pick, top_pick_is_new=new, empty_message=message, next_steps=steps,
                     failed_checks=dict(failed))
+
+
+@dataclass(frozen=True)
+class DeckOrder:
+    """One subletter's deck order, for a preset that swipes the top card again and again
+    (LIVE_BACKUP's 8 swipes, section 15.4, which must load in under 2 s).
+
+    The eligible rooms and their content scores are computed once (`deck_order`); `top()` then
+    re-ranks the rooms not swiped yet with the current CF state, as subletter_deck re-scores after
+    every swipe, without building every card's reasons. Only the CF part of a score changes with
+    the subletter's own swipes, so `top()` is subletter_deck(...).cards[0] as long as nothing
+    else changes meanwhile (no room goes live or on hold, no request changes, no like note).
+    """
+
+    user_id: int
+    user_key: int
+    listing_keys: dict[int, int]  # listing id -> CF key, in deck-candidate order
+    scores: dict[int, PairScore]  # listing id -> score when the order was built
+    models: Models
+    mode: ModelMode  # the mode that scored them (a failing model already fell back to rules)
+
+    def top(self, *, session: Session | None = None) -> int | None:
+        """The listing id the deck would show first now, or None when every room is swiped."""
+        with _session(session) as s:
+            own = _subletter_swipes(s, self.user_id)
+            remaining = [lid for lid in self.listing_keys if lid not in own]
+            if not remaining:
+                return None
+            if self.mode != ModelMode.HYBRID:
+                match = {lid: self.scores[lid].match for lid in remaining}
+            else:
+                cf_state = get_cf_state(s, self.models)
+                liked, passed = cf_state.history(self.user_key)
+                probs: dict[int, float | None] = {}
+                if liked or passed:
+                    probs = cf.probabilities(cf_state.model, self.models.calibration, liked, passed,
+                                             [self.listing_keys[lid] for lid in remaining])
+                n = cf_state.n_swipes(self.user_key)
+                match = {}
+                for lid in remaining:
+                    sc = self.scores[lid]
+                    p_a, _ = _blend_a(sc.p_a_content, probs.get(self.listing_keys[lid]), n, True)
+                    match[lid] = math.sqrt(p_a * sc.p_b)
+            return min(remaining, key=lambda lid: (-match[lid], lid))  # the deck's sort
+
+
+def deck_order(user_id: int, *, session: Session | None = None, models: Models | None = None) -> DeckOrder | None:
+    """Build a DeckOrder for this subletter (None when they have no deck: unverified, no request)."""
+    with _session(session) as s:
+        models, mode, cf_state = _mode_and_cf(s, models)
+        person = _people(s, [user_id]).get(user_id)
+        if person is None or person.profile is None or not person.verified:
+            return None
+        own = _subletter_swipes(s, user_id)
+        rooms, _, _ = _listing_candidates(s, person, swiped=lambda r: r.listing.id in own)
+        notes = {lid: note for lid, note in s.exec(
+            select(Swipe.listing_id, Swipe.note).where(Swipe.from_user_id == user_id, Swipe.liked == True))}  # noqa: E712
+        inputs = [_pair_input(r, person, notes.get(r.listing.id)) for r in rooms]
+        scores = score_rows(inputs, models, mode, cf_state)
+        used = scores[0].mode if scores else mode
+        return DeckOrder(user_id, user_key(person.user), {r.listing.id: i.listing_key for r, i in zip(rooms, inputs)},
+                         {r.listing.id: sc for r, sc in zip(rooms, scores)}, models, used)
 
 
 def _with_top_pick(card: Any) -> Any:

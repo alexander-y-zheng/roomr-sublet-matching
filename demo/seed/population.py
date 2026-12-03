@@ -81,6 +81,13 @@ def _read(key: tuple[str, int, int]) -> pd.DataFrame:
     return pd.read_csv(key[0], dtype=str, keep_default_na=False)
 
 
+@lru_cache(maxsize=8)
+def _records(key: tuple[str, int, int]) -> tuple[dict[str, str], ...]:
+    """A generated CSV's rows as dicts, made once per process (turning the 11,000 swipes into
+    dicts took about a fifth of every scenario load). Callers must not modify them."""
+    return tuple(_read(key).to_dict("records"))
+
+
 @lru_cache(maxsize=4)
 def _price_references(listings_key: tuple[str, int, int]) -> tuple[dict[str, dict | None], dict[str, str]]:
     """Each pool room's price reference (JSON for the listing) and any R-FLAG-01 flag, by pool_id.
@@ -124,7 +131,7 @@ def load_population(landlord_user_id: int | None = None, landlord_id: int | None
     if missing:
         raise PopulationError(f"Missing {', '.join(missing)} in {data_dir}: run python -m ml.generate_training_data.")
     keys = [_file_key(p) for p in paths]
-    listings, users, swipes = _read(keys[0]), _read(keys[1]).set_index("user_id"), _read(keys[2])
+    listings, users = _read(keys[0]), _read(keys[1]).set_index("user_id")
     references, flags = _price_references(keys[0])
     if flags:
         raise PopulationError(f"Pool rooms fail the price check (R-FLAG-01): {flags}")
@@ -156,7 +163,7 @@ def load_population(landlord_user_id: int | None = None, landlord_id: int | None
         s.execute(insert(User), [*sublessor_rows.values(), *subletter_rows.values()])
 
         listing_rows, household_rows, by_pool = [], [], {}
-        for row in listings.to_dict("records"):
+        for row in _records(keys[0]):
             by_pool[row["pool_id"]] = listing_id
             listing_rows.append(dict(
                 id=listing_id, sublessor_id=sublessor_rows[row["sublessor_id"]]["id"], landlord_id=landlord_id,
@@ -199,10 +206,9 @@ def load_population(landlord_user_id: int | None = None, landlord_id: int | None
         s.execute(insert(Request), requests)
 
         start = config.DEMO_START - config.BACKGROUND_SWIPES_BEFORE_START
-        pool_sublessor = {pid: sublessor_rows[r["sublessor_id"]]["id"] for pid, r in
-                          zip(listings["pool_id"], listings.to_dict("records"))}
+        pool_sublessor = {r["pool_id"]: sublessor_rows[r["sublessor_id"]]["id"] for r in _records(keys[0])}
         swipe_id, swipe_rows = _next_id(s, Swipe), []
-        for i, row in enumerate(swipes.to_dict("records")):
+        for i, row in enumerate(_records(keys[2])):
             if row["side"] == "subletter" and row["from_user_id"] in subletter_rows:
                 frm, to = subletter_rows[row["from_user_id"]]["id"], pool_sublessor[row["listing_id"]]
             elif row["side"] == "household" and row["to_user_id"] in subletter_rows:

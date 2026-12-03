@@ -613,6 +613,28 @@ def test_TC_CF_01_weight():
     assert cf.blend(0.3, 0.7, 0.5) == pytest.approx(0.5)
 
 
+def test_cf_counts_update_equals_a_full_build():
+    """Section 12.4: following new swipes with CFCounts.update gives exactly the model a full
+    build gives (the app applies only the swipes since its last state), including a new room, a
+    new user and a changed swipe (the last one wins)."""
+    import numpy as np
+
+    from core import cf
+
+    rng = np.random.default_rng(config.SEED)
+    swipes = [(int(u), int(r), bool(rng.random() < 0.5)) for u in range(30) for r in rng.choice(40, 12, replace=False)]
+    later = [(5, 41, True), (99, 3, False), (99, 41, True), (5, 41, False), (7, swipes[90][1], not swipes[90][2])]
+    counts = cf.CFCounts(swipes[:200])
+    counts.update(swipes[200:])
+    counts.update(later)
+    full, inc = cf.build(swipes + later), counts.model()
+    order = [inc.index[lid] for lid in full.listing_ids]
+    assert sorted(inc.listing_ids) == list(full.listing_ids) and inc.n_users == full.n_users
+    assert np.array_equal(inc.similarity[np.ix_(order, order)], full.similarity)  # exact, not approx
+    assert np.array_equal(inc.swipe_counts[order], full.swipe_counts)
+    assert counts.update([(5, 41, False)]) == set()  # an unchanged swipe changes nothing
+
+
 def _two_cluster_swipes() -> list:
     """Hand-made history: rooms 1-4 (cluster A) and 5-8 (cluster B). Users 1-10 like A and pass
     B; users 11-20 the opposite. Every user swipes every room."""

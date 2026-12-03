@@ -180,9 +180,17 @@ def _live_backup(b: Build) -> None:
                                          reason=cast.OPENER_REJECT_REASON), "reject opener")
     quinn = _ok(services.create_audience_profile(**cast.QUINN), "Quinn").data["user_id"]
     b.users["quinn"] = quinn
+    # Quinn swipes the deck's top card each time. One deck build serves all 8 swipes: only the CF
+    # part of the scores moves with Quinn's own swipes (matching.DeckOrder), so the load stays
+    # under SCENARIO_LOAD_MAX_SECONDS without changing which cards are swiped.
+    order = matching.deck_order(quinn)
+    if order is None:
+        raise ScenarioError("Quinn has no deck")
     for choice in cast.LIVE_BACKUP_SWIPES:
-        top = matching.subletter_deck(quinn).cards[0]
-        _ok(services.swipe_listing(quinn, top.listing_id, liked=(choice == "L")), "Quinn swipes")
+        top = order.top()
+        if top is None:
+            raise ScenarioError("Quinn ran out of cards")
+        _ok(services.swipe_listing(quinn, top, liked=(choice == "L")), "Quinn swipes")
     _ok(services.save_contrast_pair(quinn), "contrast pair")  # suggests A's sublessor and A's landlord
     b.suggested = {Role.SUBLETTER: str(quinn)}
 
