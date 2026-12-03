@@ -338,3 +338,17 @@ def test_privacy_before_a_match(seeded, guard):
     page = sub.text()
     assert "http" not in page and "craigslist" not in page.lower()
     assert "Address" not in page
+
+
+def test_acting_as_hides_background_users_except_the_contrast_pair(seeded):
+    """Section 14.1: the "Acting as" list holds the cast, audience profiles and the people the demo
+    points at (the suggested persona, A's and B's sublessors), not the ~280 background users."""
+    scenarios.load_scenario("LIVE_BACKUP")
+    people = queries.contrast_people()
+    sublessors = queries.personas(Role.SUBLESSOR)
+    background = {o.value for o in sublessors if o.group == "background"}
+    assert background == {queries.user_option(people.a_sublessor_id), queries.user_option(people.b_sublessor_id)}
+    subletters = queries.personas(Role.SUBLETTER)
+    assert not [o for o in subletters if o.group == "background"]
+    audience = int(_setting(SettingKey.AUDIENCE_USER_ID))
+    assert queries.user_option(audience) in {o.value for o in subletters}

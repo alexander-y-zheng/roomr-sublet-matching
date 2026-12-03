@@ -114,13 +114,25 @@ def _group(user: User) -> str:
 
 
 def personas(role: Role | str, signups: dict[str, str] | None = None) -> list[PersonaOption]:
-    """Every user of this role, the named cast first, then audience profiles, then everyone else
-    (background users last: A and B of the contrast pair are often background sublessors).
-    `signups` (persona key -> first name) adds a "Sign up" entry for each cast member not yet in
-    the database; the subletter role also gets "New audience profile"."""
+    """The users of this role a driver can act as: the named cast first, then audience profiles,
+    then anyone else. Background users (generated, `gen:<id>`) are left out, about 280 of them,
+    except the ones the demo points at: this role's suggested persona and the contrast pair's
+    sublessors (A and B are often background sublessors). `signups` (persona key -> first name)
+    adds a "Sign up" entry for each cast member not yet in the database; the subletter role also
+    gets "New audience profile"."""
     role = Role(role)
     with db.session_scope() as s:
-        users = list(s.exec(select(User).where(User.role == role.value).order_by(User.id)))
+        keep: set[int] = set()
+        suggested = db.get_setting(s, suggested_persona_key(role)) if role != Role.STAFF else None
+        if suggested and suggested.isdigit():
+            keep.add(int(suggested))
+        for key in (SettingKey.CONTRAST_A_LISTING, SettingKey.CONTRAST_B_LISTING):
+            raw = db.get_setting(s, key)
+            listing = s.get(Listing, int(raw)) if raw else None
+            if listing is not None:
+                keep.add(listing.sublessor_id)
+        users = [u for u in s.exec(select(User).where(User.role == role.value).order_by(User.id))
+                 if _group(u) != "background" or u.id in keep]
         hoods: dict[int, list[str]] = {}
         if role == Role.SUBLESSOR:
             for sid, hood in s.exec(select(Listing.sublessor_id, Listing.neighborhood).order_by(Listing.id)):
