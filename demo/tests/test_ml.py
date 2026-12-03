@@ -148,11 +148,13 @@ def test_hidden_truth_file(generated):
 
 
 def test_pool_meets_section_12_2_targets(generated):
-    """200 rooms; 65-70 per period, each with at least 12 at <= $1,000 and 15 in $1,000-1,400;
-    both sources; no neighborhood over 15%. A missed target fails here (targets are never relaxed)."""
+    """200 real rooms; 65-70 per period, each with at least 12 at <= $1,000 and 15 in $1,000-1,400;
+    both sources; no neighborhood over 15%. A missed target fails here (targets are never relaxed).
+    The synthetic gap top-ups come on top of the 200 (test_gap_top_ups_are_synthetic_full_period)."""
     out, report = generated
     pool = _read(out, "listings.csv")
     pool["rent"] = pool["rent"].astype(int)
+    pool = pool[pool["source"] == "scraped"]
     assert report.failed_targets == []
     assert len(pool) == config.POOL_SIZE == pool["pool_id"].nunique()
     lo, hi = config.POOL_ROOMS_PER_PERIOD
@@ -174,6 +176,7 @@ def test_pool_dates_follow_section_12_2(generated):
     period."""
     out, _ = generated
     pool = _read(out, "listings.csv")
+    pool = pool[pool["source"] == "scraped"]  # synthetic rooms: test_gap_top_ups_are_synthetic_full_period
     real = snapshot.load_usable().set_index("listing_id")
     periods = {p.key: p for p in config.CO_OP_PERIODS}
     for row in pool.itertuples():
@@ -193,17 +196,39 @@ def test_pool_dates_follow_section_12_2(generated):
 
 
 def test_pool_rooms_are_real_scraped_rooms(generated):
-    """Section 12.2: room facts come from the snapshot row (we expect no synthetic top-ups)."""
+    """Section 12.2: every room except the gap top-ups is a real scraped room, its facts from the
+    snapshot row (no eligibility top-ups are needed)."""
     out, report = generated
     pool = _read(out, "listings.csv")
-    assert report.top_ups == 0 and (pool["source"] == "scraped").all()
+    assert report.top_ups == 0
+    assert (pool["source"] == "scraped").sum() == config.POOL_SIZE
+    assert (pool["source"] == "synthetic").sum() == sum(report.gap_top_ups.values())
     real = snapshot.load_usable().set_index("listing_id")
-    for row in pool.itertuples():
+    for row in pool[pool["source"] == "scraped"].itertuples():
         src = real.loc[row.source_listing_id]
         assert int(row.rent) == round(src["price_low"]) and row.zip == src["zip"]
         assert row.neighborhood == src["neighborhood"]
         assert row.step_free == str(bool(src["wheelchair_accessible"]))
         assert row.furnished == str(bool(src["furnished"]))
+
+
+def test_gap_top_ups_are_synthetic_full_period(generated):
+    """Section 12.2 / 16.3 (option (iii), 2026-12-03): the gap top-ups are synthetic, live, at or
+    below POOL_LOW_PRICE_MAX, cover their whole period with their own dates, carry no scraped id,
+    and their place is a real candidate's (ZIP and neighborhood from the snapshot)."""
+    out, report = generated
+    pool = _read(out, "listings.csv")
+    synth = pool[pool["source"] == "synthetic"]
+    assert report.gap_top_ups and synth["period"].value_counts().to_dict() == report.gap_top_ups
+    periods = {p.key: p for p in config.CO_OP_PERIODS}
+    places = set(map(tuple, snapshot.load_usable()[["zip", "neighborhood"]].to_numpy()))
+    for row in synth.itertuples():
+        period = periods[row.period]
+        assert row.synthetic == "True" and row.origin == "synthetic" and row.demo_status == "live"
+        assert row.source_listing_id == "" and row.dates_adjusted == "False"
+        assert int(row.rent) <= config.POOL_LOW_PRICE_MAX
+        assert (pd.Timestamp(row.start_date).date(), pd.Timestamp(row.end_date).date()) == (period.start, period.end)
+        assert (row.zip, row.neighborhood) in places
 
 
 def test_every_pool_room_has_a_cluster(generated):
