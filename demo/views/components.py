@@ -476,12 +476,16 @@ def mark_notifications_seen(user_id: int) -> None:
 
 
 def notifications(user_id: int) -> None:
-    """Sidebar list of this persona's notifications. New ones pop up as a toast; a new match or a
-    listing decision redraws the page (refreshing every 2 s)."""
+    """Sidebar list of this persona's notifications. New ones pop up as a toast right away; a new
+    match or a listing decision then redraws the page on the next refresh (every 2 s). Redrawing
+    at once would drop the toast before it is drawn."""
     seen_key = _notes_seen_key(user_id)
+    redraw_key = f"_notes_redraw_{user_id}"
 
     @st.fragment(run_every=config.LIVE_REFRESH)
     def panel() -> None:
+        if st.session_state.pop(redraw_key, False):
+            st.rerun(scope="app")  # one tick after the toast, so the toast shows at once
         notes = queries.notifications(user_id)
         newest = max((n.id for n in notes), default=0)
         seen = st.session_state.get(seen_key)
@@ -495,7 +499,7 @@ def notifications(user_id: int) -> None:
             if any(n.kind == EventKind.MATCH_CREATED.value for n in fresh):
                 st.session_state[_banner_key(user_id)] = True
             if any(n.kind in RERUN_ON for n in fresh):
-                st.rerun(scope="app")
+                st.session_state[redraw_key] = True
         with st.expander(f"Notifications ({len(notes)})", expanded=False):
             for n in notes[:8]:
                 st.caption(f"{n.at:%b %d %H:%M} · {n.text}")
