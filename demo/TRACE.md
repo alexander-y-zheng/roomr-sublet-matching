@@ -1131,3 +1131,95 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   commits per load.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 8: landlord window and admin Demo Control
+- Prompt (summary): Part 1, plan the landlord window (section 14.4) and the admin window
+  (section 14.5) and their AppTest tests, then stop for an OK. Part 2, after the OK: build it,
+  start the app and check all four windows, report how long each admin action takes to show in
+  the other windows (scenario load, contrast pair, clock jump, mode switch), run pytest, commit,
+  push, and log this entry.
+- Plan decisions (team OK'd all five recommendations; recorded in CLAUDE.md section 22):
+  1. Two new services: `services.load_scenario(name, actor_id)` (imports seed.scenarios inside
+     the function, since views may not import it) and `services.jump_clock(match_id, to)`.
+  2. Jump to move-in / move-out act on the deal picked in a "Deal" dropdown (deals with an
+     agreement that aren't finished, most recently updated first; the first is the default),
+     landing on the agreement's start or end date at 09:00 (`config.CLOCK_JUMP_TIME`).
+  3. A ranking-mode switch redraws the other windows and lets go of the held card (F11).
+  4. "Subletter for unit" shows first name, school, badges, their dates and the sublet's dates
+     with the share covered, the six answers, the match date and the roommates who approved.
+     No email, budget, work area, commute or note (R-PRIV-01). Harbor Gate's ~220 background
+     units are folded into an expander.
+  5. Every admin and landlord control is tested in every preset.
+- What was built or changed (files):
+  - `views/landlord.py`: account badge (simulated check; Quick Keys gets a red chip and a
+    "what next" banner), one approval queue (oldest first) with "Listing" and "Subletter for unit"
+    items, each with its request, reminder and expiry times, **Approve** or a reason from
+    `LANDLORD_REJECT_REASONS` + **Reject** (both work whatever `demo_response` is), and the units
+    with each one's current deal. The queue redraws when another window changes it (a 2 s
+    signature check, as step 7's deal cards do); the buttons are never inside a refreshing panel.
+  - `views/admin.py`: tabs Demo Control, Staff review, Dashboard and Model card (the last two
+    placeholders until step 9). Scenario loader with a confirm step; live controls (pick contrast
+    pair with the summary, gap, both rooms, B's rank, the warning if any; ranking before/after
+    as two top-5 tables, rooms A and B tagged); demo clock (+1 day, +72 hours, the deal picker,
+    jump to move-in / move-out, disabled with the reason when there is no deal or the date has
+    passed); switches (ranking mode, force the student check to fail); staff review (open items
+    with their reasons, context and flagged text, **Clear** / **Confirm fraud**; resolved ones folded).
+  - `views/components.py`: the top bar reruns a window when the ranking mode changes and lets
+    go of the held cards; `redraw_on_change` (the signature check); `waiting_for_scenario`;
+    `md()` escapes data for plain markdown (the ranking table showed "Packard&#x27;s Corner").
+    The persona marker includes the latest contrast pick for the sublessor and landlord windows.
+  - `app.py`: the role windows wait while no scenario is recorded.
+  - `core/services.py`: `load_scenario`, `jump_clock`, clock messages that say what fell due
+    ("Fell due: 1 reminder sent, 1 request expired."), and the contrast-pick event now carries the
+    summary and B's rank. `core/events.py`: `clock_jumped`.
+  - `core/queries.py`: landlord account, queue, units and signature; staff queue and signature;
+    switches; audience status; the saved contrast pair; deals for the clock; `TopBar.contrast_pick`.
+  - `core/db.py`: `reset_db` empties the tables and restores the defaults in one transaction;
+    `init_db` writes only when a default is missing.
+  - `core/config.py`: `SCENARIOS` (one line per preset) and `CLOCK_JUMP_TIME`.
+  - `tests/test_views.py`: 33 new tests. L1, L6, L7, L11-L12, F1-F7 through the windows; a
+    scenario load from the admin window with the other three open (with a Cancel first); the mode
+    switch reaching the subletter's deck; a second pick moving the sublessor window back to A;
+    the windows waiting with no scenario; `jump_clock` and `load_scenario` refusals; and every
+    landlord and admin control in every preset (15 cases: approve, reject without and with a
+    reason, clear / confirm fraud, each enabled admin button, all three modes, the force-fail
+    switch, load then Cancel), each with a message after every action.
+  - CLAUDE.md sections 14.5 and 22.
+- Checked in the running app (four windows in the integrated browser, LIVE then LIVE_BACKUP,
+  nothing else running): the landlord queue, units and account badge; the admin controls, pair
+  panel and ranking tables. How long each admin action took to show in the other windows,
+  measured from the click to the change on the page (one run each):
+  - Scenario load (LIVE -> LIVE_BACKUP; the load itself 0.48 s, admin message after 0.77 s):
+    sublessor 2.31 s, subletter 2.28 s, landlord 2.28 s, each on its new persona (Ashley as A's
+    sublessor, Quinn, Harbor Gate). A warm load of LIVE: 1.18 s, message after 1.96 s.
+  - Contrast pair (picked again after the sublessor window switched to B): admin message after
+    0.77 s; sublessor window back on A after 2.33 s.
+  - Clock +1 day: 1.60 s in the sublessor and subletter windows, 1.62 s in the landlord's.
+  - Mode switch to rules: 1.23 s in all three; the subletter's deck re-ranked with the rules label.
+  The other windows follow through their 2 s top-bar check, so the delay is up to about 2 s plus
+  the action's own time.
+- Rule or threshold changes: none. New constants `CLOCK_JUMP_TIME = 09:00` and `SCENARIOS`.
+- Tests run and results: `pytest -q`: 544 passed, 3 xfailed (the 3 accepted gap cells), 164 s
+  (511 before; 33 new tests).
+- What broke and how it was fixed:
+  - First scenario load from the admin window with the other windows open: the landlord window
+    crashed with `UNIQUE constraint failed: setting.key`. `reset_db` deleted every row (settings
+    included) and committed, then restored the defaults in a second transaction; the landlord
+    window's own `init_db` (run on every page run) saw them missing and raced to insert them.
+    Fixed in `db.py` as above. That load also took 13 s while a full pytest run shared the
+    machine; with nothing else running, loads took 0.48-1.18 s.
+  - During a load the role windows could draw a half-built state (the load commits in many
+    steps). They now wait until the scenario name is recorded, which `load_scenario` does last.
+  - Picking the same contrast pair again didn't move a window the driver had switched to B (the
+    suggested persona hadn't changed, so the window had nothing to follow). Each pick is now part
+    of the sublessor and landlord windows' persona marker.
+  - The ranking table escaped names as HTML in plain markdown ("Packard&#x27;s Corner"); plain
+    markdown now uses `components.md`.
+- Open questions for the team:
+  1. Moving a deal's clock to move-out also expires every other request that was pending on the
+     way (in F8, Leo's second deal times out). That follows section 8's due-time rule; say if the
+     jumps should skip other deals' timeouts instead.
+  2. The admin's scenario dropdown lists the presets with a one-line description each
+     (`config.SCENARIOS`); please check the wording.
+- Steering (team writes this):
+- Verification (team writes this):
