@@ -38,6 +38,14 @@ HOUSEHOLD_PETS_OK_P = 0.30
 # live form still has a strong match (section 16.3). Only households whose scrape states neither
 # "no smoking" nor "no pets" are changed, picked with the seed.
 SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3
+# Synthetic top-up for the contrast-gap half of section 16.3 (team: "whatever gives the best demo",
+# 2026-12-03, option (iii)): this many synthetic rooms per period, at or below POOL_LOW_PRICE_MAX,
+# covering the whole period. Facts and rent are sampled from the scraped candidates (section 12.2
+# "synthetic top-up only if needed"); no real room is removed. No count makes every seeded cell
+# pass (each regeneration retrains the models, which moves the gaps), so the counts were chosen by
+# regenerating, retraining and scoring 2,000 fresh random answer sets: 8 / 4 / 2 cut the share
+# missing the gap from 3.1% to 0.7% and keep the default-answer grid at 0.38 or more (TRACE.md).
+GAP_TOP_UP_ROOMS: dict[str, int] = {"spring_2027": 8, "summer_2027": 4, "fall_2027": 2}
 # Roommates staying. A scraped private room's `beds` is usually the room on offer, not the unit
 # (Craigslist "1BR" room posts), so beds - 1 is used only when beds >= 2 (clipped to
 # MAX_ROOMMATES); when beds is 0, 1 or blank the apartment is "shared" and the count is drawn.

@@ -354,6 +354,31 @@ def coverage_counts(pool: pd.DataFrame) -> dict[tuple[str, int], int]:
     return counts
 
 
+def _synthetic_room(pool: pd.DataFrame, template: pd.Series, rent: int, period: Any) -> dict[str, Any]:
+    """One synthetic listing: room facts and place from a scraped candidate, the given rent, the
+    whole period's dates; source = "synthetic" (section 12.2)."""
+    row = pool.iloc[0].to_dict()  # same columns as the pool; every fact is overwritten below
+    row.update({
+        "pool_id": int(pool["pool_id"].max()) + 1, "source": "synthetic", "origin": "synthetic",
+        "source_listing_id": None, "period": period.key, "date_fit": "synthetic",
+        "dates_adjusted": False, "neighborhood": template["neighborhood"],
+        "neighborhood_filled": bool(template["neighborhood_filled"]), "zip": template["zip"],
+        "lat": float(template["lat"]), "lon": float(template["lon"]), "rent": rent,
+        "start_date": period.start, "end_date": period.end, "demo_status": "live",
+        "furnished": bool(template["furnished"]), "laundry_in_unit": bool(template["laundry_in_unit"]),
+        "private_bath": bool(template["private_bath"]), "step_free": bool(template["wheelchair_accessible"]),
+        "elevator": bool(template["elevator"]), "parking": bool(template["parking"]),
+        "air_conditioning": bool(template["air_conditioning"]),
+        "nearest_mbta_station": template["nearest_mbta_station"],
+        "nearest_mbta_walk_min_est": _int_or_none(template["nearest_mbta_walk_min_est"]),
+        "beds": _int_or_none(template["beds"]),
+        "baths": None if pd.isna(template["baths"]) else float(template["baths"]),
+        "_pref_no_smoking": pd.NA, "_pref_quiet": pd.NA, "_pref_clean": pd.NA,
+        "_pref_no_parties": pd.NA, "_pets_text": None,
+    })
+    return row
+
+
 def top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     """Add the fewest synthetic listings that make coverage pass (section 12.2). Facts are drawn
     from the scraped candidates; dates are the period's; source = "synthetic"."""
@@ -369,27 +394,24 @@ def top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, int]:
         cheap = cands[cands["price_low"] <= budget]
         template = cands.iloc[int(rng.integers(len(cands)))]
         rent = int(cheap["price_low"].iloc[int(rng.integers(len(cheap)))]) if len(cheap) else budget
-        row = pool.iloc[0].to_dict()  # same columns as the pool; every fact is overwritten below
-        row.update({
-            "pool_id": int(pool["pool_id"].max()) + 1, "source": "synthetic", "origin": "synthetic",
-            "source_listing_id": None, "period": period.key, "date_fit": "synthetic",
-            "dates_adjusted": False, "neighborhood": template["neighborhood"],
-            "neighborhood_filled": bool(template["neighborhood_filled"]), "zip": template["zip"],
-            "lat": float(template["lat"]), "lon": float(template["lon"]), "rent": rent,
-            "start_date": period.start, "end_date": period.end, "demo_status": "live",
-            "furnished": bool(template["furnished"]), "laundry_in_unit": bool(template["laundry_in_unit"]),
-            "private_bath": bool(template["private_bath"]), "step_free": bool(template["wheelchair_accessible"]),
-            "elevator": bool(template["elevator"]), "parking": bool(template["parking"]),
-            "air_conditioning": bool(template["air_conditioning"]),
-            "nearest_mbta_station": template["nearest_mbta_station"],
-            "nearest_mbta_walk_min_est": _int_or_none(template["nearest_mbta_walk_min_est"]),
-            "beds": _int_or_none(template["beds"]),
-            "baths": None if pd.isna(template["baths"]) else float(template["baths"]),
-            "_pref_no_smoking": pd.NA, "_pref_quiet": pd.NA, "_pref_clean": pd.NA,
-            "_pref_no_parties": pd.NA, "_pets_text": None,
-        })
-        pool = pd.concat([pool, pd.DataFrame([row])], ignore_index=True)
+        pool = pd.concat([pool, pd.DataFrame([_synthetic_room(pool, template, rent, period)])], ignore_index=True)
         added += 1
+
+
+def gap_top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Add GAP_TOP_UP_ROOMS synthetic rooms per period at or below POOL_LOW_PRICE_MAX, covering
+    the whole period, for the contrast-gap half of section 16.3 (option (iii), 2026-12-03). Place
+    and room facts come from a random scraped candidate, the rent from a random low-price one."""
+    rng = rng_for("gap_top_up")
+    cheap = cands[cands["price_low"] <= config.POOL_LOW_PRICE_MAX]
+    added: dict[str, int] = {}
+    for period in config.CO_OP_PERIODS:
+        for _ in range(gc.GAP_TOP_UP_ROOMS.get(period.key, 0)):
+            template = cands.iloc[int(rng.integers(len(cands)))]
+            rent = int(cheap["price_low"].iloc[int(rng.integers(len(cheap)))])
+            pool = pd.concat([pool, pd.DataFrame([_synthetic_room(pool, template, rent, period)])], ignore_index=True)
+            added[period.key] = added.get(period.key, 0) + 1
+    return pool, added
 
 
 # --- 3. Households (section 12.2 step 2) ------------------------------------------------------
@@ -778,6 +800,7 @@ class Report:
     room_clusters: dict[int, tuple[str, str]]  # pool_id -> (cluster, how it was assigned)
     stated: dict[str, int]
     smoking_pets: dict[str, int]  # period -> households changed by ensure_smoking_pets_households
+    gap_top_ups: dict[str, int]  # period -> synthetic rooms added by gap_top_up
     price_low_kept: dict[str, int]
     swipes: pd.DataFrame
     outcomes: pd.DataFrame
@@ -796,6 +819,7 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     pool = build_pool(cands, selection)
     pool["demo_status"] = pick_not_live(pool)
     pool, top_ups = top_up(pool, cands)
+    pool, gap_top_ups = gap_top_up(pool, cands)
     pool["sublessor_id"] = config.N_TRAINING_SUBLETTERS + pool["pool_id"]
     pool, stated = add_households(pool)
     pool, smoking_pets = ensure_smoking_pets_households(pool)
@@ -840,7 +864,7 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
 
     report = Report(
         counts=counts, failed_targets=selection.failed_targets, top_ups=top_ups, pool=pool,
-        coverage=coverage_counts(pool), room_clusters=room_clusters, stated=stated, smoking_pets=smoking_pets,
+        coverage=coverage_counts(pool), room_clusters=room_clusters, stated=stated, smoking_pets=smoking_pets, gap_top_ups=gap_top_ups,
         price_low_kept=dict(price_low_kept), swipes=sim.swipes, outcomes=sim.outcomes,
         personas={u["user_id"]: h.persona for u, h in zip(users, hidden)},
         cards=sim.cards_per_subletter, users=user_frame,
@@ -943,7 +967,14 @@ def data_card(report: Report) -> str:
         "## Listings pool (`ml/data/listings.csv`)",
         "",
         f"- **{len(report.pool)} rooms**: {int((report.pool['source'] == 'scraped').sum())} real scraped rooms, "
-        f"**{report.top_ups} synthetic top-ups**.",
+        f"**{report.top_ups} synthetic top-ups** for the eligibility half of section 16.3 and "
+        f"**{sum(report.gap_top_ups.values())} for its contrast-gap half**"
+        + (" (" + ", ".join(f"{label[p]}: {n}" for p, n in report.gap_top_ups.items()) + ")" if report.gap_top_ups else "")
+        + ". Gap top-ups (option (iii), 2026-12-03) cover the whole period at or below "
+        f"${config.POOL_LOW_PRICE_MAX:,}; place and room facts come from a random scraped candidate, the rent from a "
+        "random low-price one, and the household is drawn. No count makes every seeded coverage cell pass, because "
+        "each regeneration retrains the models; the counts (`GAP_TOP_UP_ROOMS`) were chosen by regenerating, "
+        "retraining and scoring 2,000 fresh random answer sets (see `demo/TRACE.md`).",
         f"- Sources: " + ", ".join(f"{k} {v}" for k, v in sorted(s["origins"].items())) + ".",
         f"- Largest neighborhood: {s['largest_neighborhood'][0]}, {s['largest_neighborhood'][1]} rooms "
         f"({_pct(s['largest_neighborhood'][2])}; cap {_pct(config.POOL_MAX_NEIGHBORHOOD_SHARE)}).",
@@ -1100,7 +1131,8 @@ def data_card(report: Report) -> str:
 
 def print_report(report: Report) -> None:
     s = summary(report)
-    print(f"Candidates: {report.counts['candidates']}  Pool: {len(report.pool)}  Top-ups: {report.top_ups}")
+    print(f"Candidates: {report.counts['candidates']}  Pool: {len(report.pool)}  Top-ups: {report.top_ups}"
+          f"  Gap top-ups: {report.gap_top_ups or 'none'}")
     print("Targets missed:", report.failed_targets or "none")
     for p, r in s["per_period"].items():
         print(f"  {p}: {r}")

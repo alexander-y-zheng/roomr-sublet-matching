@@ -35,16 +35,16 @@ hand: rerun the generator. Every number below comes from the run that wrote `ml/
 
 ## Listings pool (`ml/data/listings.csv`)
 
-- **200 rooms**: 200 real scraped rooms, **0 synthetic top-ups**.
-- Sources: craigslist 120, portal 80.
-- Largest neighborhood: Cambridge, 24 rooms (12.0%; cap 15.0%).
-- Neighborhood names filled from the ZIP (section 6.1): 120 rooms.
+- **214 rooms**: 200 real scraped rooms, **0 synthetic top-ups** for the eligibility half of section 16.3 and **14 for its contrast-gap half** (Jan 4 to Jun 26, 2027: 8, May 10 to Aug 20, 2027: 4, Jul 6 to Dec 18, 2027: 2). Gap top-ups (option (iii), 2026-12-03) cover the whole period at or below $1,000; place and room facts come from a random scraped candidate, the rent from a random low-price one, and the household is drawn. No count makes every seeded coverage cell pass, because each regeneration retrains the models; the counts (`GAP_TOP_UP_ROOMS`) were chosen by regenerating, retraining and scoring 2,000 fresh random answer sets (see `demo/TRACE.md`).
+- Sources: craigslist 120, portal 80, synthetic 14.
+- Largest neighborhood: Cambridge, 28 rooms (13.1%; cap 15.0%).
+- Neighborhood names filled from the ZIP (section 6.1): 127 rooms.
 
 | Period | Rooms | Live in the demo | Dates adjusted (open-ended / re-dated) | <= $1,000 | $1,000-1,400 | Under 60% of median, kept |
 |---|---|---|---|---|---|---|
-| Jan 4 to Jun 26, 2027 | 67 | 62 | 0 (0 / 0) | 12 | 25 | 0 |
-| May 10 to Aug 20, 2027 | 67 | 62 | 49 (35 / 14) | 12 | 27 | 8 |
-| Jul 6 to Dec 18, 2027 | 66 | 61 | 66 (50 / 16) | 12 | 24 | 7 |
+| Jan 4 to Jun 26, 2027 | 75 | 70 | 0 (0 / 0) | 20 | 25 | 4 |
+| May 10 to Aug 20, 2027 | 71 | 66 | 49 (35 / 14) | 16 | 27 | 8 |
+| Jul 6 to Dec 18, 2027 | 68 | 63 | 66 (50 / 16) | 14 | 24 | 9 |
 
 Targets (section 12.2): 65 to 70 rooms per period, at least 12 at $1,000 or less and 15
 between $1,000 and $1,400 per period, both sources represented, no neighborhood over 15%.
@@ -58,7 +58,7 @@ period (start up to 7 days early, end up to 7 days late). `dates_adjusted=True` 
 the poster's own. Almost no scraped room has real dates in fall 2027, so **most fall rooms are
 re-dated**; the app must never show adjusted dates as the poster's own.
 
-**Low-price rooms kept without the price check.** 15 pool rooms are priced under 60% of their
+**Low-price rooms kept without the price check.** 21 pool rooms are priced under 60% of their
 comparable median (R-FLAG-01). They stay in the pool and load `live`, because dropping them leaves
 too few rooms at $1,000 or less for the bottom of the budget slider (team decision 3a,
 2026-12-02). Listings created through `core/services.py` are still price-checked.
@@ -68,23 +68,23 @@ all priced over $1,400, so the low budget steps keep every room. In training eve
 counts as live (each was live at some point).
 
 **Coverage (section 16.3, eligibility half).** Lowest eligible live-room count over every period x
-budget step: **12**, at Jan 4 to Jun 26, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,050; minimum required 8; cells below it: 0.
+budget step: **14**, at Jul 6 to Dec 18, 2027, $1,000; Jul 6 to Dec 18, 2027, $1,050; minimum required 8; cells below it: 0.
 
 **Households.** One per room. Stated scraped preferences set the matching answer (pets_text 30, pref_clean 49, pref_no_parties 4, pref_no_smoking 25, pref_quiet 50 rooms); every
 blank is drawn from the distributions below. Roommates: beds - 1 (up to 3) when `beds` is 2 or
 more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is usually the room
 on offer, not the unit. Those rooms are described as "Private room in a shared apartment"
-(163 rooms). Names are fictional first names (Faker, seeded).
+(174 rooms). Names are fictional first names (Faker, seeded).
 
 **Smoking-and-pets-friendly households** (team decision, step 5 option (a)). After the draws, each
 period x price band (<= $1,000, $1,000-1,400, above) gets at least 3 live rooms
 whose household allows both smoking and pets, so a smoker or pet owner on the live form still has a
 strong match (section 16.3). Only drawn households change, never one whose scrape states "no
-smoking" or "no pets". Households changed: Jan 4 to Jun 26, 2027: 9; May 10 to Aug 20, 2027: 7; Jul 6 to Dec 18, 2027: 8. In the pool: 36 households allow smoking, 77 allow pets, 28 allow both (of 200).
+smoking" or "no pets". Households changed: Jan 4 to Jun 26, 2027: 9; May 10 to Aug 20, 2027: 7; Jul 6 to Dec 18, 2027: 8. In the pool: 37 households allow smoking, 80 allow pets, 28 allow both (of 214).
 
 ## Users (`ml/data/users.csv`)
 
-- 300 subletters and 200 sublessors (one per room). All verified.
+- 300 subletters and 214 sublessors (one per room). All verified.
 - Subletter periods: equal thirds, start and end each moved up to 5 days.
 - Budgets: N(1600, 300), clipped to $1,000-$2,200, rounded to $50.
 - Work areas: kendall_square 18%, longwood 15%, downtown 12%, seaport 10%, back_bay 10%, northeastern 10%, waltham 8%, harvard_square 7%, fenway 6%, davis_square 4%.
@@ -108,9 +108,9 @@ subletter the same way. Values below are what the generator used.
 
 | Persona | Share | Commute weight | Price weight | Habit weight | Like rate |
 |---|---|---|---|---|---|
-| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 34.5% |
-| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 37.6% |
-| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 23.0% |
+| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 35.4% |
+| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 38.3% |
+| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 22.4% |
 
 - Per person: each persona weight x lognormal(0, 0.2); pickiness ~ N(0, 0.5).
 - **Commute**: flat up to a personal tolerance T ~ Uniform(20, 40) min, then
@@ -139,10 +139,10 @@ subletter the same way. Values below are what the generator used.
 
 **Clusters.** Listed names, then how every other pool neighborhood was assigned:
 
-- `allston_brighton_brookline` (53 pool rooms): Allston, Brighton, Brighton/Allston, Packard's Corner, Coolidge Corner, Brookline, Chestnut Hill, Cleveland Circle, Newton, Watertown.
-- `cambridge_somerville_medford` (83 pool rooms): Cambridge, East Cambridge, Cambridgeport, Kendall Square, Somerville, Davis Square, Medford, West Medford, Malden, Everett, Arlington, East Arlington, Belmont.
-- `fenway_missionhill_symphony_roxbury` (32 pool rooms): Fenway/Kenmore, Fenway, Symphony, Mission Hill, Roxbury.
-- `backbay_southend_downtown_jp` (32 pool rooms): Back Bay, Back Bay/South End, South End, Boston Downtown, Beacon Hill, South Boston, East Boston, Jamaica Plain, Dorchester, Roslindale, West Roxbury.
+- `allston_brighton_brookline` (56 pool rooms): Allston, Brighton, Brighton/Allston, Packard's Corner, Coolidge Corner, Brookline, Chestnut Hill, Cleveland Circle, Newton, Watertown.
+- `cambridge_somerville_medford` (89 pool rooms): Cambridge, East Cambridge, Cambridgeport, Kendall Square, Somerville, Davis Square, Medford, West Medford, Malden, Everett, Arlington, East Arlington, Belmont.
+- `fenway_missionhill_symphony_roxbury` (36 pool rooms): Fenway/Kenmore, Fenway, Symphony, Mission Hill, Roxbury.
+- `backbay_southend_downtown_jp` (33 pool rooms): Back Bay, Back Bay/South End, South End, Boston Downtown, Beacon Hill, South Boston, East Boston, Jamaica Plain, Dorchester, Roslindale, West Roxbury.
 
 | Pool neighborhood not listed | Cluster | How | Pool rooms |
 |---|---|---|---|
@@ -164,10 +164,10 @@ subletter the same way. Values below are what the generator used.
 ## Swipes (`ml/data/swipes.csv`) and outcomes (`ml/data/outcomes.csv`)
 
 - Each subletter sees up to 30 rooms that pass `core.eligibility.check_eligibility`, in random
-  order (not ranked). 39 subletters had fewer than 30 eligible rooms; 0 had none.
-- **Subletter swipes: 8,475**, like rate 32.5%; 742 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
-- **Household swipes: 3,338**, like rate 46.6%. Each household reviews every
+  order (not ranked). 29 subletters had fewer than 30 eligible rooms; 0 had none.
+- **Subletter swipes: 8,621**, like rate 32.9%; 775 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
+- **Household swipes: 3,466**, like rate 46.5%. Each household reviews every
   subletter who liked its room plus 3 eligible subletters who did not.
-- **Mutual likes: 1,330**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
-  76.4% worked out.
+- **Mutual likes: 1,368**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
+  77.0% worked out.
 - `seq` is each person's swipe order (the learning curve in section 12.5 reveals the first k).
