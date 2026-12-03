@@ -295,6 +295,7 @@ class Request(SQLModel, table=True):
     needs_step_free: bool = False
     free_text: str | None = None
     active: bool = True
+    waitlisted: bool = False  # F10: alert when a newly live listing fits this request (step 7)
 
 
 class ProfileAnswer(SQLModel, table=True):

@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import SQLModel, select
 
-from core import clock, config, matching, services
+from core import clock, config, events, matching, services
 from core import db as db_module
 from core.events import EventKind
 from core.models import (
@@ -470,3 +470,28 @@ def test_reset_command_loads_a_scenario(seeded, tmp_path):
     bad = subprocess.run([sys.executable, "-m", "seed.reset", "--scenario", "NOPE"], cwd=DEMO_DIR, env=env,
                          capture_output=True, text=True, timeout=120)
     assert bad.returncode == 1 and "Unknown scenario" in bad.stderr
+
+
+def test_F10_waitlist_alert(seeded):
+    """F10 (section 14.3): Taylor joins the waitlist; when Elena's room goes live, Taylor gets one
+    alert (an event with `notify`), and joining twice changes nothing."""
+    b = scenarios.load_scenario("F10_NO_MATCHES").build
+    taylor = b.users["taylor"]
+    joined = ok(services.join_waitlist(taylor))
+    assert joined.message == "You're on the waitlist."
+    assert ok(services.join_waitlist(taylor)).message == "You're already on the waitlist."
+    room = scenarios.Build(users=b.users, landlords=b.landlords).live("add_listing_room")
+    with db_module.session_scope() as s:
+        alerts = [e for e in events.notifications_for(s, taylor) if e.kind == EventKind.WAITLIST_ALERT.value]
+        joins = events.list_events(s, kind=EventKind.WAITLIST_JOINED)
+    assert len(joins) == 1
+    assert len(alerts) == 1 and alerts[0].ref_id == room
+    assert "West Medford" in alerts[0].payload["message"]
+
+
+def test_waitlist_needs_a_verified_subletter_with_a_request(seeded):
+    """R-UX-01: a refusal says what to do next."""
+    scenarios.load_scenario("F1_STUDENT_FAIL")
+    alex = ok(services.sign_up(Role.SUBLETTER, "Alex", cast.ALEX.email, persona_key="alex")).data["user_id"]
+    refused = services.join_waitlist(alex)
+    assert not refused.ok and refused.next_step
