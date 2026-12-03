@@ -19,6 +19,7 @@ class EventKind(StrEnum):
 
     CLOCK_SET = "clock_set"
     CLOCK_ADVANCED = "clock_advanced"
+    CLOCK_JUMPED = "clock_jumped"  # Demo Control: jump to a deal's move-in or move-out
     # People (R-TRUST-02)
     USER_SIGNED_UP = "user_signed_up"
     LANDLORD_CREATED = "landlord_created"
