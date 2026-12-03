@@ -1067,11 +1067,16 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   - A browser tab in the background stops Streamlit's 2 s refresh (browsers throttle hidden
     tabs). Not a bug in the app, but on stage every window must stay visible (tiled), as CLAUDE.md
     section 21 already says.
-- Open questions for the team:
-  1. The match banner takes about 4 s to reach the other window (the toast and the "Matches" tab
-     come with it). Fine, or should step 8 look at showing the banner before the full redraw?
-  2. In LIVE the sublessor dropdown lists "Sign up" entries for Maya, Chris and Noor, plus every
-     background sublessor (about 220 rows). Keep them, or hide background sublessors except the
-     contrast pair's?
+- Open questions for the team: none new. The two raised at the end of this step were settled as
+  "do what's best for a basic demo" (follow-up below).
+- Follow-up (same day, team: "do what you think would be best for a basic demo"):
+  1. Match notice: a window now shows a new notification's toast at once and redraws the page on
+     the next refresh, instead of redrawing at once (which dropped the toast). Re-measured: A's
+     like to "It's a match!" (toast and banner) in the subletter window 0.85 s (one sample; with
+     the 2 s refresh, expect about 0.5-2.5 s).
+  2. "Acting as" leaves out background users (about 280), except the suggested persona and the
+     contrast pair's sublessors, so the list holds the cast, audience profiles, A and B.
+     `test_acting_as_hides_background_users_except_the_contrast_pair`.
+  Tests: `pytest -q`: 508 passed, 3 xfailed (the 3 accepted gap cells), 152 s.
 - Steering (team writes this):
 - Verification (team writes this):

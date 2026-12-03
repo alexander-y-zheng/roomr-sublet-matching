@@ -1222,7 +1222,9 @@ Demo windows (tile the first three side by side, keep admin in a tab):
      profile** button that moves the card into a non-refreshing area, so the card being acted on
      never refreshes under the driver (section 14.1).
   Also: "It's a match!" shows as the result in the window that made the like and as a banner in
-  the other window (per persona); with no suggested persona, a window opens on an existing
-  persona, not a sign-up form. Below the spec sheet's level of detail, except B8/F10 may add
+  the other window (per persona), and a new notification's toast shows before the page redraws;
+  with no suggested persona, a window opens on an existing persona, not a sign-up form; "Acting
+  as" leaves out background users except the suggested persona and the contrast pair's
+  sublessors. Below the spec sheet's level of detail, except B8/F10 may add
   "the waitlist alert appears in the subletter window".
 - A move-out dispute path to staff is out of scope unless time allows.
