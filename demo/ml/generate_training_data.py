@@ -6,8 +6,10 @@ What it does, in order (every step uses its own seeded random stream, so the out
 byte-identical run to run):
 1. Pool: 200 active scraped private rooms from the frozen snapshot, stratified by co-op period,
    price band, source and neighborhood. Real dates are kept where they fit a period; other rooms
-   are re-dated (`dates_adjusted=True`). Seeded pool rooms are not price-checked (section 12.2,
-   team decision 3a). The generator also picks the ~15 rooms section 15.2 shows as not live.
+   are re-dated (`dates_adjusted=True`). Candidates priced under 60% of their comparable median
+   (R-FLAG-01) are left out, and synthetic top-ups are priced to pass the same check, so every room
+   in the demo passes it (Part 0 A, 2026-12-03, reversing decision 3a). The generator also picks the
+   ~15 rooms section 15.2 shows as not live.
 2. Coverage: every period x budget step must have MIN_ELIGIBLE eligible live rooms; synthetic
    top-ups are added only if it fails.
 3. Households (one per room), seeded from the scraped stated preferences; then each period x
@@ -30,7 +32,7 @@ import json
 import math
 import zlib
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -87,9 +89,33 @@ def sigmoid(x: float) -> float:
 # --- 1. Candidates and the pool (section 12.2 step 1) -----------------------------------------
 
 
-def load_candidates(usable: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Usable, active, priced private rooms within the budget range, minus duplicates and rooms
-    priced for the whole unit. Sorted by listing_id so the result doesn't depend on file order."""
+PlaceReference = Callable[..., "pricing.PriceReference | None"]
+
+
+def place_reference(comps: pd.DataFrame | None = None) -> PlaceReference:
+    """The price reference the app computes for a private room at a row's place (section 13.1):
+    `reference(row, exclude_listing_id=None)`. A listing is never its own comparable."""
+    comps = pricing.load_comparables() if comps is None else comps
+
+    def reference(row: Mapping[str, Any], exclude_listing_id: str | None = None) -> pricing.PriceReference | None:
+        return pricing.price_reference("private_room", row["neighborhood"], row["zip"], float(row["lat"]),
+                                       float(row["lon"]), exclude_listing_id=exclude_listing_id, comps=comps)
+    return reference
+
+
+def rent_floor(reference: pricing.PriceReference | None) -> int:
+    """The lowest rent R-FLAG-01 does not flag at this place: PRICE_LOW_FRAC of the median,
+    rounded up to SYNTHETIC_RENT_STEP (0 without a reference, which is never flagged)."""
+    if reference is None or reference.median <= 0:
+        return 0
+    step = config.SYNTHETIC_RENT_STEP
+    return int(math.ceil(config.PRICE_LOW_FRAC * reference.median / step) * step)
+
+
+def load_candidates(usable: pd.DataFrame, reference: PlaceReference | None = None) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Usable, active, priced private rooms within the budget range, minus duplicates, rooms
+    priced for the whole unit, and rooms priced under 60% of their comparable median (R-FLAG-01;
+    Part 0 A reverses decision 3a). Sorted by listing_id so the result doesn't depend on file order."""
     counts = {"usable": len(usable)}
     c = usable[(usable["is_active"] == True) & (usable["room_type"] == "private_room")  # noqa: E712
                & usable["price_low"].notna() & (usable["price_low"] <= config.BUDGET_MAX)]
@@ -99,6 +125,12 @@ def load_candidates(usable: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]
     c = c[~duplicate]
     counts["after_duplicates"] = len(c)
     c = c[c["price_basis"] != "whole_listing"]
+    counts["after_whole_unit_prices"] = len(c)
+    reference = reference or place_reference()
+    flagged = [rules.price_low_flag(int(round(r["price_low"])), reference(r, r["listing_id"])) is not None
+               for r in c.to_dict("records")]
+    c = c[[not f for f in flagged]]
+    counts["price_flagged"] = sum(flagged)
     counts["candidates"] = len(c)
     return c.sort_values("listing_id").reset_index(drop=True), counts
 
@@ -379,10 +411,28 @@ def _synthetic_room(pool: pd.DataFrame, template: pd.Series, rent: int, period: 
     return row
 
 
-def top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """Add the fewest synthetic listings that make coverage pass (section 12.2). Facts are drawn
-    from the scraped candidates; dates are the period's; source = "synthetic"."""
+def priced_synthetic(rng: np.random.Generator, cands: pd.DataFrame, reference: PlaceReference,
+                     lo: float, hi: float) -> tuple[pd.Series, int]:
+    """A place and a rent in (lo, hi] that R-FLAG-01 does not flag there (Part 0 A2). The rent is
+    drawn from the candidates priced in (lo, hi] and raised to the place's floor (60% of its
+    median, rounded up to $25); a place whose floor is above hi is skipped for another draw."""
+    rents = cands.loc[(cands["price_low"] > lo) & (cands["price_low"] <= hi), "price_low"]
+    for _ in range(config.SYNTHETIC_PLACE_TRIES):
+        template = cands.iloc[int(rng.integers(len(cands)))]
+        drawn = int(round(rents.iloc[int(rng.integers(len(rents)))])) if len(rents) else int(hi)
+        rent = max(drawn, rent_floor(reference(template)))
+        if lo < rent <= hi:
+            return template, rent
+    raise RuntimeError(f"no candidate place can price a room in (${lo:,.0f}, ${hi:,.0f}] at 60% of its median")
+
+
+def top_up(pool: pd.DataFrame, cands: pd.DataFrame,
+           reference: PlaceReference | None = None) -> tuple[pd.DataFrame, int]:
+    """Add the fewest synthetic listings that make coverage pass (section 12.2). Facts come from a
+    scraped candidate whose place lets the rent (at most the failing cell's budget) pass the price
+    check; dates are the period's; source = "synthetic"."""
     rng = rng_for("top_up")
+    reference = reference or place_reference()
     added = 0
     while True:
         counts = coverage_counts(pool)
@@ -391,24 +441,23 @@ def top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, int]:
             return pool, added
         _, period_index, budget = failing[0]
         period = config.CO_OP_PERIODS[period_index]
-        cheap = cands[cands["price_low"] <= budget]
-        template = cands.iloc[int(rng.integers(len(cands)))]
-        rent = int(cheap["price_low"].iloc[int(rng.integers(len(cheap)))]) if len(cheap) else budget
+        template, rent = priced_synthetic(rng, cands, reference, 0, budget)
         pool = pd.concat([pool, pd.DataFrame([_synthetic_room(pool, template, rent, period)])], ignore_index=True)
         added += 1
 
 
-def gap_top_up(pool: pd.DataFrame, cands: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+def gap_top_up(pool: pd.DataFrame, cands: pd.DataFrame,
+               reference: PlaceReference | None = None) -> tuple[pd.DataFrame, dict[str, int]]:
     """Add GAP_TOP_UP_ROOMS synthetic rooms per period at or below POOL_LOW_PRICE_MAX, covering
     the whole period, for the contrast-gap half of section 16.3 (option (iii), 2026-12-03). Place
-    and room facts come from a random scraped candidate, the rent from a random low-price one."""
+    and room facts come from a scraped candidate whose place lets a low-band rent pass the price
+    check (Part 0 A2)."""
     rng = rng_for("gap_top_up")
-    cheap = cands[cands["price_low"] <= config.POOL_LOW_PRICE_MAX]
+    reference = reference or place_reference()
     added: dict[str, int] = {}
     for period in config.CO_OP_PERIODS:
         for _ in range(gc.GAP_TOP_UP_ROOMS.get(period.key, 0)):
-            template = cands.iloc[int(rng.integers(len(cands)))]
-            rent = int(cheap["price_low"].iloc[int(rng.integers(len(cheap)))])
+            template, rent = priced_synthetic(rng, cands, reference, 0, config.POOL_LOW_PRICE_MAX)
             pool = pd.concat([pool, pd.DataFrame([_synthetic_room(pool, template, rent, period)])], ignore_index=True)
             added[period.key] = added.get(period.key, 0) + 1
     return pool, added
@@ -801,7 +850,7 @@ class Report:
     stated: dict[str, int]
     smoking_pets: dict[str, int]  # period -> households changed by ensure_smoking_pets_households
     gap_top_ups: dict[str, int]  # period -> synthetic rooms added by gap_top_up
-    price_low_kept: dict[str, int]
+    price_flagged: dict[str, int]  # period -> pool rooms R-FLAG-01 flags (always empty)
     swipes: pd.DataFrame
     outcomes: pd.DataFrame
     personas: dict[int, str]  # user_id -> persona (for the report only, never written)
@@ -814,12 +863,13 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     out_dir = Path(out_dir or config.ML_DATA_DIR)
     out_dir.mkdir(parents=True, exist_ok=True)
     usable = snapshot.load_usable()
-    cands, counts = load_candidates(usable)
+    reference = place_reference()
+    cands, counts = load_candidates(usable, reference)
     selection = select_pool(cands, rng_for("pool"))
     pool = build_pool(cands, selection)
     pool["demo_status"] = pick_not_live(pool)
-    pool, top_ups = top_up(pool, cands)
-    pool, gap_top_ups = gap_top_up(pool, cands)
+    pool, top_ups = top_up(pool, cands, reference)
+    pool, gap_top_ups = gap_top_up(pool, cands, reference)
     pool["sublessor_id"] = config.N_TRAINING_SUBLETTERS + pool["pool_id"]
     pool, stated = add_households(pool)
     pool, smoking_pets = ensure_smoking_pets_households(pool)
@@ -831,13 +881,13 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
                      for r in pool.to_dict("records")}
     clusters = {pid: c for pid, (c, _) in room_clusters.items()}
 
-    comps = pricing.load_comparables()
-    price_low_kept: Counter[str] = Counter()
+    price_flagged: Counter[str] = Counter()  # Part 0 A: must stay empty
     for r in pool.to_dict("records"):
-        ref = pricing.price_reference("private_room", r["neighborhood"], r["zip"], r["lat"], r["lon"],
-                                      exclude_listing_id=r["source_listing_id"], comps=comps)
-        if rules.price_low_flag(int(r["rent"]), ref) is not None:
-            price_low_kept[r["period"]] += 1
+        own = r["source_listing_id"] if isinstance(r["source_listing_id"], str) else None
+        if rules.price_low_flag(int(r["rent"]), reference(r, own)) is not None:
+            price_flagged[r["period"]] += 1
+    if price_flagged:
+        raise RuntimeError(f"pool rooms priced under 60% of their median: {dict(price_flagged)}")
 
     users, hidden = make_subletters(config.N_TRAINING_SUBLETTERS, first_id=1)
     sim = simulate(pool, users, hidden, clusters)
@@ -865,7 +915,7 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     report = Report(
         counts=counts, failed_targets=selection.failed_targets, top_ups=top_ups, pool=pool,
         coverage=coverage_counts(pool), room_clusters=room_clusters, stated=stated, smoking_pets=smoking_pets, gap_top_ups=gap_top_ups,
-        price_low_kept=dict(price_low_kept), swipes=sim.swipes, outcomes=sim.outcomes,
+        price_flagged=dict(price_flagged), swipes=sim.swipes, outcomes=sim.outcomes,
         personas={u["user_id"]: h.persona for u, h in zip(users, hidden)},
         cards=sim.cards_per_subletter, users=user_frame,
     )
@@ -890,7 +940,8 @@ def summary(report: Report) -> dict[str, Any]:
             "redated": int((rows["date_fit"] == REDATED).sum()),
             "low": int((rows["rent"] <= config.POOL_LOW_PRICE_MAX).sum()),
             "mid": int(rows["rent"].map(lambda r: price_band(r) == "mid").sum()),
-            "price_low_kept": report.price_low_kept.get(p, 0),
+            "price_flagged": report.price_flagged.get(p, 0),
+            "synthetic": int((rows["source"] == "synthetic").sum()),
         }
     hoods = pool["neighborhood"].value_counts()
     sub = sw[sw["side"] == "subletter"]
@@ -962,7 +1013,8 @@ def data_card(report: Report) -> str:
         f"- Usable rows (in the Boston area, not a price outlier): {c['usable']}.",
         f"- Active private rooms with a price at or under ${config.BUDGET_MAX:,}: {c['active_private_priced']};",
         f"  after dropping duplicates: {c['after_duplicates']}; after dropping rooms priced for the whole",
-        f"  unit: **{c['candidates']} candidates**.",
+        f"  unit: {c['after_whole_unit_prices']}; after dropping rooms priced under 60% of their comparable median",
+        f"  (R-FLAG-01): **{c['candidates']} candidates** ({c['price_flagged']} dropped).",
         "",
         "## Listings pool (`ml/data/listings.csv`)",
         "",
@@ -972,7 +1024,7 @@ def data_card(report: Report) -> str:
         + (" (" + ", ".join(f"{label[p]}: {n}" for p, n in report.gap_top_ups.items()) + ")" if report.gap_top_ups else "")
         + ". Gap top-ups (option (iii), 2026-12-03) cover the whole period at or below "
         f"${config.POOL_LOW_PRICE_MAX:,}; place and room facts come from a random scraped candidate, the rent from a "
-        "random low-price one, and the household is drawn. No count makes every seeded coverage cell pass, because "
+        "random low-price one raised to at least 60% of the place's median (rounded up to $25), and the household is drawn. No count makes every seeded coverage cell pass, because "
         "each regeneration retrains the models; the counts (`GAP_TOP_UP_ROOMS`) were chosen by regenerating, "
         "retraining and scoring 2,000 fresh random answer sets (see `demo/TRACE.md`).",
         f"- Sources: " + ", ".join(f"{k} {v}" for k, v in sorted(s["origins"].items())) + ".",
@@ -980,14 +1032,13 @@ def data_card(report: Report) -> str:
         f"({_pct(s['largest_neighborhood'][2])}; cap {_pct(config.POOL_MAX_NEIGHBORHOOD_SHARE)}).",
         f"- Neighborhood names filled from the ZIP (section 6.1): {int(report.pool['neighborhood_filled'].sum())} rooms.",
         "",
-        f"| Period | Rooms | Live in the demo | Dates adjusted (open-ended / re-dated) | <= ${config.POOL_LOW_PRICE_MAX:,} | ${lo_hi_label()} | Under 60% of median, kept |",
+        f"| Period | Rooms | Live in the demo | Dates adjusted (open-ended / re-dated) | <= ${config.POOL_LOW_PRICE_MAX:,} | ${lo_hi_label()} | Synthetic |",
         "|---|---|---|---|---|---|---|",
     ]
     for p in PERIOD_KEYS:
         r = pp[p]
         lines.append(f"| {label[p]} | {r['rooms']} | {r['live']} | {r['dates_adjusted']} ({r['open_ended']} / {r['redated']}) "
-                     f"| {r['low']} | {r['mid']} | {r['price_low_kept']} |")
-    total_kept = sum(r["price_low_kept"] for r in pp.values())
+                     f"| {r['low']} | {r['mid']} | {r['synthetic']} |")
     lines += [
         "",
         "Targets (section 12.2): 65 to 70 rooms per period, at least 12 at $1,000 or less and 15",
@@ -1003,10 +1054,12 @@ def data_card(report: Report) -> str:
         "the poster's own. Almost no scraped room has real dates in fall 2027, so **most fall rooms are",
         "re-dated**; the app must never show adjusted dates as the poster's own.",
         "",
-        f"**Low-price rooms kept without the price check.** {total_kept} pool rooms are priced under 60% of their",
-        "comparable median (R-FLAG-01). They stay in the pool and load `live`, because dropping them leaves",
-        "too few rooms at $1,000 or less for the bottom of the budget slider (team decision 3a,",
-        "2026-12-02). Listings created through `core/services.py` are still price-checked.",
+        f"**Every room passes the price check (R-FLAG-01).** {report.counts['price_flagged']} candidates priced under 60%",
+        "of their comparable median are left out (Part 0 A, 2026-12-03, reversing decision 3a), and every synthetic",
+        f"top-up's rent is at least 60% of its place's median, rounded up to ${config.SYNTHETIC_RENT_STEP}, inside the band it",
+        "fills; places where that is impossible are skipped. The generator checks every pool room with the reference",
+        "the app uses (section 13.1) and stops if any is flagged. Seeded rooms go through the same check as any",
+        "listing.",
         "",
         f"**Not live in the demo (section 15.2).** {sum(v for k, v in s['not_live'].items() if k != 'live')} rooms "
         f"(`demo_status`: " + ", ".join(f"{k} {v}" for k, v in sorted(s["not_live"].items()) if k != "live") + "), "
