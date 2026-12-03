@@ -277,6 +277,35 @@ def test_TC_LIVE_02_contrast_pair(pool):
     print(f"contrast: {pair.summary}; A rank {spot_a.rank}/{spot_a.of}, B rank {spot_b.rank}/{spot_b.of}")
 
 
+def test_TC_LIVE_02_b_ranks_the_profile_low(pool):
+    """Pre-step-7 Part 0 B (L9): among rooms that give a gap of at least CONTRAST_MIN_GAP, B is the
+    lowest-scoring one whose household list has the profile in its bottom half; with none, B is the
+    lowest-scoring room (section 11.6). The pair's rank is what B's spotlight shows. One fresh
+    profile per co-op period."""
+    for k, period in enumerate(config.CO_OP_PERIODS):
+        uid = _audience(period_key=period.key, budget=1300, name=config.AUDIENCE_NAMES[k])
+        cards = matching.subletter_deck(uid).cards  # no swipes yet: the picker's rooms, best first
+        pair = matching.pick_contrast_pair(uid)
+        assert pair.a_listing_id == cards[0].listing_id
+        spot = matching.spotlight(pair.b_listing_id)
+        assert (spot.rank, spot.of) == (pair.b_rank, pair.b_of)
+        lower = [c for c in cards if c.match_score < pair.b_score]
+        if matching.in_bottom_half(pair.b_rank, pair.b_of):
+            assert pair.gap >= config.CONTRAST_MIN_GAP
+            for c in lower:  # no lower-scoring room has the profile in its bottom half
+                s = matching.spotlight(c.listing_id)
+                assert not matching.in_bottom_half(s.rank, s.of), (period.key, c.listing_id)
+        else:
+            assert lower == [] and pair.b_listing_id == cards[-1].listing_id
+        print(f"{period.key}: {pair.summary}; B rank {pair.b_rank}/{pair.b_of}")
+
+
+def test_in_bottom_half():
+    assert [r for r in range(1, 15) if matching.in_bottom_half(r, 14)] == list(range(8, 15))
+    assert [r for r in range(1, 16) if matching.in_bottom_half(r, 15)] == list(range(9, 16))
+    assert not matching.in_bottom_half(1, 1) and matching.in_bottom_half(2, 2)
+
+
 def test_TC_LIVE_02_without_a_gap_warns(world):
     """If no pair reaches CONTRAST_MIN_GAP, the picker still returns the widest pair, with a warning."""
     from factories import make_live_listing, make_sublessor
