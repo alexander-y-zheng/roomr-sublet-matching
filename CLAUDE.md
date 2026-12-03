@@ -469,8 +469,10 @@ Straight-line based and always labeled "estimate":
 Used after the live audience profile is created. Among listings eligible for that subletter:
 - **A (strong match):** highest `match_score` among listings the subletter has not **passed**
   (a passed room can never match, and L10 needs A to be able to match).
-- **B (weak match):** lowest `match_score` among the rest, still eligible (so the profile appears
-  on B's side).
+- **B (weak match):** among the rest that give a gap of at least `CONTRAST_MIN_GAP`, the lowest
+  `match_score` whose household list has the profile in its bottom half (rank below the middle,
+  as B's spotlight shows it), so L9 shows a low rank; if none does, the lowest `match_score` among
+  the rest. Still eligible (so the profile appears on B's side). (Pre-step-7 Part 0 B, 2026-12-03.)
 - Eligibility here is the household side's: "already swiped" means the household has swiped this
   subletter, so a room the audience already liked can still be A (step 5 decision 9).
 - `matching.pick_contrast_pair` only computes; `services.save_contrast_pair` saves the settings.
@@ -1195,4 +1197,12 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   Also: `tests/pool_loader.py` is gone; the tests load the pool with `seed/population.py`.
   Spec sheet: Part C RT-HOLD-01 and B8 (F8 now shows the landlord's refusal of a busy subletter);
   the rest is below its level of detail.
+- Decided 2026-12-03 (pre-step-7 Part 0, team request):
+  A. Tried, not kept: price synthetic rooms at the median rent of real candidates in their band
+     and place, date them like re-dated rooms, and re-choose the gap top-ups. Under the stopping
+     rule the best count (10 / 6 / 6) cut synthetic #1 cards on the 40-profile check (16 -> 12) but
+     raised fresh-set gap failures (1.1% -> 1.3%), so the current data stays (section 12.2
+     unchanged; numbers in `demo/TRACE.md`).
+  B. The contrast picker prefers a B whose household ranks the profile in its bottom half
+     (section 11.6). Below the spec sheet's level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

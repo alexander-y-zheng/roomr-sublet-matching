@@ -923,3 +923,79 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      value should change.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Pre-step-7 Part 0: synthetic room pricing (not kept) and the contrast picker's B
+- Prompt (summary): Part 0 before step 7, on `fix/pre-step-7`. A: synthetic rooms are too good to
+  be true (team check in LIVE: synthetic #1 card in 7 of 11 profiles at $1,300 or less, 8 of 29
+  above, with 24 of 224 rooms synthetic). Price each synthetic room at the median rent of real
+  candidates in its band and place (ZIP, then Boston area), keep the 60% floor and the band, date
+  it like a re-dated room, re-choose the gap top-ups the same way, report the 40-profile check by
+  band; one pass only, keep the current data unless both synthetic #1 cards and fresh-set gap
+  failures improve. B: the contrast picker prefers a B whose household ranks the audience profile
+  in its bottom half; report LIVE_BACKUP's ranks before and after.
+- Branch: PR #6 (step 6) is not merged yet, and Part 0 needs its LIVE and LIVE_BACKUP presets, so
+  `fix/pre-step-7` branches from `feat/step-6-seed` (not main). Rebase it onto main after #6 merges.
+- A, what was tried (in temp folders; reverted, see below):
+  - `band_median_rent`: median `price_low` of the candidates priced in the band, at the
+    template's neighborhood if it has at least `MIN_COMPS` of them, else its ZIP, else the whole
+    Boston area; rounded to $25. Rent = max(that median, the place's 60% floor), inside the band.
+    The eligibility top-up's band is the failing budget's band, capped at the budget.
+  - `synthetic_dates`: period start up to 7 days early, end up to 7 days late (seeded).
+  - Effect on rents: almost every synthetic room came out at $975, the low band's Boston-area
+    median (few places have 5 low-band candidates), instead of $890-1,000 drawn at random.
+- A, how the counts were re-chosen (same method as before: regenerate, retrain, score the 950
+  default-grid cells, the 200 seeded random cells and 2,000 fresh random answer sets, seed
+  20261203; plus the 40-profile check, test_ml's draw with seed `config.SEED`):
+
+  | Gap top-ups (spring / summer / fall) | Fresh sets under the gap | Smallest default-grid gap | Seeded cells under | 40 profiles: synthetic #1 (<= $1,300 / above) | Fresh sets with a synthetic #1 |
+  |---|---|---|---|---|---|
+  | **Current data (old pricing, 8 / 6 / 4)** | **1.1%** | **0.386** | **3** | **6 of 9 / 10 of 31 (16)** | **38.4%** |
+  | 0 / 0 / 0 | 3.65% | 0.182 | 10 | 0 of 9 / 0 of 31 (0) | 6.7% |
+  | 2 / 1 / 1 | 4.25% | 0.235 | 6 | 0 of 9 / 2 of 31 (2) | 8.4% |
+  | 4 / 2 / 2 | 3.4% | 0.315 | 6 | 1 of 9 / 3 of 31 (4) | 12.9% |
+  | 6 / 3 / 2 | 2.95% | 0.346 | 3 | 4 of 9 / 7 of 31 (11) | 20.2% |
+  | 8 / 4 / 2 | 2.35% | 0.330 | 6 | 2 of 9 / 9 of 31 (11) | 29.4% |
+  | 8 / 6 / 4 | 2.0% | 0.297 | 5 | 3 of 9 / 9 of 31 (12) | 32.3% |
+  | 10 / 6 / 6 (best fresh rate) | 1.3% | 0.328 | 5 | 5 of 9 / 7 of 31 (12) | 41.1% |
+
+  - The scorer reproduces the current data's numbers from the step 5 Part 0 entry (1.1%, 0.386, the
+    same 3 seeded cells). Scoring the 40 profiles on the pool gives the same split as scoring them in
+    a loaded LIVE database (6 of 9 / 10 of 31).
+  - The team's own check (7 of 11 / 8 of 29) used a different draw; with test_ml's draw the low band
+    has 9 profiles, not 11. Same total, 15 to 16 of 40.
+- A, outcome: **current data kept** (stopping rule). The count picked the same way as before (best
+  fresh-set rate) is 10 / 6 / 6: fewer synthetic #1 cards on the 40 profiles (12 vs. 16), but more
+  fresh-set gap failures (1.3% vs. 1.1%, 26 vs. 22 of 2,000) and more fresh sets topped by a
+  synthetic room (41.1% vs. 38.4%). Every count that cuts synthetic #1 cards sharply raises gap
+  failures: the cheap full-period rooms are what close the gap at low budgets. The generator and
+  its tests were reverted, so the generator still reproduces the committed data and models. The
+  attempt is kept as a patch outside the repo (not committed).
+- B, what was built or changed (files):
+  - `core/matching.py`: `pick_contrast_pair` scans the rooms that give the gap from the lowest score
+    up and takes the first whose household list has the profile in its bottom half; otherwise the
+    lowest-scoring room, as before. `_household_rank` (shared with `spotlight`, so the picker and
+    B's spotlight show the same rank), `in_bottom_half` (rank below the middle: 8 or lower of 14,
+    never 1 of 1). `ContrastPair` gains `b_rank` and `b_of`. Picking takes about 0.1 s.
+  - `tests/test_live.py`: `test_TC_LIVE_02_b_ranks_the_profile_low` (one fresh profile per
+    period: the pair's rank equals B's spotlight; with a bottom-half B the gap holds and no
+    lower-scoring room has the profile in its bottom half; otherwise B is the lowest room) and
+    `test_in_bottom_half`.
+  - CLAUDE.md sections 11.6 and 22.
+- B, LIVE_BACKUP before and after (same data):
+  - A: Stephanie's Mission Hill room ($950, synthetic), 79%, **#1 of 14**, unchanged.
+  - B before: Ava's Allston opener, 19%, **#8 of 23** (not a low rank for L9).
+  - B after: Frank's Salem room ($975, synthetic), 21%, **#21 of 23**; gap 0.58.
+  - LIVE_BACKUP warm load: 1.39 s (was about 1.24 s; under the 2 s limit).
+- Rule or threshold changes: section 11.6's B rule. No threshold changed.
+- Tests run and results: `pytest -q`: 484 passed, 3 xfailed (the 3 accepted gap cells), 97 s.
+- What broke and how it was fixed: in the Part 0 A attempt, the "no candidate under the budget"
+  top-up test would have raised, because a band with no candidate has no median. The old fallback
+  (the band's top) was kept in the attempt. The attempt was then reverted.
+- Open questions for the team:
+  1. Synthetic rooms stay common as #1 cards (16 of 40). Options: accept it (they are labeled
+     "Synthetic"); trade some contrast coverage for fewer of them (for example 6 / 3 / 2: 11 of 40,
+     2.95% fresh-set gap failures); or another fix outside this pass. Not changed without your say.
+  2. LIVE_BACKUP's A and B are both synthetic rooms. Fine for the demo, or should the picker
+     prefer a real room for A?
+- Steering (team writes this):
+- Verification (team writes this):
