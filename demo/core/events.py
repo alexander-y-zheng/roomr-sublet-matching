@@ -70,6 +70,7 @@ class EventKind(StrEnum):
     FEE_CHARGED = "fee_charged"
     ROOM_CHECKED = "room_checked"
     DEPOSIT_RETURNED = "deposit_returned"
+    PAYMENTS_REFUNDED = "payments_refunded"  # held money returned when a paid deal is cancelled
     MATCH_COMPLETED = "match_completed"
     MATCH_CANCELLED = "match_cancelled"
     OUTCOME_RECORDED = "outcome_recorded"

@@ -70,8 +70,12 @@ class Result:
 
 def _refuse(s: Session, action: str, message: str, next_step: str, *, actor_id: int | None = None,
             **data: Any) -> Result:
-    events.log_event(s, EventKind.ACTION_REFUSED, actor_id=actor_id,
-                     payload={"action": action, "message": message, **data})
+    payload: dict[str, Any] = {"action": action, "message": message, **data}
+    if actor_id is not None and s.get(User, actor_id) is None:
+        # event.actor_id references user.id: log a stale or unknown persona anonymously, so the
+        # refusal still reaches the window instead of failing on the foreign key (R-UX-01).
+        payload["unknown_actor_id"], actor_id = actor_id, None
+    events.log_event(s, EventKind.ACTION_REFUSED, actor_id=actor_id, payload=payload)
     return Result(False, message, next_step, data)
 
 
@@ -139,7 +143,7 @@ def _sign_up(s: Session, role: Role | str, display_name: str, email: str, *, sch
 def sign_up(role: Role | str, display_name: str, email: str, *, school: str | None = None,
             persona_key: str | None = None, is_audience: bool = False) -> Result:
     """Create a user (unverified). Every user is synthetic (section 3)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         return _sign_up(s, role, display_name, email, school=school, persona_key=persona_key,
                         is_audience=is_audience)
 
@@ -176,7 +180,7 @@ def _verify(s: Session, user: User, email: str | None) -> Result:
 def verify_school_email(user_id: int, email: str | None = None) -> Result:
     """R-TRUST-02: the simulated school-email check. `email` replaces the address first (a retry).
     The third failure locks the account."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, user_id)
         if user is None:
             return _refuse(s, "verify_school_email", "That account doesn't exist.", "Pick a persona first.")
@@ -187,7 +191,7 @@ def create_landlord(display_name: str, company: str, *, account_verified: bool,
                     demo_response: LandlordResponse | str = LandlordResponse.APPROVE,
                     email: str | None = None, persona_key: str | None = None) -> Result:
     """A landlord account (fictional company). Landlord verification is R-TRUST-01's, not email."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         email = email or f"{display_name.strip().lower()}@{config.NON_SCHOOL_DEMO_DOMAIN}"
         made = _sign_up(s, Role.LANDLORD, display_name, email, persona_key=persona_key)
         if not made.ok:
@@ -223,7 +227,7 @@ def _save_answers(s: Session, user: User, answers: Mapping[str, str]) -> Result:
 
 def save_answers(user_id: int, answers: Mapping[str, str]) -> Result:
     """The six fixed profile answers (section 7). Free text is never an answer."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, user_id, Role.SUBLETTER)
         if user is None:
             return _refuse(s, "save_answers", "Only a subletter answers these questions.", "Pick a subletter persona.")
@@ -258,7 +262,7 @@ def create_request(subletter_id: int, *, start_date: date, end_date: date, budge
                    needs_furnished: str = "any", wants_private_bath: bool = False,
                    needs_step_free: bool = False, free_text: str | None = None) -> Result:
     """A subletter's request (section 7); replaces their previous active one."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, subletter_id, Role.SUBLETTER)
         if user is None:
             return _refuse(s, "create_request", "Only a subletter can make a request.", "Pick a subletter persona.")
@@ -272,7 +276,7 @@ def create_audience_profile(display_name: str, email: str, *, period_key: str, b
     """The live audience profile (sections 7 and 14.3): only the form's allowed values, then the
     school-email check. A failed check keeps the profile (unverified) so the driver can retry with
     `verify_school_email(user_id, email)`; `data["user_id"]` is always set when it was created."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         period = next((p for p in config.CO_OP_PERIODS if p.key == period_key), None)
         problems = [
             (display_name not in config.AUDIENCE_NAMES, "Pick a name from the list."),
@@ -307,12 +311,19 @@ def _zip_centroids() -> dict[str, tuple[float, float]]:
         return {row["zip"].zfill(5): (float(row["lat"]), float(row["lon"])) for row in csv.DictReader(f)}
 
 
-def describe_listing(neighborhood: str, beds: int | None, n_roommates: int, facts: Sequence[str]) -> str:
-    """Template description (never scraped text, R-DATA-01)."""
-    unit = f"a {beds}-bedroom apartment" if beds and beds >= 2 else "a shared apartment"
-    text = f"Private room in {unit} in {neighborhood}."
+def describe_listing(neighborhood: str, beds: int | None, n_roommates: int, facts: Sequence[str],
+                     room_type: str = RoomType.PRIVATE_ROOM.value) -> str:
+    """Template description in the listing's own room type (never scraped text, R-DATA-01)."""
+    if room_type == RoomType.ENTIRE_UNIT.value:
+        text = f"Entire {beds}-bedroom apartment in {neighborhood}." if beds else f"Entire apartment in {neighborhood}."
+    else:
+        unit = f"a {beds}-bedroom apartment" if beds and beds >= 2 else "a shared apartment"
+        kind = "Shared room" if room_type == RoomType.SHARED_ROOM.value else "Private room"
+        text = f"{kind} in {unit} in {neighborhood}."
     if facts:
         text += " " + " · ".join(facts) + "."
+    if n_roommates == 0 and room_type == RoomType.ENTIRE_UNIT.value:
+        return text
     return text + f" {n_roommates} roommate{'' if n_roommates == 1 else 's'} staying."
 
 
@@ -380,7 +391,7 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
     """Create and submit a listing (section 14.2): red flags first (R-FLAG-01; flagged listings go
     to staff), then the landlord check (R-TRUST-01; unverified -> blocked), then the approval
     request. The rent saved is the rent entered; the price reference is advice only (R-PRICE-01)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, sublessor_id, Role.SUBLESSOR)
         if user is None:
             return _refuse(s, "create_listing", "Only a sublessor can list a room.", "Pick a sublessor persona.")
@@ -417,7 +428,8 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
             lat=lat, lon=lon, room_type=room_type, beds=beds, baths=baths, rent=int(rent),
             start_date=start_date, end_date=end_date, furnished=furnished, laundry_in_unit=laundry_in_unit,
             private_bath=private_bath, step_free=step_free, elevator=elevator,
-            generated_description=describe_listing(neighborhood.strip(), beds, len(roommate_names), facts),
+            generated_description=describe_listing(neighborhood.strip(), beds, len(roommate_names), facts,
+                                                   room_type),
             listing_text=listing_text, status=ListingStatus.DRAFT.value,
             price_reference=reference.to_json() if reference else None, synthetic=True,
         )
@@ -455,7 +467,7 @@ def _pending(s: Session, approval_id: int, kind: ApproverKind) -> Approval | Non
 def landlord_decide_listing(approval_id: int, landlord_user_id: int, *, approve: bool,
                             reason: str | None = None) -> Result:
     """R-TRUST-01: a verified landlord approves (listing goes live) or rejects with a reason."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         approval = _pending(s, approval_id, ApproverKind.LANDLORD)
         listing = s.get(Listing, approval.listing_id) if approval and approval.listing_id else None
         landlord = _landlord_for_user(s, landlord_user_id)
@@ -491,7 +503,7 @@ def landlord_decide_listing(approval_id: int, landlord_user_id: int, *, approve:
 
 def resend_listing_approval(listing_id: int, sublessor_id: int) -> Result:
     """R-TRUST-03: resend a listing whose approval timed out, or recheck a blocked one."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         listing = s.get(Listing, listing_id)
         if listing is None or listing.sublessor_id != sublessor_id:
             return _refuse(s, "resend_listing_approval", "That listing isn't yours.", "Pick your own listing.",
@@ -506,7 +518,7 @@ def resend_listing_approval(listing_id: int, sublessor_id: int) -> Result:
 def simulate_landlord(approval_id: int) -> Result:
     """Apply the landlord's `demo_response` to a pending request (section 10, step 5 decision 5):
     for tests and scenario presets; in the demo the landlord window clicks."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         approval = _pending(s, approval_id, ApproverKind.LANDLORD)
         if approval is None:
             return Result(False, "That approval request doesn't exist.", "Refresh the queue.")
@@ -534,7 +546,7 @@ def _open_matches_on(s: Session, listing_id: int) -> list[Match]:
 def clear_staff_item(item_id: int, staff_user_id: int | None = None) -> Result:
     """Staff found nothing wrong. A cleared listing goes through the landlord check unless the
     landlord already approved it (step 5 decision 4); a cleared message loses its warning."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         item = s.get(StaffItem, item_id)
         if item is None or item.status != StaffItemStatus.OPEN.value:
             return _refuse(s, "clear_staff_item", "That review item is not open.", "Refresh the queue.",
@@ -558,7 +570,7 @@ def clear_staff_item(item_id: int, staff_user_id: int | None = None) -> Result:
 def confirm_fraud(item_id: int, staff_user_id: int | None = None) -> Result:
     """Staff confirmed fraud: a listing is removed and its open matches cancelled (`fraud`); a
     flagged message or like note cancels its match."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         item = s.get(StaffItem, item_id)
         if item is None or item.status != StaffItemStatus.OPEN.value:
             return _refuse(s, "confirm_fraud", "That review item is not open.", "Refresh the queue.",
@@ -580,8 +592,11 @@ def confirm_fraud(item_id: int, staff_user_id: int | None = None) -> Result:
         else:
             swipe = s.get(Swipe, item.ref_id)
             if swipe is not None:
+                # Both people on the flagged swipe: a sublessor's note to one subletter must not
+                # cancel the listing's matches with anyone else.
+                pair = {swipe.from_user_id, swipe.to_user_id}
                 matches = [m for m in _open_matches_on(s, swipe.listing_id)
-                           if swipe.from_user_id in (m.subletter_id, m.sublessor_id)]
+                           if {m.subletter_id, m.sublessor_id} == pair]
         for match in matches:
             if match is not None and match.status not in (MatchStatus.CANCELLED.value, MatchStatus.COMPLETED.value):
                 _cancel_match(s, match, CancelReason.FRAUD, staff_user_id)
@@ -668,7 +683,7 @@ def _record_swipe(s: Session, *, actor: User, listing: Listing, subletter: User,
 def swipe_listing(subletter_id: int, listing_id: int, *, liked: bool, note: str | None = None,
                   target_detail: str | None = None, pass_reason: str | None = None) -> Result:
     """A subletter likes or passes a room (section 11.4). A like by both sides makes a match."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, subletter_id, Role.SUBLETTER)
         listing = s.get(Listing, listing_id)
         if user is None or listing is None:
@@ -686,7 +701,7 @@ def swipe_listing(subletter_id: int, listing_id: int, *, liked: bool, note: str 
 def swipe_subletter(sublessor_id: int, listing_id: int, subletter_id: int, *, liked: bool,
                     note: str | None = None, pass_reason: str | None = None) -> Result:
     """The household (through the sublessor) likes or passes a subletter for one listing."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         user = _user(s, sublessor_id, Role.SUBLESSOR)
         listing = s.get(Listing, listing_id)
         subletter = _user(s, subletter_id, Role.SUBLETTER)
@@ -711,7 +726,7 @@ def _match_for(s: Session, match_id: int, user_id: int) -> Match | None:
 def send_message(match_id: int, sender_id: int, text: str) -> Result:
     """Chat after a match (R-MATCH-01). Off-platform payment requests are flagged, still shown with a
     warning to the recipient, and sent to staff (R-PAY-01, R-FLAG-01)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, sender_id)
         if match is None:
             return _refuse(s, "send_message", "Chat opens only after a match.",
@@ -769,6 +784,17 @@ def _cancel_match(s: Session, match: Match, reason: CancelReason, actor_id: int 
     _log(s, EventKind.MATCH_CANCELLED, actor_id=actor_id, ref=match, reason=reason.value, at=at,
          notify=[match.sublessor_id, match.subletter_id], message=sublessor_text,
          messages={str(match.sublessor_id): sublessor_text, str(match.subletter_id): subletter_text})
+    # R-PAY-01: money still held for a cancelled deal goes back to the subletter (simulated).
+    refunded = list(s.exec(select(Payment).where(Payment.match_id == match.id,
+                                                 Payment.status == PaymentStatus.HELD.value)))
+    for payment in refunded:
+        payment.status = PaymentStatus.RETURNED_TO_SUBLETTER.value
+        s.add(payment)
+    if refunded:
+        _log(s, EventKind.PAYMENTS_REFUNDED, actor_id=actor_id, ref=match, at=at,
+             amount=sum(p.amount for p in refunded), kinds=sorted(p.kind for p in refunded),
+             notify=[match.subletter_id],
+             message="The deal was cancelled: the money held for it was returned to you (simulated).")
     listing = s.get(Listing, match.listing_id)
     if held and listing.status == ListingStatus.ON_HOLD.value:
         listing.status = ListingStatus.LIVE.value
@@ -793,14 +819,6 @@ def _subletter_other_deal(s: Session, match: Match) -> bool:
                   ).first() is not None
 
 
-def _subletter_signed_elsewhere(s: Session, match: Match) -> bool:
-    """R-HOLD-01: the subletter has signed another deal that is still active."""
-    rows = s.exec(select(Match, Agreement).join(Agreement, Agreement.match_id == Match.id).where(
-        Match.subletter_id == match.subletter_id, Match.id != match.id,
-        Match.status.not_in([MatchStatus.CANCELLED.value, MatchStatus.COMPLETED.value])))
-    return any(a.signed_by_subletter_at is not None for _, a in rows)
-
-
 ON_HOLD = ("This room is on hold for another subletter.",
            "It's reserved until that deal completes or is cancelled; we'll keep your match open.")
 ACTIVE_SUBLET = ("You already have an active sublet.", "Finish or cancel it before signing another.")
@@ -822,7 +840,7 @@ def _request_landlord(s: Session, match: Match, actor_id: int | None) -> None:
 
 def propose_sublet(match_id: int, sublessor_id: int) -> Result:
     """The sublessor proposes the sublet; every remaining roommate must approve (R-ROOM-01)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, sublessor_id)
         if match is None or match.sublessor_id != sublessor_id:
             return _refuse(s, "propose_sublet", "Only the sublessor of a match can propose.",
@@ -858,7 +876,7 @@ def propose_sublet(match_id: int, sublessor_id: int) -> Result:
 def roommate_decide(approval_id: int, *, approve: bool, reason: str | None = None) -> Result:
     """One roommate's simulated answer (R-ROOM-01). Any rejection cancels the match; when all
     approve, the landlord is asked (R-TRUST-03)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         approval = _pending(s, approval_id, ApproverKind.ROOMMATE)
         match = s.get(Match, approval.match_id) if approval else None
         if approval is None or match is None:
@@ -909,7 +927,7 @@ def landlord_decide_match(approval_id: int, landlord_user_id: int, *, approve: b
                           reason: str | None = None) -> Result:
     """R-TRUST-03: the landlord approves the specific subletter (room goes on hold, agreement
     created) or rejects with a reason. R-HOLD-01 refuses a second active deal on either side."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         approval = _pending(s, approval_id, ApproverKind.LANDLORD)
         match = s.get(Match, approval.match_id) if approval and approval.match_id else None
         landlord = _landlord_for_user(s, landlord_user_id)
@@ -939,15 +957,22 @@ def landlord_decide_match(approval_id: int, landlord_user_id: int, *, approve: b
                            "Only a live listing can be approved for a subletter.", actor_id=landlord_user_id)
         if _subletter_other_deal(s, match):
             return _refuse(s, "landlord_decide_match", SUBLETTER_BUSY[0], SUBLETTER_BUSY[1], actor_id=landlord_user_id)
-        approval.decision, approval.decided_at = ApprovalDecision.APPROVED.value, now
-        match.status, match.updated_at = MatchStatus.LANDLORD_APPROVED.value, now
-        listing.status = ListingStatus.ON_HOLD.value
         request = s.exec(select(Request).where(Request.subletter_id == match.subletter_id, Request.active == True)  # noqa: E712
                          .order_by(Request.id.desc())).first()
         start = max(listing.start_date, request.start_date) if request else listing.start_date
         end = min(listing.end_date, request.end_date) if request else listing.end_date
-        if end < start:
-            start, end = listing.start_date, listing.end_date
+        if request is not None:
+            asked = (request.end_date - request.start_date).days + 1
+            if end < start or ((end - start).days + 1) / asked < config.MIN_OVERLAP_FRAC:
+                # The subletter changed their request after matching (section 11.1's overlap rule):
+                # refuse before anything changes rather than sign for dates they no longer want.
+                return _refuse(s, "landlord_decide_match",
+                               "The subletter's current dates no longer fit this room.",
+                               "Reject with a reason, or wait until the subletter updates their request.",
+                               actor_id=landlord_user_id, match_id=match.id)
+        approval.decision, approval.decided_at = ApprovalDecision.APPROVED.value, now
+        match.status, match.updated_at = MatchStatus.LANDLORD_APPROVED.value, now
+        listing.status = ListingStatus.ON_HOLD.value
         agreement = Agreement(match_id=match.id, rent=listing.rent, deposit=config.DEPOSIT_MONTHS * listing.rent,
                               fee=config.FEE_USD, start_date=start, end_date=end,
                               address=fictional_address(match.id, listing.neighborhood, listing.zip),
@@ -966,7 +991,7 @@ def landlord_decide_match(approval_id: int, landlord_user_id: int, *, approve: b
 def sign_agreement(match_id: int, user_id: int) -> Result:
     """Both sides sign after landlord approval. A subletter can't sign a second active sublet
     (R-HOLD-01)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, user_id)
         agreement = s.get(Agreement, match_id) if match else None
         if match is None or agreement is None:
@@ -976,7 +1001,7 @@ def sign_agreement(match_id: int, user_id: int) -> Result:
             return _refuse(s, "sign_agreement", f"This deal is {match.status.replace('_', ' ')}.",
                            "Only an agreement waiting for signatures can be signed.", actor_id=user_id)
         is_subletter = user_id == match.subletter_id
-        if is_subletter and _subletter_signed_elsewhere(s, match):
+        if is_subletter and _subletter_other_deal(s, match):  # landlord-approved or later, signed or not
             return _refuse(s, "sign_agreement", ACTIVE_SUBLET[0], ACTIVE_SUBLET[1], actor_id=user_id, match_id=match.id)
         now = clock.now(s)
         if is_subletter:
@@ -984,6 +1009,8 @@ def sign_agreement(match_id: int, user_id: int) -> Result:
         else:
             agreement.signed_by_sublessor_at = agreement.signed_by_sublessor_at or now
         s.add(agreement)
+        s.flush()
+        s.refresh(agreement)  # the write lock serializes signers; re-read the other side's signature
         _log(s, EventKind.AGREEMENT_SIGNED_BY, actor_id=user_id, ref=match, side="subletter" if is_subletter else "sublessor")
         if agreement.signed_by_subletter_at and agreement.signed_by_sublessor_at:
             match.status, match.updated_at = MatchStatus.SIGNED.value, now
@@ -996,7 +1023,7 @@ def sign_agreement(match_id: int, user_id: int) -> Result:
 
 def pay(match_id: int, subletter_id: int) -> Result:
     """Simulated payment: first month + deposit are held on the platform (R-PAY-01)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, subletter_id)
         if match is None or match.subletter_id != subletter_id:
             return _refuse(s, "pay", "Only the subletter of this deal pays.", "Open your own deal.", actor_id=subletter_id)
@@ -1017,7 +1044,7 @@ def pay(match_id: int, subletter_id: int) -> Result:
 
 def confirm_move_in(match_id: int, subletter_id: int) -> Result:
     """Move-in confirmed: the first month goes to the sublessor and the flat fee is charged."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, subletter_id)
         if match is None or match.subletter_id != subletter_id:
             return _refuse(s, "confirm_move_in", "Only the subletter confirms move-in.", "Open your own deal.",
@@ -1043,7 +1070,7 @@ def confirm_move_in(match_id: int, subletter_id: int) -> Result:
 
 def room_checked(match_id: int, sublessor_id: int) -> Result:
     """Move-out check passed: the deposit goes back to the subletter and the deal completes."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, sublessor_id)
         if match is None or match.sublessor_id != sublessor_id:
             return _refuse(s, "room_checked", "Only the sublessor checks the room.", "Open your own deal.",
@@ -1065,7 +1092,7 @@ def room_checked(match_id: int, sublessor_id: int) -> Result:
 
 def record_outcome(match_id: int, user_id: int, *, worked_out: bool) -> Result:
     """The "Did it work out?" answer, once per side, after move-in."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, user_id)
         if match is None or match.status not in (MatchStatus.MOVED_IN.value, MatchStatus.COMPLETED.value):
             return _refuse(s, "record_outcome", "You can answer after move-in.", "Come back after move-in.",
@@ -1081,7 +1108,7 @@ def record_outcome(match_id: int, user_id: int, *, worked_out: bool) -> Result:
 
 def withdraw(match_id: int, user_id: int) -> Result:
     """Either side cancels a deal before signing (`withdrawn`); a held room goes live again."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         match = _match_for(s, match_id, user_id)
         before_signing = {MatchStatus.MATCHED.value, MatchStatus.PROPOSED.value, MatchStatus.ROOMMATES_APPROVED.value,
                           MatchStatus.LANDLORD_PENDING.value, MatchStatus.LANDLORD_APPROVED.value}
@@ -1136,14 +1163,14 @@ def _process_due(s: Session) -> dict[str, int]:
 def process_due() -> Result:
     """Send due reminders (48 h) and expire due requests (72 h), stamped at their due times.
     Idempotent: views can call it on every refresh."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         counts = _process_due(s)
         return Result(True, f"{counts['reminded']} reminders, {counts['expired']} expired.", data=counts)
 
 
 def advance_clock(*, days: float = 0, hours: float = 0, actor_id: int | None = None) -> Result:
     """Demo Control: move the clock forward, then run the reminders and timeouts that fell due."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         if days <= 0 and hours <= 0:
             return _refuse(s, "advance_clock", "The demo clock only moves forward.", "Pick a positive amount.",
                            actor_id=actor_id)
@@ -1154,7 +1181,7 @@ def advance_clock(*, days: float = 0, hours: float = 0, actor_id: int | None = N
 
 def set_clock(when: datetime, *, actor_id: int | None = None) -> Result:
     """Demo Control: jump to a moment (move-in day, move-out day), then run what fell due."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         if when < clock.now(s):
             return _refuse(s, "set_clock", "The demo clock only moves forward.", "Load a scenario to start over.",
                            actor_id=actor_id)
@@ -1168,7 +1195,7 @@ def set_clock(when: datetime, *, actor_id: int | None = None) -> Result:
 
 def set_model_mode(mode: ModelMode | str, actor_id: int | None = None) -> Result:
     """Ranking mode switch (R-ML-01). The deck shows the mode that actually ranks it."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         try:
             mode = ModelMode(mode)
         except ValueError:
@@ -1180,7 +1207,7 @@ def set_model_mode(mode: ModelMode | str, actor_id: int | None = None) -> Result
 
 def set_force_fail(on: bool, actor_id: int | None = None) -> Result:
     """Demo Control: force the school-email check to fail (section 10)."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         db.set_setting(s, SettingKey.FORCE_FAIL_STUDENT_CHECK, "true" if on else "false")
         _log(s, EventKind.FORCE_FAIL_SET, actor_id=actor_id, on=bool(on))
         return Result(True, "Student check will fail." if on else "Student check back to normal.")
@@ -1189,7 +1216,7 @@ def set_force_fail(on: bool, actor_id: int | None = None) -> Result:
 def save_contrast_pair(subletter_id: int, actor_id: int | None = None) -> Result:
     """Section 11.6: pick A and B for the audience profile, save them, and point the sublessor and
     landlord windows at A's people."""
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         pair = matching.pick_contrast_pair(subletter_id, session=s)
         if pair is None:
             return _refuse(s, "save_contrast_pair", "Not enough eligible rooms for this profile to compare.",
@@ -1209,7 +1236,7 @@ def remember_top_pick(kind: str, owner_id: int, target_id: int) -> Result:
     """Keep today's top pick fixed for the rest of the demo day (step 5 decision 7)."""
     if kind not in ("subletter", "listing"):
         return Result(False, "Unknown top-pick owner.", "Use 'subletter' or 'listing'.")
-    with db.session_scope() as s:
+    with db.session_scope(write=True) as s:
         key = config.TOP_PICK_SETTING.format(kind=kind, id=owner_id)
         today = clock.now(s).date().isoformat()
         raw = db.get_setting(s, key) or ""
