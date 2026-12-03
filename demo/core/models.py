@@ -117,6 +117,7 @@ class PaymentStatus(StrEnum):
 class StaffItemKind(StrEnum):
     LISTING_FLAG = "listing_flag"
     MESSAGE_FLAG = "message_flag"
+    NOTE_FLAG = "note_flag"  # a like note asking for off-platform payment; ref_id = swipe.id
 
 
 class StaffItemStatus(StrEnum):
@@ -444,7 +445,7 @@ class StaffItem(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     kind: str
-    ref_id: int  # listing.id or message.id, depending on kind
+    ref_id: int  # listing.id, message.id or swipe.id, depending on kind
     reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     status: str = Field(default=StaffItemStatus.OPEN.value, index=True)
 
