@@ -56,13 +56,14 @@ def world(db, tmp_path, monkeypatch):
 
 @pytest.fixture
 def pool(db, generated, monkeypatch):
-    """The real generated pool loaded into a fresh database (tests/pool_loader.py), with the
-    generated training swipes as CF history. Skips without the frozen snapshot."""
-    import pool_loader
+    """The real generated pool loaded into a fresh database by the seed's own loader
+    (seed/population.py, section 15.2), with the generated training swipes as CF history.
+    Skips without the frozen snapshot."""
+    from seed import population
 
     data_dir, _ = generated
     monkeypatch.setattr(config, "ML_DATA_DIR", data_dir)
-    return pool_loader.load_pool(data_dir)
+    return population.load_population(data_dir=data_dir)
 
 
 @pytest.fixture(scope="session")

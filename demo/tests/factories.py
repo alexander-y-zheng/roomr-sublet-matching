@@ -1,7 +1,7 @@
 """Hand-made test worlds, built through core/services.py so every row comes with its events.
 
 The people echo the section 15.1 cast (Maya, Leo, Jordan...), but this is test data, not the seed
-(step 6 builds seed/cast.py). Comparables are a small fixed table, so the price check does not
+(the presets use seed/cast.py). Comparables are a small fixed table, so the price check does not
 need the frozen snapshot, and CF starts with no training swipes.
 """
 
