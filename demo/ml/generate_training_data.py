@@ -10,7 +10,8 @@ byte-identical run to run):
    team decision 3a). The generator also picks the ~15 rooms section 15.2 shows as not live.
 2. Coverage: every period x budget step must have MIN_ELIGIBLE eligible live rooms; synthetic
    top-ups are added only if it fails.
-3. Households (one per room), seeded from the scraped stated preferences.
+3. Households (one per room), seeded from the scraped stated preferences; then each period x
+   price band gets a few smoking-and-pets-friendly households (step 5 option (a)).
 4. About 300 subletters with requests, answers and hidden preferences.
 5. Swipes: each subletter sees up to 30 eligible rooms in random order; each household reviews
    the subletters who liked it plus a few others.
@@ -437,8 +438,31 @@ def add_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
             "household_bedtime": answers["bedtime"], "household_cleanliness": answers["cleanliness"],
             "household_guests": answers["guests"], "household_noise": answers["noise"],
             "household_smoking_ok": smoking_ok, "household_pets_ok": pets_ok,
+            # not written to the CSV: may ensure_smoking_pets_households change this household?
+            "_smoking_pets_open": not _stated(row["_pref_no_smoking"]) and row["_pets_text"] != "not_allowed",
         })
     return pd.DataFrame(out), dict(stated)
+
+
+def ensure_smoking_pets_households(pool: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Give each co-op period x price band at least SMOKING_PETS_HOUSEHOLDS_PER_BAND live rooms
+    whose household allows both smoking and pets (step 5 option (a), section 16.3). Only drawn
+    households change: never one whose scrape states "no smoking" or "no pets". Returns the pool
+    and how many households changed per period."""
+    rng = rng_for("smoking_pets_households")
+    pool = pool.copy()
+    changed: Counter[str] = Counter()
+    live = pool[pool["demo_status"] == "live"]
+    for (period, band), rows in sorted(live.groupby([live["period"], live["rent"].map(price_band)])):
+        both = rows["household_smoking_ok"] & rows["household_pets_ok"]
+        need = gc.SMOKING_PETS_HOUSEHOLDS_PER_BAND - int(both.sum())
+        options = rows.index[~both & rows["_smoking_pets_open"]].tolist()
+        if need <= 0 or not options:
+            continue
+        picked = rng.choice(options, size=min(need, len(options)), replace=False)
+        pool.loc[picked, ["household_smoking_ok", "household_pets_ok"]] = True
+        changed[period] += len(picked)
+    return pool, dict(changed)
 
 
 def unit_bedrooms(row: Mapping[str, Any]) -> int | None:
@@ -753,6 +777,7 @@ class Report:
     coverage: dict[tuple[str, int], int]
     room_clusters: dict[int, tuple[str, str]]  # pool_id -> (cluster, how it was assigned)
     stated: dict[str, int]
+    smoking_pets: dict[str, int]  # period -> households changed by ensure_smoking_pets_households
     price_low_kept: dict[str, int]
     swipes: pd.DataFrame
     outcomes: pd.DataFrame
@@ -773,6 +798,7 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
     pool, top_ups = top_up(pool, cands)
     pool["sublessor_id"] = config.N_TRAINING_SUBLETTERS + pool["pool_id"]
     pool, stated = add_households(pool)
+    pool, smoking_pets = ensure_smoking_pets_households(pool)
     pool["generated_description"] = [describe(r) for r in pool.to_dict("records")]
     pool["synthetic"] = True
 
@@ -814,7 +840,7 @@ def generate(out_dir: Path | None = None, card_path: Path | None = None) -> Repo
 
     report = Report(
         counts=counts, failed_targets=selection.failed_targets, top_ups=top_ups, pool=pool,
-        coverage=coverage_counts(pool), room_clusters=room_clusters, stated=stated,
+        coverage=coverage_counts(pool), room_clusters=room_clusters, stated=stated, smoking_pets=smoking_pets,
         price_low_kept=dict(price_low_kept), swipes=sim.swipes, outcomes=sim.outcomes,
         personas={u["user_id"]: h.persona for u, h in zip(users, hidden)},
         cards=sim.cards_per_subletter, users=user_frame,
@@ -968,6 +994,18 @@ def data_card(report: Report) -> str:
         "on offer, not the unit. Those rooms are described as \"Private room in a shared apartment\"",
         f"({sum(1 for r in report.pool.to_dict('records') if unit_bedrooms(r) is None)} rooms). Names are fictional first names (Faker, seeded).",
         "",
+        f"**Smoking-and-pets-friendly households** (team decision, step 5 option (a)). After the draws, each",
+        f"period x price band (<= ${config.POOL_LOW_PRICE_MAX:,}, ${lo_hi_label()}, above) gets at least "
+        f"{gc.SMOKING_PETS_HOUSEHOLDS_PER_BAND} live rooms",
+        "whose household allows both smoking and pets, so a smoker or pet owner on the live form still has a",
+        "strong match (section 16.3). Only drawn households change, never one whose scrape states \"no",
+        "smoking\" or \"no pets\". Households changed: "
+        + "; ".join(f"{label[p]}: {report.smoking_pets.get(p, 0)}" for p in PERIOD_KEYS) + ". In the pool: "
+        f"{int(report.pool['household_smoking_ok'].sum())} households allow smoking, "
+        f"{int(report.pool['household_pets_ok'].sum())} allow pets, "
+        f"{int((report.pool['household_smoking_ok'] & report.pool['household_pets_ok']).sum())} allow both "
+        f"(of {len(report.pool)}).",
+        "",
         "## Users (`ml/data/users.csv`)",
         "",
         f"- {config.N_TRAINING_SUBLETTERS} subletters and {len(report.pool)} sublessors (one per room). All verified.",
@@ -1074,6 +1112,10 @@ def print_report(report: Report) -> None:
     print(f"Household swipes {s['household_swipes']}, like rate {s['household_like_rate']:.3f}")
     print(f"Mutual likes {s['mutual_likes']}, worked out {s['worked_out_rate']:.3f}; notes {s['notes']}")
     print(f"Subletters with < 30 cards: {s['subletters_under_30']} (none: {s['subletters_no_cards']})")
+    pool = report.pool
+    print("Smoking-and-pets households changed:", report.smoking_pets,
+          f" smoking_ok {int(pool['household_smoking_ok'].sum())}, pets_ok {int(pool['household_pets_ok'].sum())},"
+          f" both {int((pool['household_smoking_ok'] & pool['household_pets_ok']).sum())} of {len(pool)}")
 
 
 def main(argv: list[str] | None = None) -> None:

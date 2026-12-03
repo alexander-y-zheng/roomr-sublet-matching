@@ -76,6 +76,12 @@ more; otherwise 1 or 2 (equal odds), because a scraped private room's `beds` is 
 on offer, not the unit. Those rooms are described as "Private room in a shared apartment"
 (163 rooms). Names are fictional first names (Faker, seeded).
 
+**Smoking-and-pets-friendly households** (team decision, step 5 option (a)). After the draws, each
+period x price band (<= $1,000, $1,000-1,400, above) gets at least 3 live rooms
+whose household allows both smoking and pets, so a smoker or pet owner on the live form still has a
+strong match (section 16.3). Only drawn households change, never one whose scrape states "no
+smoking" or "no pets". Households changed: Jan 4 to Jun 26, 2027: 9; May 10 to Aug 20, 2027: 7; Jul 6 to Dec 18, 2027: 8. In the pool: 36 households allow smoking, 77 allow pets, 28 allow both (of 200).
+
 ## Users (`ml/data/users.csv`)
 
 - 300 subletters and 200 sublessors (one per room). All verified.
@@ -102,9 +108,9 @@ subletter the same way. Values below are what the generator used.
 
 | Persona | Share | Commute weight | Price weight | Habit weight | Like rate |
 |---|---|---|---|---|---|
-| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 36.7% |
-| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 43.2% |
-| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 26.0% |
+| commute_focused | 35% | 2.0 | 1.0 | 0.8 | 34.5% |
+| budget_focused | 35% | 1.0 | 2.0 | 0.8 | 37.6% |
+| lifestyle_focused | 30% | 0.8 | 1.0 | 2.0 | 23.0% |
 
 - Per person: each persona weight x lognormal(0, 0.2); pickiness ~ N(0, 0.5).
 - **Commute**: flat up to a personal tolerance T ~ Uniform(20, 40) min, then
@@ -159,9 +165,9 @@ subletter the same way. Values below are what the generator used.
 
 - Each subletter sees up to 30 rooms that pass `core.eligibility.check_eligibility`, in random
   order (not ranked). 39 subletters had fewer than 30 eligible rooms; 0 had none.
-- **Subletter swipes: 8,475**, like rate 36.1%; 799 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
-- **Household swipes: 3,642**, like rate 47.0%. Each household reviews every
+- **Subletter swipes: 8,475**, like rate 32.5%; 742 likes carry a note (templates only; commute_focused 25%, budget_focused 25%, lifestyle_focused 35%).
+- **Household swipes: 3,338**, like rate 46.6%. Each household reviews every
   subletter who liked its room plus 3 eligible subletters who did not.
-- **Mutual likes: 1,509**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
-  77.6% worked out.
+- **Mutual likes: 1,330**. Outcomes: `worked_out` ~ Bernoulli(sigmoid(-1.0 + 3.0 x habit_match));
+  76.4% worked out.
 - `seq` is each person's swipe order (the learning curve in section 12.5 reveals the first k).

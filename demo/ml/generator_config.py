@@ -32,6 +32,12 @@ HOUSEHOLD_ANSWER_WEIGHTS: dict[str, dict[str, float]] = {
 }
 HOUSEHOLD_SMOKING_OK_P = 0.10
 HOUSEHOLD_PETS_OK_P = 0.30
+# Smoking-and-pets-friendly households (team decision, step 5 option (a), 2026-12-03): after the
+# draws above, each co-op period x price band (<= $1,000, $1,000-1,400, above) gets at least this
+# many live rooms whose household allows both smoking and pets, so a smoker or pet owner on the
+# live form still has a strong match (section 16.3). Only households whose scrape states neither
+# "no smoking" nor "no pets" are changed, picked with the seed.
+SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3
 # Roommates staying. A scraped private room's `beds` is usually the room on offer, not the unit
 # (Craigslist "1BR" room posts), so beds - 1 is used only when beds >= 2 (clipped to
 # MAX_ROOMMATES); when beds is 0, 1 or blank the apartment is "shared" and the count is drawn.
