@@ -561,3 +561,63 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   6. Merge PR #4 before this branch; recreate `demo.db` at step 6 (new `note_flag` constraint).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: contrast gap, option (a)
+- Prompt (summary): "go with option (a), more smoking and pets households."
+- What was built or changed (files):
+  - `ml/generator_config.py`: `SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3`.
+  - `ml/generate_training_data.py`: `ensure_smoking_pets_households` runs after the household
+    draws. Each period x price band (<= $1,000, $1,000–1,400, above) gets at least 3 live rooms
+    whose household allows both smoking and pets. Only drawn households change, never one whose
+    scrape states "no smoking" or "no pets", picked with its own seeded stream, so no other draw
+    shifts. The data card and the printed report say how many changed.
+  - Data regenerated (24 households changed: spring 9, summer 7, fall 8; now 36 of 200 allow
+    smoking, 77 pets, 28 both) and models retrained (`models/`, `ml/DATA_CARD.md`).
+  - `CLAUDE.md`: sections 12.2 step 2, 12.3, 12.5, 16.3, 17 and 22.
+  - `tests/test_live.py`: the strict xfail's reason now gives the new count.
+- How it was chosen (all in memory with the step 4 models, before changing the generator):
+  - Raising the draw rates (smoking OK 10% -> 20–30%, pets OK 30% -> 45–60%) left 6–25 failing
+    cells and one default-grid cell at 0.286. Random draws rarely land on the rooms that are
+    otherwise good fits at low budgets.
+  - Making every household smoking-and-pets-OK broke the default grid (223 failures), because
+    non-smokers then conflict everywhere.
+  - A quota per period x price band of 2–5 left 3–9 failures, with no gain past 3. K = 3 was
+    chosen as the smallest that worked in every trial. The generator's own seed was used as is,
+    not picked to pass the test.
+- Rule or threshold changes: no threshold changed (`CONTRAST_MIN_GAP` is still 0.30). Pool rooms,
+  dates and prices are unchanged; only 24 drawn household answers changed.
+- Tests run and results: `pytest -q`: 240 passed, 1 xfailed (strict).
+  - Model card after retraining: content AUC 0.853, hybrid after 10 swipes 0.842. Learning curve
+    at k = 10: hybrid 0.658 vs. content 0.669, paired difference -0.011 ± 0.017 se (non-inferiority
+    holds). Household AUC: LightGBM 0.745, logistic 0.754 (1,609 fit rows). Smoking conflict
+    learned -1.96 (was -1.6), pets conflict -3.87 (was -4.2).
+  - TC_LIVE_01: eligibility passes in all 950 cells (minimum 12 eligible rooms). Default-answer
+    grid gaps all pass, but the smallest is now 0.308 (was 0.354). **Random habit cells under
+    0.30: 7 of 200 (was 29)**, all at $1,150 or less, 6 in spring:
+    - spring $1,000 Waltham 0.197 (outside only, no pet, wants a private bath);
+    - summer $1,000 Davis 0.254 (outside only, pet);
+    - spring $1,050 Kendall 0.261 (smoker, no pet);
+    - spring $1,050 Longwood 0.271 (smoker, no pet);
+    - spring $1,000 Fenway 0.277 (smoker, pet);
+    - spring $1,150 Seaport 0.291 (non-smoker, no pet);
+    - spring $1,000 Back Bay 0.292 (smoker, pet).
+  - The best room in these cells scores 0.28–0.38. Spring's low-price rooms keep their real dates
+    (several cover only 79–85% of the period), and the rooms are far from these work areas.
+  - L5 unchanged: re-ordered after 8 of 8 swipes, first CF reason at swipe 3 in every period.
+    Re-score median 56 ms, max 104 ms.
+  - TC_LIVE_02 example: "A: Ellen, 71% · B: Roger, 20%"; A ranks 1 of 15, B ranks 9 of 13.
+- What broke and how it was fixed: the data card first printed the counts as "…2027 9"; it now
+  reads "Jan 4 to Jun 26, 2027: 9".
+- Open questions for the team:
+  1. **The 7 remaining cells (decision F):** more of option (a) won't fix them; they are
+     low-budget spring rooms that fit poorly. Options:
+     - (i) accept them: the picker already returns the widest pair with a warning, and the
+       driver can rehearse with a budget above $1,150;
+     - (ii) let the generator re-date a few spring low-price rooms to cover the full period;
+     - (iii) a synthetic top-up of a few low-price spring rooms (section 12.2 allows top-ups only
+       for the coverage test, which this is);
+     - (iv) set the live form's budget floor above $1,150.
+  2. The default grid's smallest gap is now 0.308, close to the bound. Any later pool or model
+     change could push it under.
+- Steering (team writes this):
+- Verification (team writes this):

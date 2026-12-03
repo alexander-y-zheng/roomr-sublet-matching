@@ -555,6 +555,11 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    Mapping: `pref_quiet` -> `noise = quiet`; `pref_clean` -> `cleanliness = very_tidy`;
    `pref_no_smoking` -> `smoking_ok = no`; `pref_no_parties` -> `guests = rarely`;
    `pets_text` `allowed` / `not_allowed` -> `pets_ok` / `no_pets`.
+   Then each co-op period x price band (<= $1,000, $1,000–1,400, above) gets at least
+   `SMOKING_PETS_HOUSEHOLDS_PER_BAND = 3` live rooms whose household allows both smoking and pets,
+   changing only drawn households (never one whose scrape states no smoking or no pets), so a
+   smoker or pet owner on the live form still has a strong match (section 16.3; step 5 option (a),
+   2026-12-03). In the snapshot this changes 24 households: 36 of 200 allow smoking, 77 pets, 28 both.
 3. **Subletters (about 300):** periods from `CO_OP_PERIODS` with a few days of jitter; budgets
    around the rent distribution; weighted work areas; answers from the same distributions.
 4. **Hidden preferences** (in `ml/generator_config.py`, realistic and non-linear, so trees and
@@ -597,8 +602,8 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `note_present`; -1 for `price_ratio`, `commute_min`, `cleanliness_diff`, `guests_diff`,
   `noise_diff`, `smoking_conflict`, `pets_conflict`.
 - Also train logistic regression on the same features as a **baseline** for the model card.
-  Model B stays LightGBM even though logistic regression edges it on household AUC at step 4
-  (0.749 vs. 0.737, within noise on 1,810 fit rows): LightGBM keeps the monotone constraints and
+  Model B stays LightGBM even though logistic regression edges it on household AUC (step 4:
+  0.749 vs. 0.737 on 1,810 fit rows; after option (a): 0.754 vs. 0.745 on 1,609, within noise): LightGBM keeps the monotone constraints and
   the per-card contributions the reasons need (step 5 decision 2, 2026-12-02). Logistic
   regression stays a baseline and never ranks.
 - Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
@@ -626,7 +631,8 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   depends on how much CF adds beyond what content already knows. On the step 4 data it does not:
   hybrid stays within noise of content-only (k = 10: 0.665 vs. 0.669, paired difference
   -0.004 ± 0.015 se), and the team accepted that result as it is (step 5 decision 1,
-  2026-12-02). The model card reports the curve as it comes out; never claim that hybrid ranks
+  2026-12-02). After the option (a) households (section 12.2 step 2) it is 0.658 vs. 0.669,
+  -0.011 ± 0.017 se: still within the non-inferiority bound. The model card reports the curve as it comes out; never claim that hybrid ranks
   better than content. Do not tune the generator or the hidden preferences to change the shape.
 - Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
   the curve, LightGBM feature importance. Print (do not save to the app) a comparison of learned
@@ -851,7 +857,8 @@ and for 200 random combinations of habit answers (fixed seed; each drawn with a 
 budget step, work area and live-form needs, step 5 decision 8, since the full cross would be 150,000
 cells): at least `MIN_ELIGIBLE = 8` eligible live listings, and a contrast pair with a gap of at
 least `CONTRAST_MIN_GAP`. Scored with no swipe history (w = 0), as a fresh live profile is.
-This is a test (`test_TC_LIVE_01_coverage`). If it fails, fix the listings pool, not the test.
+This is a test (`test_TC_LIVE_01_coverage`, with the random-habit gap half in
+`test_TC_LIVE_01_coverage_random_habits`). If it fails, fix the listings pool, not the test.
 
 ## 17. Tests (`demo/tests/`, pytest)
 
@@ -865,7 +872,8 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_TC_EXPL_02_watchouts_are_true` | every watch-out matches a real negative fact |
 | `test_TC_CF_01_weight` | `w = 0` at 0 swipes, rises with swipes, and is 0 for a listing with no history |
 | `test_TC_CF_02_reranks` | after liking 3 rooms in one neighborhood cluster, similar rooms move up the deck |
-| `test_TC_LIVE_01_coverage` | section 16.3 |
+| `test_TC_LIVE_01_coverage` | section 16.3: eligible rooms in every cell, contrast gap on the default-answer grid |
+| `test_TC_LIVE_01_coverage_random_habits` | section 16.3: contrast gap for the 200 random habit combinations |
 | `test_TC_LIVE_02_contrast_pair` | picker returns two eligible listings, A above B, gap rule respected |
 | `test_TC_FLOW_01_happy_path` | `MAIN` flow reaches `completed` and writes the expected events |
 | `test_RT_TRUST_01_student_check` | non-.edu fails; third failure locks |
@@ -1068,4 +1076,12 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   (run in Claude for Word; as of 2026-12-01 the spec still said logistic regression and had no
   R-ML-03). Until the team confirms it has been run, treat this file as the source of
   truth wherever the two disagree.
+- Decided 2026-12-03 (team answer to the step 5 contrast-gap result, option (a)): the generator
+  gives each period x price band at least 3 live smoking-and-pets-friendly households, changing
+  only drawn households (section 12.2 step 2, `SMOKING_PETS_HOUSEHOLDS_PER_BAND`). Data regenerated
+  and models retrained; the step 4 decisions still hold (section 12.5). Random-habit cells under
+  `CONTRAST_MIN_GAP`: 29 -> 7 of 200, all at $1,150 or less, 6 in spring, 2 with no smoking or pet
+  answer at all; `CONTRAST_MIN_GAP` unchanged. The 7 are open for the team (`demo/TRACE.md`).
+  Spec sheet: B2 Synthetic Data may add one line (households are partly drawn, with a minimum of
+  smoking-and-pets-friendly ones); otherwise below its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
