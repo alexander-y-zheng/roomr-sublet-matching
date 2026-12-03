@@ -1,10 +1,10 @@
 {
  "cf": {
   "calibration": {
-   "a": 2.064672,
-   "b": -0.762076
+   "a": 2.197191,
+   "b": -0.786292
   },
-  "calibration_rows": 13239,
+  "calibration_rows": 13566,
   "cf_k": 10,
   "pass_weight": 0.5,
   "shrink": 5
@@ -14,8 +14,8 @@
    "label": "Random order",
    "method": "random",
    "precision_at_5": {
-    "mean": 0.187713,
-    "se": 0.017432
+    "mean": 0.193021,
+    "se": 0.018601
    },
    "roc_auc": 0.5
   },
@@ -23,133 +23,133 @@
    "label": "Rule score",
    "method": "rule",
    "precision_at_5": {
-    "mean": 0.301818,
-    "se": 0.030649
+    "mean": 0.303448,
+    "se": 0.036229
    },
-   "roc_auc": 0.720157
+   "roc_auc": 0.709857
   },
   {
    "label": "Logistic regression",
    "method": "logistic",
    "precision_at_5": {
-    "mean": 0.389091,
-    "se": 0.037576
+    "mean": 0.406897,
+    "se": 0.037452
    },
-   "roc_auc": 0.852532
+   "roc_auc": 0.875423
   },
   {
    "label": "LightGBM content",
    "method": "lightgbm",
    "precision_at_5": {
-    "mean": 0.385455,
-    "se": 0.037373
+    "mean": 0.389655,
+    "se": 0.03695
    },
-   "roc_auc": 0.853266
+   "roc_auc": 0.873705
   },
   {
    "label": "Hybrid after 10 swipes",
    "method": "hybrid",
    "precision_at_5": {
-    "mean": 0.385455,
-    "se": 0.037011
+    "mean": 0.403448,
+    "se": 0.036973
    },
-   "roc_auc": 0.841994
+   "roc_auc": 0.870155
   }
  ],
  "data_note": "All training data is synthetic (ml/DATA_CARD.md). Room facts are real, from the frozen scrape snapshot; sublessors, households, subletters, swipes and outcomes are generated. Most summer and all fall pool rooms have adjusted dates (dates_adjusted=True).",
  "data_source": "synthetic",
  "evaluation": {
   "candidates": "Each held-out subletter's cards from swipe 16 on, for held-out subletters with at least 20 swipes. Every method ranks the same cards; CF similarities come from training subletters only and a user's history is their first k swipes by seq. Household scores use note_present = 0.",
-  "cards": 816,
+  "cards": 853,
   "precision_at": 5,
-  "users": 55
+  "users": 58
  },
  "feature_importance": {
   "content_a": {
-   "bedtime_match": 0.023445,
-   "cleanliness_diff": 0.027564,
-   "commute_min": 0.280973,
-   "coverage_frac": 0.020296,
-   "date_overlap_frac": 0.02482,
-   "furnished_match": 0.086576,
-   "guests_diff": 0.008194,
-   "laundry_in_unit": 7e-05,
-   "noise_diff": 0.024814,
-   "pets_conflict": 0.150017,
-   "price_ratio": 0.132192,
-   "private_bath_match": 0.011629,
-   "smoking_conflict": 0.20941
+   "bedtime_match": 0.018265,
+   "cleanliness_diff": 0.029173,
+   "commute_min": 0.274535,
+   "coverage_frac": 0.021816,
+   "date_overlap_frac": 0.031011,
+   "furnished_match": 0.084303,
+   "guests_diff": 0.01274,
+   "laundry_in_unit": 0.004065,
+   "noise_diff": 0.018361,
+   "pets_conflict": 0.137456,
+   "price_ratio": 0.149638,
+   "private_bath_match": 0.017077,
+   "smoking_conflict": 0.20156
   },
   "content_b": {
-   "bedtime_match": 0.149014,
-   "cleanliness_diff": 0.224459,
-   "commute_min": 0.021638,
-   "coverage_frac": 0.225802,
-   "date_overlap_frac": 0.015905,
-   "furnished_match": 0.005615,
-   "guests_diff": 0.045936,
-   "laundry_in_unit": 0.011219,
-   "noise_diff": 0.157963,
-   "note_present": 0.08781,
-   "pets_conflict": 0.01148,
-   "price_ratio": 0.017761,
-   "private_bath_match": 0.003098,
-   "smoking_conflict": 0.022301
+   "bedtime_match": 0.097597,
+   "cleanliness_diff": 0.242169,
+   "commute_min": 0.028253,
+   "coverage_frac": 0.186795,
+   "date_overlap_frac": 0.009427,
+   "furnished_match": 9e-06,
+   "guests_diff": 0.071721,
+   "laundry_in_unit": 0.0,
+   "noise_diff": 0.222867,
+   "note_present": 0.070019,
+   "pets_conflict": 0.0,
+   "price_ratio": 0.0433,
+   "private_bath_match": 0.002869,
+   "smoking_conflict": 0.024974
   }
  },
  "learning_curve": {
   "cf_only": [
    {
-    "mean": 0.363636,
-    "se": 0.036732
+    "mean": 0.372414,
+    "se": 0.035625
    },
    {
-    "mean": 0.461818,
-    "se": 0.039482
+    "mean": 0.510345,
+    "se": 0.039098
    },
    {
-    "mean": 0.498182,
-    "se": 0.038094
+    "mean": 0.537931,
+    "se": 0.040626
    },
    {
-    "mean": 0.534545,
-    "se": 0.037803
+    "mean": 0.572414,
+    "se": 0.042729
    }
   ],
   "content": [
    {
-    "mean": 0.669091,
-    "se": 0.037861
+    "mean": 0.651724,
+    "se": 0.041321
    },
    {
-    "mean": 0.669091,
-    "se": 0.037861
+    "mean": 0.651724,
+    "se": 0.041321
    },
    {
-    "mean": 0.669091,
-    "se": 0.037861
+    "mean": 0.651724,
+    "se": 0.041321
    },
    {
-    "mean": 0.669091,
-    "se": 0.037861
+    "mean": 0.651724,
+    "se": 0.041321
    }
   ],
   "hybrid": [
    {
-    "mean": 0.669091,
-    "se": 0.037861
+    "mean": 0.651724,
+    "se": 0.041321
    },
    {
-    "mean": 0.650909,
-    "se": 0.038215
+    "mean": 0.634483,
+    "se": 0.040307
    },
    {
-    "mean": 0.658182,
-    "se": 0.039754
+    "mean": 0.641379,
+    "se": 0.041086
    },
    {
-    "mean": 0.647273,
-    "se": 0.039513
+    "mean": 0.644828,
+    "se": 0.04117
    }
   ],
   "hybrid_minus_content": [
@@ -158,16 +158,16 @@
     "se": 0.0
    },
    {
-    "mean": -0.018182,
-    "se": 0.011917
+    "mean": -0.017241,
+    "se": 0.011308
    },
    {
-    "mean": -0.010909,
-    "se": 0.016752
+    "mean": -0.010345,
+    "se": 0.010345
    },
    {
-    "mean": -0.021818,
-    "se": 0.015284
+    "mean": -0.006897,
+    "se": 0.014729
    }
   ],
   "k": [
@@ -178,20 +178,20 @@
   ],
   "random": [
    {
-    "mean": 0.361653,
-    "se": 0.024414
+    "mean": 0.376806,
+    "se": 0.028029
    },
    {
-    "mean": 0.361653,
-    "se": 0.024414
+    "mean": 0.376806,
+    "se": 0.028029
    },
    {
-    "mean": 0.361653,
-    "se": 0.024414
+    "mean": 0.376806,
+    "se": 0.028029
    },
    {
-    "mean": 0.361653,
-    "se": 0.024414
+    "mean": 0.376806,
+    "se": 0.028029
    }
   ]
  },
@@ -202,16 +202,16 @@
  ],
  "model_auc": {
   "household_likes": {
-   "lightgbm": 0.745181,
-   "logistic": 0.753633,
-   "n_rows": 728,
-   "rule": 0.601276
+   "lightgbm": 0.706466,
+   "logistic": 0.721388,
+   "n_rows": 900,
+   "rule": 0.57537
   },
   "subletter_likes": {
-   "lightgbm": 0.863685,
-   "logistic": 0.854092,
-   "n_rows": 1705,
-   "rule": 0.711963
+   "lightgbm": 0.87005,
+   "logistic": 0.855008,
+   "n_rows": 1739,
+   "rule": 0.713531
   }
  },
  "models": {
@@ -258,7 +258,7 @@
     "random_state": 4604,
     "verbose": -1
    },
-   "trees": 119
+   "trees": 244
   },
   "content_b": {
    "features": [
@@ -305,41 +305,41 @@
     "random_state": 4604,
     "verbose": -1
    },
-   "trees": 51
+   "trees": 82
   }
  },
  "rows": {
-  "household_like_rate": 0.465848,
-  "household_swipes": 3338,
-  "listings": 200,
-  "mutual_likes": 1330,
-  "subletter_like_rate": 0.324838,
-  "subletter_swipes": 8475,
+  "household_like_rate": 0.464801,
+  "household_swipes": 3466,
+  "listings": 214,
+  "mutual_likes": 1368,
+  "subletter_like_rate": 0.329312,
+  "subletter_swipes": 8621,
   "subletters": 300
  },
  "snapshot_sha256": "9859760420c2a705f113ad649d9184014180a9e67c69fdee580d9ffd1d6e3d08",
  "split": {
   "method": "GroupShuffleSplit 80/20 by person; early stopping and CF calibration use the training side only",
   "model_a": {
-   "early_stopping_rows": 1367,
-   "fit_rows": 5403,
-   "test_rows": 1705,
-   "train_rows": 6770
+   "early_stopping_rows": 1395,
+   "fit_rows": 5487,
+   "test_rows": 1739,
+   "train_rows": 6882
   },
   "model_b": {
-   "early_stopping_rows": 428,
-   "fit_rows": 1609,
+   "early_stopping_rows": 340,
+   "fit_rows": 1672,
    "note": "training rows exclude every pair with a held-out subletter",
-   "test_rows": 728,
-   "train_rows": 2037
+   "test_rows": 900,
+   "train_rows": 2012
   },
-  "test_listings": 40,
+  "test_listings": 43,
   "test_subletters": 60
  },
  "training_data_sha256": {
-  "listings.csv": "9775a6498bf34002b27d62af576628d61394034a86612c8214a0acc9b0e8d2f8",
-  "swipes.csv": "fd45d04e69757367fa7de905ae53eba99e1cbdac32a59a8178ffabcade1a6974",
-  "users.csv": "fa4901b2bdcb4663189da49e965b307ee06beaf271b56cac1f428518060a5035"
+  "listings.csv": "437f59a9295d92bdc6b2329b1fcfadfcb74f5d4581480f60a8b59cf038e28286",
+  "swipes.csv": "e61cea7f22aeda0ee39f8754d318dfebffe92bce519669c34c3d02c041d907e2",
+  "users.csv": "45a44054d873ae2329ce4743fc195d08f5730ca684afe4ef3cc35896cb40ccac"
  },
  "versions": {
   "lightgbm": "4.7.0",
