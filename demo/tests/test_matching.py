@@ -251,3 +251,393 @@ def test_eligibility_inputs_build_from_rows():
                               budget=1300, needs_step_free=False, free_text="anything")
     assert EligibilityListing.of(listing, landlord_verified=True) == LIVE_ROOM
     assert EligibilityRequest.of(request) == LEO_REQUEST
+
+
+# --- Step 5: decks, reasons and fallback (core/matching.py, sections 11.1-11.5) ---------------
+
+import json  # noqa: E402
+import math  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
+from sqlmodel import select  # noqa: E402
+
+from core import commute, config, matching, services  # noqa: E402
+from core import db as db_module  # noqa: E402
+from core.features import HouseholdAnswers, ListingFacts, SubletterProfile, pair_features  # noqa: E402
+from core.models import Household, Listing, ListingStatus, ProfileAnswer, Request, Swipe, User  # noqa: E402
+from factories import (  # noqa: E402
+    LIVELY_HOUSEHOLD,
+    SPRING,
+    make_live_listing,
+    make_sublessor,
+    make_subletter,
+    ok,
+    submit_listing,
+)
+
+
+def _ids(deck):
+    return [c.listing_id for c in deck.cards]
+
+
+def test_TC_MATCH_01_deck_shows_only_eligible_rooms(world):
+    """Section 11.1 at deck level: rooms that break the dates, the budget, the status (flagged,
+    pending, blocked, rejected, held) or were already swiped never reach ranking."""
+    nl = world.northline
+    sam, ana, kim = make_sublessor("Sam"), make_sublessor("Ana"), make_sublessor("Kim")
+    fenway = make_live_listing(sam, nl, place="Fenway", rent=1250)
+    partial = make_live_listing(ana, nl, place="Allston", rent=1100, dates=(date(2027, 1, 3), date(2027, 5, 31)))
+    too_expensive = make_live_listing(kim, nl, place="Back Bay", rent=1350)
+    wrong_dates = make_live_listing(sam, nl, place="Somerville", rent=1000, dates=(date(2027, 5, 10), date(2027, 8, 20)))
+    flagged = submit_listing(ana, nl[1], place="Fenway", rent=600).data["listing_id"]
+    pending = submit_listing(kim, nl[1], place="Cambridgeport", rent=1000).data["listing_id"]
+    blocked = submit_listing(kim, world.quick_keys[1], place="Allston", rent=1000).data["listing_id"]
+    rejected_r = ok(submit_listing(sam, nl[1], place="Mission Hill", rent=1000))
+    ok(services.landlord_decide_listing(rejected_r.data["approval_id"], nl[0], approve=False,
+                                        reason=config.LANDLORD_REJECT_REASONS[1]))
+    held = make_live_listing(ana, nl, place="Cambridgeport", rent=1050)
+    with db_module.session_scope() as s:
+        s.get(Listing, held).status = ListingStatus.ON_HOLD.value
+
+    deck = matching.subletter_deck(world.leo)
+    assert set(_ids(deck)) == {world.maya_listing, fenway, partial}
+    assert not {too_expensive, wrong_dates, flagged, pending, blocked, rejected_r.data["listing_id"], held} & set(_ids(deck))
+    scores = [c.match_score for c in deck.cards]
+    assert scores == sorted(scores, reverse=True)
+    (partial_card,) = [c for c in deck.cards if c.listing_id == partial]
+    assert partial_card.warning and partial_card.warning.startswith("Partial date overlap: covers 83%")
+    assert deck.failed_checks["over_budget"] >= 1 and deck.failed_checks["date_overlap_too_small"] >= 1
+
+    ok(services.swipe_listing(world.leo, fenway, liked=False))
+    assert fenway not in _ids(matching.subletter_deck(world.leo))  # already swiped
+
+
+def test_TC_MATCH_01_step_free_need(world):
+    """A step-free need is met only by a step-free entry or an elevator (blank facts don't count)."""
+    nl = world.northline
+    lift = make_live_listing(make_sublessor("Sam"), nl, place="Fenway", rent=1200, elevator=True)
+    level = make_live_listing(make_sublessor("Ana"), nl, place="Allston", rent=1200, step_free=True)
+    needs = make_subletter("Rowan", needs_step_free=True)
+    assert set(_ids(matching.subletter_deck(needs))) == {lift, level}
+
+
+def test_TC_MATCH_01_sublessor_deck(world):
+    """The household's deck: eligible subletters it hasn't swiped, best first; Likes you lists
+    those who liked the room."""
+    deck = matching.sublessor_deck(world.maya_listing)
+    assert [c.user_id for c in deck.cards] == [world.leo, world.jordan]  # Leo's answers match the household
+    ok(services.swipe_subletter(world.maya, world.maya_listing, world.jordan, liked=False))
+    assert [c.user_id for c in matching.sublessor_deck(world.maya_listing).cards] == [world.leo]
+    ok(services.swipe_listing(world.leo, world.maya_listing, liked=True, note="Quiet, tidy, on co-op at a biotech."))
+    (card,) = matching.likes_you_listing(world.maya_listing)
+    assert card.user_id == world.leo and card.note == "Quiet, tidy, on co-op at a biotech."
+
+
+def test_top_pick_stays_for_the_demo_day(world):
+    """Section 11.4 / decision 7: once remembered, the top pick stays for the day; after it is
+    swiped there is none until the next demo day."""
+    other = make_live_listing(make_sublessor("Sam"), world.northline, place="Fenway", rent=1250)
+    deck = matching.subletter_deck(world.leo)
+    assert deck.top_pick_is_new and deck.cards[0].top_pick
+    ok(services.remember_top_pick("subletter", world.leo, deck.top_pick_id))
+    again = matching.subletter_deck(world.leo)
+    assert again.top_pick_id == deck.top_pick_id and not again.top_pick_is_new
+    ok(services.swipe_listing(world.leo, deck.top_pick_id, liked=False))
+    assert matching.subletter_deck(world.leo).top_pick_id is None
+    ok(services.advance_clock(days=1))
+    assert matching.subletter_deck(world.leo).top_pick_id == other
+
+
+# --- Reasons and watch-outs are true (R-ML-02) -------------------------------------------------
+
+
+def _facts(listing_id: int, subletter_id: int) -> SimpleNamespace:
+    """Recompute a pair's facts from the database, independently of matching.py."""
+    with db_module.session_scope() as s:
+        listing = s.get(Listing, listing_id)
+        household = s.get(Household, listing_id)
+        request = s.exec(select(Request).where(Request.subletter_id == subletter_id, Request.active == True)).one()  # noqa: E712
+        answers = {a.question: a.answer for a in s.exec(select(ProfileAnswer).where(ProfileAnswer.user_id == subletter_id))}
+        like = s.exec(select(Swipe).where(Swipe.from_user_id == subletter_id, Swipe.listing_id == listing_id)).first()
+        liked_ids = {sw.listing_id for sw in s.exec(select(Swipe).where(Swipe.from_user_id == subletter_id,
+                                                                        Swipe.liked == True))}  # noqa: E712
+        names = {l.id: l.neighborhood for l in s.exec(select(Listing))}
+    profile = SubletterProfile.of(request, answers)
+    est = commute.estimate(listing.lat, listing.lon, profile.work_area)
+    note = like.note if like is not None and like.liked else None
+    f = pair_features(ListingFacts.of(listing), HouseholdAnswers.of(household), profile,
+                      commute_min=est.minutes, note_present=bool(note and note.strip()))
+    return SimpleNamespace(listing=listing, household=household, profile=profile, commute=est, f=f, note=note,
+                           liked_ids=liked_ids, names=names)
+
+
+def _pct(x: float) -> int:
+    return math.floor(100 * x + 1e-9)
+
+
+LABEL = config.ANSWER_LABELS
+HOUSEHOLD_ALLOWED = {"date_overlap_frac", "coverage_frac", "bedtime_match", "cleanliness_diff", "guests_diff",
+                     "noise_diff", "smoking_conflict", "pets_conflict", "note_present"}
+
+
+def _check_reason(r, side: str, x: SimpleNamespace, card) -> None:
+    f, p, h, l, s = x.f, x.profile, x.household, x.listing, side == "subletter"
+    feat = r.feature
+    if not s:
+        assert feat in HOUSEHOLD_ALLOWED, r  # R-PRIV-01: no budget, work area or commute on the household side
+    if feat == "cf":
+        assert s and r.value in x.liked_ids and r.text == f"Because you liked the room in {x.names[r.value]}"
+        assert card.scores["cf_weight"] >= config.CF_REASON_MIN_WEIGHT and card.scores["model_mode"] == "hybrid"
+        assert card.scores["cf_score"] > card.scores["content_score"]
+    elif feat == "date_overlap_frac":
+        assert s and f[feat] >= config.PARTIAL_DATES_WATCHOUT_BELOW
+        assert r.text == ("Covers your dates" if f[feat] >= 1 else f"Covers {_pct(f[feat])}% of your dates")
+    elif feat == "coverage_frac":
+        assert not s and f[feat] >= config.PARTIAL_DATES_WATCHOUT_BELOW
+        assert r.text == ("Takes your whole sublet period" if f[feat] >= 1 else f"Takes {_pct(f[feat])}% of your sublet period")
+    elif feat == "price_ratio":
+        assert l.rent < p.budget and l.rent / p.budget < config.BUDGET_WATCHOUT_RATIO
+        assert r.value == p.budget - l.rent and r.text == f"${p.budget - l.rent:,} under budget"
+    elif feat == "commute_min":
+        assert r.value == x.commute.minutes < config.WATCHOUT_COMMUTE_MIN
+        assert r.text == f"{x.commute.minutes} min to {x.commute.work_area}"
+    elif feat == "bedtime_match":
+        assert p.bedtime == h.bedtime and r.text == "Same bedtime"
+    elif feat == "cleanliness_diff":
+        assert p.cleanliness == h.cleanliness and r.text == f"Both {LABEL['cleanliness'][p.cleanliness]}"
+    elif feat == "guests_diff":
+        assert p.guests == h.guests and r.text == f"Both have guests {LABEL['guests'][p.guests]}"
+    elif feat == "noise_diff":
+        assert p.noise == h.noise and r.text == config.NOISE_BOTH[p.noise]
+    elif feat == "smoking_conflict":
+        assert f[feat] == 0
+        if s:
+            assert (r.text, p.smoking, h.smoking_ok) in {("Smoke-free home", "no", False), ("Smoking OK here", "yes", True)}
+        else:
+            assert r.text.startswith({"no": "Non-smoker", "outside_only": "Smokes outside only", "yes": "Smoker"}[p.smoking])
+    elif feat == "pets_conflict":
+        assert f[feat] == 0
+        if s:
+            assert r.text == "Pets allowed" and p.pets == "has_pet" and h.pets_ok
+        else:
+            assert r.text == ("No pets" if p.pets == "none" else "Has a pet (you allow pets)")
+    elif feat == "furnished_match":
+        assert s and p.needs_furnished == "yes" and l.furnished and r.text == "Furnished"
+    elif feat == "private_bath_match":
+        assert s and p.wants_private_bath and l.private_bath and r.text == "Private bathroom"
+    elif feat == "laundry_in_unit":
+        assert s and l.laundry_in_unit and r.text == "In-unit laundry"
+    elif feat == "note_present":
+        assert not s and x.note and x.note.strip() and r.text == "Left a note with their like"
+    else:
+        raise AssertionError(f"unexpected reason {r}")
+
+
+def _diff_text(title, q, side, p, h):
+    sub, hh = getattr(p, q), getattr(h, q)
+    theirs, yours = (hh, sub) if side == "subletter" else (sub, hh)
+    return f"{title} ({LABEL[q][theirs]} vs {LABEL[q][yours]})"
+
+
+def _check_watchout(r, side: str, x: SimpleNamespace) -> None:
+    f, p, h, l, s = x.f, x.profile, x.household, x.listing, side == "subletter"
+    feat = r.feature
+    if not s:
+        assert feat in HOUSEHOLD_ALLOWED, r
+    if feat == "date_overlap_frac":
+        assert f[feat] < config.PARTIAL_DATES_WATCHOUT_BELOW
+        assert r.text == (f"Only covers {_pct(f[feat])}% of your dates" if s
+                          else f"Your room covers {_pct(f[feat])}% of their dates")
+    elif feat == "coverage_frac":
+        assert not s and f[feat] < config.PARTIAL_DATES_WATCHOUT_BELOW
+        assert r.text == f"Only takes {_pct(f[feat])}% of your sublet period"
+    elif feat == "price_ratio":
+        assert s and l.rent / p.budget >= config.BUDGET_WATCHOUT_RATIO and r.text == "Near the top of your budget"
+    elif feat == "commute_min":
+        assert s and r.value == x.commute.minutes >= config.WATCHOUT_COMMUTE_MIN
+        assert r.text == f"{x.commute.minutes} min commute"
+    elif feat == "bedtime_match":
+        assert p.bedtime != h.bedtime and r.text == _diff_text("Different bedtimes", "bedtime", side, p, h)
+    elif feat == "cleanliness_diff":
+        assert p.cleanliness != h.cleanliness and r.text == _diff_text("Different tidiness", "cleanliness", side, p, h)
+    elif feat == "guests_diff":
+        assert p.guests != h.guests and r.text == _diff_text("Different guest habits", "guests", side, p, h)
+    elif feat == "noise_diff":
+        assert p.noise != h.noise and r.text == _diff_text("Different noise levels", "noise", side, p, h)
+    elif feat == "smoking_conflict":
+        assert f[feat] == 1 and r.text == "Smoking conflict"
+        assert (p.smoking == "yes" and not h.smoking_ok) or (p.smoking == "no" and h.smoking_ok)
+    elif feat == "pets_conflict":
+        assert p.pets == "has_pet" and not h.pets_ok
+        assert r.text == ("No pets allowed" if s else "Has a pet (your household: no pets)")
+    elif feat == "furnished_match":
+        assert s and f[feat] == 0
+        assert r.text == ("Furnished not listed" if p.needs_furnished == "yes" else "Comes furnished (you asked for unfurnished)")
+    elif feat == "private_bath_match":
+        assert s and p.wants_private_bath and not l.private_bath and r.text == "Private bathroom not listed"
+    elif feat == "laundry_in_unit":
+        assert s and not l.laundry_in_unit and r.text == "In-unit laundry not listed"
+    else:
+        raise AssertionError(f"unexpected watch-out {r}")
+
+
+def _pool_people(pool) -> list[int]:
+    """Background subletters (with CF history) plus three fresh profiles with mixed answers and needs."""
+    rng = np.random.default_rng(config.SEED)
+    fresh = []
+    for i, period in enumerate(config.CO_OP_PERIODS):
+        answers = {q: str(rng.choice(choices)) for q, choices in config.SUBLETTER_QUESTIONS.items()}
+        fresh.append(make_subletter(config.AUDIENCE_NAMES[i], dates=(period.start, period.end), budget=1700,
+                                    work_area=["seaport", "harvard_square", "longwood"][i], answers=answers,
+                                    needs_furnished=["yes", "no", "any"][i], wants_private_bath=bool(i % 2 == 0)))
+    return sorted(pool["background"].values())[:12] + fresh
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "content", "rules"])
+def test_TC_EXPL_reasons_and_watchouts_are_true(pool, mode):
+    """TC-EXPL-01 and TC-EXPL-02: every reason and watch-out on both decks, in every ranking mode,
+    states a fact that the data confirms (R-ML-02), checked against facts recomputed here. Also:
+    2-3 reasons and at most 2 watch-outs on subletter cards, commute always shown there, and no
+    budget, work area or commute on the household side (R-PRIV-01)."""
+    ok(services.set_model_mode(mode))
+    people = _pool_people(pool)
+    checked = no_watchouts = short = 0
+    for uid in people:
+        deck = matching.subletter_deck(uid)
+        assert deck.mode == mode  # a background subletter may have swiped every room open to them
+        for card in deck.cards:
+            x = _facts(card.listing_id, uid)
+            # 2-3 reasons when the facts allow; fewer only when no other favorable fact holds (never invented)
+            assert 1 <= len(card.reasons) <= config.MAX_REASONS, card.reasons
+            if len(card.reasons) < config.MIN_REASONS:
+                short += 1
+                assert all(matching.favorable(feat, "subletter", x.f, _input(x)) is None
+                           for feat in x.f if feat not in {r.feature for r in card.reasons})
+            assert len(card.watchouts) <= config.MAX_WATCHOUTS
+            assert "commute_min" in {r.feature for r in card.reasons + card.watchouts}
+            assert len({r.feature for r in card.reasons + card.watchouts}) == len(card.reasons) + len(card.watchouts)
+            for r in card.reasons:
+                _check_reason(r, "subletter", x, card)
+            for w in card.watchouts:
+                _check_watchout(w, "subletter", x)
+            checked += 1
+            no_watchouts += not card.watchouts
+    with db_module.session_scope() as s:
+        rooms = [l.id for l in s.exec(select(Listing).where(Listing.status == "live").order_by(Listing.id).limit(15))]
+    for lid in rooms:
+        for card in matching.sublessor_deck(lid).cards:
+            x = _facts(lid, card.user_id)
+            assert len(card.reasons) <= config.MAX_REASONS and len(card.watchouts) <= config.MAX_WATCHOUTS
+            for r in card.reasons:
+                _check_reason(r, "household", x, card)
+            for w in card.watchouts:
+                _check_watchout(w, "household", x)
+            checked += 1
+    assert checked > 300
+    print(f"{mode}: {checked} cards checked; subletter cards with fewer than {config.MIN_REASONS} reasons: "
+          f"{short}; with no watch-out: {no_watchouts}")
+
+
+def _input(x: SimpleNamespace) -> matching.PairInput:
+    return matching.PairInput(x.profile, ListingFacts.of(x.listing), HouseholdAnswers.of(x.household), x.commute)
+
+
+def test_TC_CF_02_deck_reranks(pool, generated):
+    """Section 17, deck level: after a fresh subletter likes 3 rooms of one neighborhood cluster,
+    the rooms CF finds most similar to them move up the deck (their mean position among the
+    remaining cards improves). One trial per hidden spring cluster with at least 6 rooms.
+
+    Also printed, not asserted: how far the cluster's other rooms move. That lift is small on this
+    data (step 4 found CF's cluster signal weak and uneven by period); it is reported in TRACE.md."""
+    out, _ = generated
+    truth = json.loads((out / "hidden_truth.json").read_text(encoding="utf-8"))
+    cluster_of = {int(k): v for k, v in truth["room_clusters"].items()}
+    pool_of = {lid: pid for pid, lid in pool["listing_by_pool"].items()}
+    position = lambda order, lid: order.index(lid) / (len(order) - 1)  # noqa: E731
+    similar_lifts, cluster_lifts = [], []
+    for i, cluster in enumerate(sorted(set(cluster_of.values()))):
+        uid = make_subletter(f"Tester{chr(65 + i)}", dates=(date(2027, 1, 4), date(2027, 6, 26)), budget=2200,
+                             answers=dict(config.DEFAULT_SUBLETTER_ANSWERS))
+        before = _ids(matching.subletter_deck(uid))
+        inside = [lid for lid in before if cluster_of[pool_of[lid]] == cluster]
+        if len(inside) < 6:
+            continue
+        liked = inside[1:4]
+        rest = [lid for lid in before if lid not in liked]
+        with db_module.session_scope() as s:
+            cf_model = matching.get_cf_state(s, matching.get_models()).model
+        def sim(lid: int) -> float:  # 0 for a room nobody has swiped (no CF history, R-ML-03)
+            if pool_of[lid] not in cf_model.index:
+                return 0.0
+            row = cf_model.similarity[cf_model.index[pool_of[lid]]]
+            return float(sum(row[cf_model.index[pool_of[x]]] for x in liked if pool_of[x] in cf_model.index))
+
+        similar = sorted(rest, key=sim, reverse=True)[:5]
+        for lid in liked:
+            ok(services.swipe_listing(uid, lid, liked=True))
+        after = _ids(matching.subletter_deck(uid))
+        assert sorted(after) == sorted(rest)
+        similar_lifts.append(float(np.mean([position(rest, t) - position(after, t) for t in similar])))
+        others = [lid for lid in inside if lid not in liked]
+        cluster_lifts.append(float(np.mean([position(rest, t) - position(after, t) for t in others])))
+    assert len(similar_lifts) >= 3
+    assert all(l > 0 for l in similar_lifts), similar_lifts
+    print("similar-room lifts:", [round(l, 3) for l in similar_lifts],
+          "| hidden-cluster lifts:", [round(l, 3) for l in cluster_lifts])
+
+
+# --- Fallback (R-ML-01) ---------------------------------------------------------------------
+
+
+class _Exploding:
+    def predict(self, *args, **kwargs):
+        raise RuntimeError("model failed")
+
+
+def test_RT_ML_01_fallback(world, tmp_path, monkeypatch):
+    """R-ML-01: content mode from the switch or without CF calibration; rules mode from the switch,
+    with a model file missing or broken, or when a model fails while predicting. Every deck says
+    which mode ranked it and still has cards."""
+    def labels():
+        sub, hh = matching.subletter_deck(world.leo), matching.sublessor_deck(world.maya_listing)
+        assert sub.cards and hh.cards
+        assert sub.mode_label == hh.mode_label
+        return sub.mode_label
+
+    assert labels() == "Ranked by: hybrid model"
+    ok(services.set_model_mode("content"))
+    assert labels() == "Ranked by: content model"
+    ok(services.set_model_mode("rules"))
+    assert labels() == "Ranked by: rules (model unavailable)"
+    ok(services.set_model_mode("hybrid"))
+
+    monkeypatch.setattr(config, "CF_CALIBRATION", tmp_path / "missing.json")
+    assert labels() == "Ranked by: content model"  # CF off
+    monkeypatch.setattr(config, "CONTENT_A_MODEL", tmp_path / "missing.txt")
+    assert labels() == "Ranked by: rules (model unavailable)"  # models missing
+    broken = tmp_path / "broken.txt"
+    broken.write_text("not a model", encoding="utf-8")
+    monkeypatch.setattr(config, "CONTENT_A_MODEL", broken)
+    assert labels() == "Ranked by: rules (model unavailable)"
+    assert matching.get_models().problem
+
+    monkeypatch.setattr(config, "CONTENT_A_MODEL", config.CONTENT_B_MODEL.with_name("content_a.txt"))
+    monkeypatch.setattr(config, "CF_CALIBRATION", config.CONTENT_B_MODEL.with_name("cf_calibration.json"))
+    assert labels() == "Ranked by: hybrid model"  # files back: hybrid again
+    models = matching.get_models()
+    failing = matching.Models(_Exploding(), models.booster_b, models.calibration, ())
+    deck = matching.subletter_deck(world.leo, models=failing)
+    assert deck.mode_label == "Ranked by: rules (model unavailable)" and deck.cards
+    assert all(c.scores["model_mode"] == "rules" for c in deck.cards)
+
+
+def test_rules_mode_scores_are_the_rule_score(world):
+    """Rules mode ranks by the section 11.2 rule score and its reasons come from its components."""
+    from core import rules
+
+    ok(services.set_model_mode("rules"))
+    (card,) = [c for c in matching.subletter_deck(world.leo).cards]
+    x = _facts(card.listing_id, world.leo)
+    assert card.match_score == pytest.approx(rules.rule_score(x.f).total)

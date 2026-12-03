@@ -612,7 +612,7 @@ class ListingCard:
     beds: int | None
     baths: float | None
     facts: tuple[str, ...]
-    description: str
+    generated_description: str  # template text, never the scraped description (R-DATA-01)
     listing_text: str | None
     roommate_names: tuple[str, ...]
     household: dict[str, str]
@@ -850,7 +850,7 @@ def _listing_cards(session: Session, person: _Person, rooms: list[_Room], eligib
         cards.append(ListingCard(
             listing_id=l.id, neighborhood=l.neighborhood, rent=l.rent, start_date=l.start_date,
             end_date=l.end_date, dates_adjusted=l.dates_adjusted, room_type=l.room_type, beds=l.beds,
-            baths=l.baths, facts=fact_chips(l), description=l.generated_description,
+            baths=l.baths, facts=fact_chips(l), generated_description=l.generated_description,
             listing_text=l.listing_text, roommate_names=tuple(room.household.roommate_names),
             household=_household_labels(room.household), sublessor_id=room.sublessor.id,
             sublessor_name=room.sublessor.display_name, sublessor_school=room.sublessor.school,
