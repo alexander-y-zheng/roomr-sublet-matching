@@ -319,7 +319,7 @@ enforces it.
 | R-TRUST-03 | The landlord approves the **specific subletter** before the agreement can be signed. Reminder at `LANDLORD_REMINDER_HOURS = 48`, expiry at `LANDLORD_TIMEOUT_HOURS = 72`: the match is cancelled (`landlord_timeout`) and the listing returns to `live`. The same timings apply to listing approval (expiry sets `landlord_no_response`). |
 | R-ROOM-01 | All remaining roommates approve the subletter before the request goes to the landlord. Any rejection cancels the match (`roommate_rejected`). |
 | R-PAY-01 | Deposits and rent are paid only on the platform. Text asking for off-platform payment is flagged (section 13.2). |
-| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). The price check is skipped for the seeded listings pool, whose real rents are kept (section 12.2). |
+| R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). Every room in the demo passes the price check, seeded pool rooms included (Part 0 A, 2026-12-03, section 12.2). |
 | R-HOLD-01 | One active deal per listing and per subletter. A listing is `on_hold` from landlord approval of a subletter until the deal completes or is cancelled. Proposing on a held listing, or signing a second deal, is refused with a clear message. |
 | R-MATCH-01 | A match exists only after a mutual like (in either order). A one-sided like never opens a chat and the liker never sees a rejection. |
 | R-FAIR-01 | Matching uses only the fixed answers, dates, price, commute, listing features and swipe history. No protected traits anywhere (section 3). |
@@ -508,15 +508,14 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
      highest budget can never be eligible). Drop rows whose `possible_duplicate_of` points at
      another candidate (none do in the snapshot). Also drop private rooms priced for the whole
      unit (`price_basis == "whole_listing"`, 3 rows), since their price isn't the room's rent.
-     In the snapshot that leaves 349 candidates (352 before that drop).
-   - **Low-price rooms stay in, unchecked** (team decision, 2026-12-02). 20 of the 349
-     candidates are priced under 60% of their comparable median (R-FLAG-01), 15 of them at
-     $1,000 or less. The team's first choice was to drop them, but that leaves 33 candidates at
-     $1,000 or less against the 36 needed (12 per period), and summer plus fall would have only
-     12 flexible low-price rooms for the 24 they need. So they stay in the pool, and seeded pool
-     rooms are **not** run through the price check (they load `live`, never `flagged`). Every
-     listing created or submitted through `core/services.py` (cast, openers, Add listing, the
-     sublessor form) is still checked. The data card says so.
+     That leaves 349 rows (352 before that drop).
+   - **Scam-priced rooms are left out** (Part 0 A, 2026-12-03, reversing decision 3a of
+     2026-12-02). Drop candidates priced under 60% of their comparable median (R-FLAG-01, with
+     the reference the app computes, section 13.1; a room is never its own comparable): 20 rows,
+     15 of them at $1,000 or less, leaving **329 candidates**. Every room in the demo passes the
+     price check; seeded rooms are checked like any other listing. The cost: only 33 candidates
+     at $1,000 or less, so the real rooms miss the 12-per-period minimum in summer and fall (6
+     each; reported as missed targets). The synthetic top-ups below bring every period back to 12.
    - **Dates: keep real dates where they fit, re-date the rest.** For each candidate, measure
      how much of each `CO_OP_PERIOD` its real dates cover (ignore `available_to` when
      `dates_inconsistent` is True; a blank `available_to` means open-ended).
@@ -546,13 +545,17 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
    - **Synthetic top-up only if needed:** if the coverage test (section 16.3) fails with the 200
      real rooms, add the fewest synthetic listings that make it pass (sampled from the scraped
      distributions, `source = "synthetic"`, `synthetic=True`). Do not remove real rooms to make
-     room for them. The eligibility half needs none. For the contrast-gap half (2026-12-03,
-     option (iii)) the generator adds `GAP_TOP_UP_ROOMS` = 8 spring, 4 summer, 2 fall synthetic
-     rooms at or below $1,000 covering their whole period (place and facts from a random
-     candidate, rent from a random low-price one), so the pool is 200 real + 14 synthetic rooms.
-     "Fewest that make it pass" could not be met: every regeneration retrains the models, which
-     moves the gaps, and no count made all 200 seeded cells pass. The counts were chosen on 2,000
-     fresh random answer sets instead (3.1% -> 0.7% under the gap; default grid >= 0.38).
+     room for them. **Every synthetic top-up passes the price check** (Part 0 A2): its rent is
+     at least 60% of its place's price-reference median, rounded up to $25
+     (`SYNTHETIC_RENT_STEP`), and inside the band it fills; a place where that is impossible is
+     skipped. The eligibility half now needs 2 (fall, at $1,000). For the contrast-gap half
+     (2026-12-03, option (iii)) the generator adds `GAP_TOP_UP_ROOMS` = 8 spring, 6 summer, 4
+     fall synthetic rooms at or below $1,000 covering their whole period (place and facts from a
+     candidate, rent drawn from the low-price candidates and raised to the place's floor), so the
+     pool is 200 real + 20 synthetic rooms. "Fewest that make it pass" could not be met: every
+     regeneration retrains the models, which moves the gaps, and no count made all 200 seeded
+     cells pass. The counts were re-chosen after Part 0 A on 2,000 fresh random answer sets
+     (2.5% -> 1.1% under the gap; default grid 0.23 -> 0.386).
    - **Data card reports:** snapshot file and hash, candidate count, real rooms in the pool,
      rooms per period, how many dates were adjusted per period, synthetic top-ups, and how many
      pool rooms are priced under 60% of their comparable median and were kept without the price
@@ -612,8 +615,8 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `noise_diff`, `smoking_conflict`, `pets_conflict`.
 - Also train logistic regression on the same features as a **baseline** for the model card.
   Model B stays LightGBM even though logistic regression edges it on household AUC (step 4:
-  0.749 vs. 0.737 on 1,810 fit rows; with the step 5 pool changes, 0.721 vs. 0.706, within
-  noise): LightGBM keeps the monotone constraints and
+  0.749 vs. 0.737 on 1,810 fit rows; with the step 5 pool changes and Part 0 A, 0.737 vs.
+  0.692): LightGBM keeps the monotone constraints and
   the per-card contributions the reasons need (step 5 decision 2, 2026-12-02). Logistic
   regression stays a baseline and never ranks.
 - Save boosters with `booster_.save_model()` to `models/content_a.txt` and `models/content_b.txt`.
@@ -641,8 +644,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   depends on how much CF adds beyond what content already knows. On the step 4 data it does not:
   hybrid stays within noise of content-only (k = 10: 0.665 vs. 0.669, paired difference
   -0.004 ± 0.015 se), and the team accepted that result as it is (step 5 decision 1,
-  2026-12-02). With the step 5 pool changes (section 12.2: smoking-and-pets households and gap
-  top-ups) it is 0.641 vs. 0.652, -0.010 ± 0.010 se: still within the non-inferiority bound.
+  2026-12-02). With the step 5 pool changes (section 12.2: smoking-and-pets households, gap
+  top-ups, Part 0 A's price check) it is 0.572 vs. 0.569, +0.003 ± 0.012 se: still within the
+  non-inferiority bound.
   The model card reports the curve as it comes out; never claim that hybrid ranks
   better than content. Do not tune the generator or the hidden preferences to change the shape.
 - Write everything to `models/model_card.json`: row counts, data source "synthetic", the table,
@@ -696,7 +700,8 @@ updates the model card. CF already updates after every swipe without retraining.
 
 ### 13.2 Red flags (`core/rules.py`, R-FLAG-01)
 - `PRICE_LOW`: rent < `0.6 * median` -> "Price is {pct}% below the neighborhood median."
-  Not applied to the seeded listings pool (section 12.2).
+  Every room in the demo passes it: scam-priced candidates are left out of the pool and synthetic
+  top-ups are priced to pass (section 12.2, Part 0 A).
 - `OFF_PLATFORM`: case-insensitive patterns in listing text, like notes and chat messages:
   venmo, zelle, cash app / cashapp, wire transfer, e-transfer / etransfer / e transfer,
   western union, gift card, paypal friends, bitcoin / crypto (whole words: "cryptography" is not
@@ -713,6 +718,10 @@ updates the model card. CF already updates after every swipe without retraining.
 - A flagged like note opens a `note_flag` staff item; the like still counts (step 5 decision 1).
 - A flagged message is still shown, with a warning banner on the recipient's side:
   "Only deposits paid here are protected. Never pay outside the platform." A `staff_item` opens.
+  **Confirm fraud** on a message the **sublessor** sent removes that match's listing (`removed`,
+  events logged), cancels every open match on it with `fraud` and returns held money; the listing
+  never goes back to `live`. On a message the **subletter** sent it cancels only that match
+  (Part 0 B, 2026-12-03).
 
 ## 14. The app
 
@@ -793,9 +802,9 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 | Quick Keys Management | landlord | **not** verified; manages Chris's unit |
 
 ### 15.2 Background population (`seed/population.py`)
-Loads the shared listings pool (200 real rooms + 14 synthetic gap top-ups), all live except about 15 shown as filled or pending for
+Loads the shared listings pool (200 real rooms + 20 synthetic top-ups), all live except about 15 shown as filled or pending for
 realism (picked by the generator from periods and price bands with rooms to spare, and loaded
-as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), without the price check (section 12.2), each with a generated sublessor and household, and about 60 background subletters
+as `listings.csv`'s `demo_status` says; the coverage test counts live rooms only), through the same price check as any listing (every pool room passes it, Part 0 A), each with a generated sublessor and household, and about 60 background subletters
 taken from the generated users, with their swipes, so decks look real and CF has history.
 Demo clock starts at `2026-12-08 09:00`.
 
@@ -1019,7 +1028,8 @@ Demo windows (tile the first three side by side, keep admin in a tab):
      deposit before you see it" (section 13.2).
   3a. Pool rooms under 60% of their comparable median: dropping them was tried first and leaves
      too few $1,000-or-less rooms (33 for 36 needed), so they stay and seeded pool rooms skip the
-     price check; the data card says so (sections 9 R-FLAG-01, 12.2, 13.2, 15.2).
+     price check; the data card says so (sections 9 R-FLAG-01, 12.2, 13.2, 15.2). Reversed by Part 0 A
+     (2026-12-03, below): scam-priced rooms are left out and every room is price-checked.
   3b. Every demo listing has `synthetic=True`; scraped rooms show "Synthetic · real room facts"
      (sections 3, 6.3, 9 R-DATA-02, 14.6; CHECK constraint in `models.py`).
   3c. Coverage-test default habit answers stay as they are (section 16.3).
@@ -1100,6 +1110,25 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   stays a strict xfail naming them. Not chosen: re-dating real rooms (ii) and raising
   `BUDGET_MIN` (iv). Spec sheet: B2 Scraped Boston Listings / Synthetic Data ("200 real rooms
   plus 14 synthetic top-ups"), B8 (the 30-point contrast holds for almost every answer, not all).
+  (Superseded in part by Part 0 below: 20 synthetic rooms, 3 accepted cells.)
+- Decided 2026-12-03 (Part 0, step 5 follow-up, before PR #5 is merged):
+  A. Every room in the demo passes R-FLAG-01's price check (reverses decision 3a): candidates
+     under 60% of their comparable median are left out (20; 329 candidates remain), seeded rooms
+     are price-checked like any listing, and both kinds of synthetic top-up are priced at or above
+     60% of their place's median (rounded up to $25) inside their band (section 12.2). Top-up
+     counts re-chosen the same way: eligibility 2 (fall), gap 8 / 6 / 4; pool 200 real + 20
+     synthetic. Real rooms miss the <= $1,000 minimum in summer and fall (6 each); the top-ups
+     bring both back to 12. Over 40 random live-form profiles (fixed seed) no #1 card fails the
+     price check; 16 of 40 #1 cards are synthetic (9% of the pool). Accepted residual cells,
+     re-picked: 3 of 200 (random 78, 99, 192; budgets $1,000-1,150, two in Waltham).
+  B. Confirm fraud on a flagged message the sublessor sent removes the listing too (section 13.2).
+  C. `pay()` on a paid deal is refused with "Already paid: the first month and deposit are held
+     until move-in." and no next step (after move-in: "Already paid: the first month went to the
+     sublessor at move-in.").
+  Spec sheet: B5 R-FLAG-01 and B2 Scraped Boston Listings (drop "the seeded pool is not
+  price-checked"; scam-priced rooms are left out), B2 Synthetic Data ("200 real rooms plus 20
+  synthetic top-ups"), B5 R-FLAG-01 or B4b (a sublessor's confirmed scam message removes the
+  listing). C is below its level of detail.
   Spec sheet: B2 Synthetic Data may add one line (households are partly drawn, with a minimum of
   smoking-and-pets-friendly ones); otherwise below its level of detail.
 - Decided 2026-12-03 (fixes from the PR #5 review, team asked to fix them):

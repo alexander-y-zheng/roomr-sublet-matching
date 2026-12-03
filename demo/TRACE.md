@@ -749,3 +749,92 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   money is returned".
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 5 follow-up: Part 0 (scam-priced rooms, fraud on a sublessor's message, double pay)
+- Prompt (summary): Part 0 before PR #5 is merged. A: every room in the demo passes R-FLAG-01
+  (reverse decision 3a; leave scam-priced candidates out; price synthetic top-ups at or above 60%
+  of their place's median, rounded up to $25, inside their band; re-choose the top-up counts the
+  same way; regenerate, retrain and report). B: confirming fraud on a chat message the sublessor
+  sent also removes the listing. C: `pay()` on a paid deal is refused with "Already paid: the
+  first month and deposit are held until move-in." and no next step. One regression test each;
+  update the data card, CLAUDE.md and the other tests.
+- What was built or changed (files):
+  - `ml/generate_training_data.py`: `place_reference` / `rent_floor`. `load_candidates` drops
+    candidates priced under 60% of their comparable median, using the app's reference (section
+    13.1), with a room never its own comparable. `priced_synthetic` draws a top-up's rent from the
+    candidates in its band and raises it to the place's floor, skipping places where that leaves
+    the band. Both `top_up` and `gap_top_up` use it. `generate()` checks every pool room and
+    stops if any is flagged. Data card: "Synthetic" column; the low-price paragraph is now
+    "Every room passes the price check".
+  - `ml/generator_config.py`: `GAP_TOP_UP_ROOMS` 8 / 4 / 2 -> 8 / 6 / 4.
+  - `core/config.py`: `SYNTHETIC_RENT_STEP = 25`, `SYNTHETIC_PLACE_TRIES = 2000`.
+  - `core/services.py`: `_remove_listing` (shared by listing flags and sublessor messages).
+    `confirm_fraud` on a message the sublessor sent removes the listing and cancels every open
+    match on it (`fraud`, held money returned); on a message the subletter sent it still cancels
+    only that match. `pay()`: `ALREADY_PAID` when paid; "Already paid: the first month went to
+    the sublessor at move-in." after move-in. No next step on either.
+  - `ml/DATA_CARD.md` and `models/*` regenerated; CLAUDE.md sections 9, 12.2, 12.3, 12.5, 13.2,
+    15.2 and 22.
+- How the top-up counts were re-chosen (same method as before: regenerate, retrain, then score
+  the 950 default-grid cells, the 200 seeded random cells and 2,000 fresh random answer sets,
+  seed 20261203):
+
+  | Gap top-ups (spring / summer / fall) | Fresh sets under the gap | Smallest default-grid gap | Seeded random cells under | Synthetic #1 cards (search) |
+  |---|---|---|---|---|
+  | 0 / 0 / 0 | 2.5% | 0.227 | 18 | 1 |
+  | 2 / 1 / 1 | 4.2% | 0.248 | 11 | 5 |
+  | 4 / 2 / 2 | 2.1% | 0.280 | 4 | 13 |
+  | 6 / 3 / 2 | 3.4% | 0.320 | 4 | 20 |
+  | 8 / 4 / 2 | 1.4% | 0.358 | 3 | 22 |
+  | **8 / 6 / 4 (chosen)** | **1.1%** | **0.386** | **3** | 20 |
+  | 10 / 6 / 6 | 1.1% | 0.391 | 3 | 18 |
+
+  8 / 6 / 4 is the smallest count with the best fresh-set rate; 10 / 6 / 6 adds 4 rooms for no gain.
+- Pool: 329 candidates (349 minus 20 price-flagged, 15 of them at $1,000 or less). 220 rooms =
+  200 real + 2 eligibility top-ups (fall, $1,000) + 18 gap top-ups (8 / 6 / 4). Synthetic per
+  period: spring 8, summer 6, fall 6. Live: 205. Real rooms miss the <= $1,000 minimum in summer
+  and fall (6 each, reported as missed targets); the full pool has 20 / 12 / 12. Every pool room
+  passes the price check.
+- TC_LIVE_01: at least 12 eligible live rooms in every cell (fall, $1,000). Default-answer grid:
+  smallest gap 0.386, median 0.823. Random-habit cells: 197 of 200 pass. The 2 previously accepted
+  cells now pass, so their strict xfails would XPASS. 3 different cells fall under the gap:
+  random 192 (spring, Waltham, $1,000) at 0.188, random 99 (summer, Northeastern, $1,000) at
+  0.283, and random 78 (summer, Waltham, $1,150) at 0.298. Under standing decision (i) they
+  replace the old pair in `ACCEPTED_GAP_CELLS`. Median gap over all cells: 0.814.
+- Model card (old -> new): content ROC AUC 0.874 -> 0.825; hybrid after 10 swipes 0.870 ->
+  0.819; logistic 0.875 -> 0.832; rule score 0.710 -> 0.684. Precision@5 of mutual likes:
+  LightGBM 0.390 -> 0.352, hybrid 0.403 -> 0.334, logistic 0.407 -> 0.362. Learning curve at
+  k = 10: content 0.652 -> 0.569, hybrid 0.641 -> 0.572 (hybrid - content -0.010 ± 0.010 ->
+  +0.003 ± 0.012). At k = 15 it is -0.021 ± 0.013, inside the 2-se bound. Household AUC:
+  LightGBM 0.706 -> 0.692, logistic 0.721 -> 0.737. Everything drops because the 20 cheapest-for-
+  their-area rooms, the easiest likes, are gone.
+- 40 random live-form profiles (seed `config.SEED`): #1 card under 60% of its median **0** of 40
+  (was 13). #1 card synthetic **16** of 40, while synthetic rooms are 9% of the pool.
+- Tests added: `test_fraud_on_a_sublessor_message_removes_the_listing`,
+  `test_fraud_on_a_subletter_message_cancels_only_that_match`,
+  `test_paying_twice_is_refused_as_already_paid` (`test_flow.py`);
+  `test_every_pool_room_passes_the_price_check`,
+  `test_top_cards_for_live_form_profiles_pass_the_price_check`,
+  `test_load_candidates_leaves_out_scam_priced_rooms`,
+  `test_priced_synthetic_rent_passes_the_price_check_inside_the_band`, and the renamed
+  `test_synthetic_rooms_are_live_full_period_and_priced` (`test_ml.py`). The earlier refund test
+  now expects the listing `removed` (Maya sent the message).
+- Rule or threshold changes: decision 3a reversed (sections 9 R-FLAG-01, 12.2, 13.2, 15.2, 22);
+  `GAP_TOP_UP_ROOMS` 8 / 6 / 4; accepted gap cells re-picked. No threshold changed
+  (`CONTRAST_MIN_GAP`, `MIN_ELIGIBLE`, `PRICE_LOW_FRAC` unchanged).
+- Tests run and results: `pytest -q`: 458 passed, 3 xfailed (the 3 accepted gap cells), 75 s.
+- What broke and how it was fixed:
+  - The fixture medians in the new `priced_synthetic` test first made one place impossible
+    (floor $1,025 above the $1,000 band). Fixed by changing the fixture median.
+  - Wrong `PriceReference` fields in the test stub; fixed.
+- Open questions for the team:
+  1. **Synthetic rooms are 40% of #1 cards but 9% of the pool.** They sit near 60% of their
+     place's median and cover the whole period, so they are unusually good deals for low budgets.
+     Options: price them nearer their place's median (clipped to the band; fewer low-band places
+     qualify), or keep them as they are. Not changed without the team's say.
+  2. Confirm the 3 re-picked accepted cells (decision (i) named the cells, not the rule).
+  3. Spec sheet: B5 R-FLAG-01 and B2 Scraped Boston Listings (scam-priced rooms left out, no
+     unchecked seeded pool), B2 Synthetic Data (200 real + 20 synthetic), B5 R-FLAG-01 or B4b (a
+     sublessor's confirmed scam message removes the listing).
+- Steering (team writes this):
+- Verification (team writes this):
