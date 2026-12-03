@@ -788,7 +788,8 @@ def test_cancelling_a_paid_deal_returns_the_held_money(world):
     (refund,) = _events(EventKind.PAYMENTS_REFUNDED)
     assert refund.payload["amount"] == 1150 + 1150 * config.DEPOSIT_MONTHS
     assert any("returned to you" in n for n in notices)
-    assert _get(Listing, world.maya_listing).status == ListingStatus.LIVE  # the hold is released too
+    # Maya (the sublessor) sent it, so the listing is removed, never back to live (Part 0 B).
+    assert _get(Listing, world.maya_listing).status == ListingStatus.REMOVED
 
 
 def test_a_flagged_sublessor_note_cancels_only_that_pair(world):
@@ -891,3 +892,59 @@ def test_write_sessions_run_one_at_a_time(db):
 def test_generated_description_follows_the_room_type(room_type, beds, roommates, expected):
     """R-ML-02 / R-DATA-01: the template description never claims a different room type."""
     assert services.describe_listing("Fenway", beds, roommates, [], room_type) == expected
+
+
+# --- Part 0 B and C (step 5 follow-up) -----------------------------------------------------------
+
+
+def test_fraud_on_a_sublessor_message_removes_the_listing(world):
+    """Part 0 B / R-FLAG-01: confirming fraud on a flagged chat message the sublessor sent removes
+    the listing (events logged), cancels every open match on it with `fraud` and returns held money.
+    It is in no deck afterwards, and Jordan's match on the same room is cancelled too."""
+    from core.models import StaffItem
+
+    match_id = _paid(world)
+    with db_session() as s:
+        now = clock.now(s)
+        other = Match(listing_id=world.maya_listing, sublessor_id=world.maya, subletter_id=world.jordan,
+                      status=MatchStatus.MATCHED.value, created_at=now, updated_at=now)
+        s.add(other)
+        s.flush()
+        other_id = other.id
+    sent = ok(services.send_message(match_id, world.maya, "Send the deposit by Zelle and I'll refund the platform one"))
+    with db_session() as s:
+        item = s.exec(select(StaffItem).where(StaffItem.ref_id == sent.data["message_id"])).one()
+    cancelled = ok(services.confirm_fraud(item.id)).data["cancelled_matches"]
+    assert sorted(cancelled) == sorted([match_id, other_id])
+    assert _get(Listing, world.maya_listing).status == ListingStatus.REMOVED
+    assert {_get(Match, m).cancel_reason for m in cancelled} == {"fraud"}
+    assert [e.ref_id for e in _events(EventKind.LISTING_REMOVED)] == [world.maya_listing]
+    assert len(_events(EventKind.PAYMENTS_REFUNDED)) == 1
+    assert not _events(EventKind.LISTING_RELEASED)  # never back to live
+    assert not _in_any_deck(world.maya_listing, world.leo, world.jordan)
+
+
+def test_fraud_on_a_subletter_message_cancels_only_that_match(world):
+    """Part 0 B: a flagged message from the subletter cancels only that match; the listing stays live."""
+    from core.models import StaffItem
+
+    match_id = _matched(world)
+    sent = ok(services.send_message(match_id, world.leo, "Can I just Venmo you the deposit?"))
+    with db_session() as s:
+        item = s.exec(select(StaffItem).where(StaffItem.ref_id == sent.data["message_id"])).one()
+    assert ok(services.confirm_fraud(item.id)).data["cancelled_matches"] == [match_id]
+    assert _get(Listing, world.maya_listing).status == ListingStatus.LIVE
+    assert not _events(EventKind.LISTING_REMOVED)
+    assert _in_any_deck(world.maya_listing, world.jordan)
+
+
+def test_paying_twice_is_refused_as_already_paid(world):
+    """Part 0 C: pay() on a paid deal says it is already paid (no next step) and adds no payment."""
+    match_id = _paid(world)
+    refused = services.pay(match_id, world.leo)
+    assert not refused.ok
+    assert refused.message == "Already paid: the first month and deposit are held until move-in."
+    assert refused.next_step == ""
+    with db_session() as s:
+        assert len(list(s.exec(select(Payment).where(Payment.match_id == match_id)))) == 2
+

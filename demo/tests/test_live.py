@@ -205,14 +205,16 @@ def test_TC_LIVE_01_coverage(generated):
     assert small == {}, f"{len(small)} default-answer cells with a contrast gap under CONTRAST_MIN_GAP: {small}"
 
 
-# Known residual, accepted 2026-12-03 (best demo: options (a) + (iii), then (i)): after the
-# smoking-and-pets households and the 14 synthetic gap top-ups, these random habit cells (smokers
-# with a pet at a $1,000 budget) have a contrast gap under CONTRAST_MIN_GAP; the picker returns its
-# widest pair with a warning. Each is a strict xfail, so it is noticed if it starts passing, and
-# every other cell is an ordinary assertion, so a new failing cell fails the suite.
+# Known residual, accepted 2026-12-03 (best demo: options (a) + (iii), then (i); re-picked after
+# Part 0 A priced every room to pass R-FLAG-01): after the smoking-and-pets households and the 18
+# synthetic gap top-ups, these random habit cells (budgets of $1,000-1,150, two of them Waltham)
+# have a contrast gap under CONTRAST_MIN_GAP; the picker returns its widest pair with a warning.
+# Each is a strict xfail, so it is noticed if it starts passing, and every other cell is an
+# ordinary assertion, so a new failing cell fails the suite.
 ACCEPTED_GAP_CELLS = {
-    ("summer_2027", 1000, "davis_square", "random 167"),
-    ("spring_2027", 1000, "back_bay", "random 157"),
+    ("spring_2027", 1000, "waltham", "random 192"),
+    ("summer_2027", 1000, "northeastern", "random 99"),
+    ("summer_2027", 1150, "waltham", "random 78"),
 }
 _RANDOM_LABELS = [label for label, _ in _coverage_cells() if label[3] != "default"]
 
