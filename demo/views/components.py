@@ -8,6 +8,7 @@ a person (names, notes, listing text, chat) is HTML-escaped before it goes into 
 """
 
 import html
+import re
 from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
@@ -57,6 +58,15 @@ def inject_css() -> None:
 def esc(text: Any) -> str:
     """HTML-escape, and keep "$" from starting LaTeX in Streamlit markdown."""
     return html.escape(str(text)).replace("$", "&#36;")
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]<>|$~#])")
+
+
+def md(text: Any) -> str:
+    """Escape data for plain Streamlit markdown (no HTML): markdown, table and LaTeX characters
+    show as typed. Use `esc` for markup that allows HTML."""
+    return _MD_SPECIAL.sub(r"\\\1", str(text))
 
 
 def money(amount: int) -> str:
@@ -123,7 +133,11 @@ def set_pending_persona(role: Role, option: str) -> None:
 
 
 def _marker(top: queries.TopBar, role: Role) -> tuple:
-    return top.generation, top.suggestions.get(role.value)
+    """What the window follows: a scenario load (generation first), a new suggested persona, and,
+    for the sublessor and landlord windows, every contrast pick, even one that picks the same pair
+    after the driver switched to B (section 11.6: a pick moves them to A's people)."""
+    pick = top.contrast_pick if role in (Role.SUBLESSOR, Role.LANDLORD) else None
+    return top.generation, top.suggestions.get(role.value), pick
 
 
 def persona_picker(role: Role, top: queries.TopBar, signups: dict[str, str] | None = None) -> str | None:
@@ -155,9 +169,21 @@ def persona_picker(role: Role, top: queries.TopBar, signups: dict[str, str] | No
     return st.sidebar.selectbox("Acting as", values, format_func=lambda v: labels.get(v, v), key=key)
 
 
+CARD_PREFIX = "_card_"  # session keys of the cards held in place while acted on (`pinned`)
+SEEN_MODE = "_seen_mode"
+
+
+def release_cards() -> None:
+    """Let every held card go, so the deck shows its new top card (after a ranking-mode switch)."""
+    for key in [k for k in st.session_state if str(k).startswith(CARD_PREFIX)]:
+        del st.session_state[key]
+
+
 def top_bar(role: Role) -> None:
     """Slim bar: scenario, demo clock, ranking mode (section 14.1). Refreshes every 2 s and reruns
-    the page when another window loads a scenario or changes this window's suggested persona."""
+    the page when another window loads a scenario or changes this window's suggested persona, or
+    when Demo Control switches the ranking mode (the deck then re-ranks, F11). A mode switch keeps
+    the persona: it isn't part of the persona marker."""
 
     @st.fragment(run_every=config.LIVE_REFRESH)
     def bar() -> None:
@@ -165,11 +191,44 @@ def top_bar(role: Role) -> None:
         seen = st.session_state.get(f"_seen_{persona_key(role)}")
         if seen is not None and seen != _marker(top, role):
             st.rerun(scope="app")
+        seen_mode = st.session_state.get(SEEN_MODE)
+        if seen_mode != top.mode_label:
+            st.session_state[SEEN_MODE] = top.mode_label
+            if seen_mode is not None:
+                release_cards()
+                st.rerun(scope="app")
         markup(f'<div class="topbar"><span>Scenario: <b>{esc(top.scenario or "none")}</b></span>'
                f'<span>Demo clock: <b>{top.now:%a %b %d, %Y %H:%M}</b></span>'
                f'<span><b>{esc(top.mode_label)}</b></span></div>')
 
     bar()
+
+
+def redraw_on_change(key: str, signature: Callable[[], Any]) -> None:
+    """Redraw the page within about 2 s when `signature()` changes (another window acted). The
+    panel itself is drawn in the main run, so its buttons and pickers never refresh under the
+    driver (section 14.1)."""
+    st.session_state[key] = signature()
+
+    @st.fragment(run_every=config.LIVE_REFRESH)
+    def poll() -> None:
+        if signature() != st.session_state.get(key):
+            st.rerun(scope="app")
+
+    poll()
+
+
+def waiting_for_scenario() -> None:
+    """A load resets the database, then builds the preset in many steps and records the scenario
+    name last: until then the window waits instead of drawing a half-built state, and redraws
+    within about 2 s once the scenario is there (R-UX-01)."""
+    st.info("No scenario is loaded yet, or one is loading right now.")
+    st.caption("Next: load a scenario in the admin window. This window follows within about 2 seconds.")
+    redraw_on_change("_wait_scenario", lambda: queries.top_bar().scenario)
+
+
+def when(at: Any) -> str:
+    return f"{at:%a %b %d, %H:%M}"
 
 
 def persona_header(me: queries.UserView) -> None:

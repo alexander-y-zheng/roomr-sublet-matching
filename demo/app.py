@@ -52,6 +52,9 @@ def main() -> None:
     role, label, render, signups = ROLES[role_key]
     st.sidebar.markdown(f"## {label} window")
     top = queries.top_bar()
+    if top.scenario is None and role != Role.STAFF:
+        components.waiting_for_scenario()  # no scenario yet, or one is loading right now
+        st.stop()
     option = components.persona_picker(role, top, signups)
     components.top_bar(role)
     if problem:
