@@ -931,6 +931,7 @@ class DealOption:
     label: str
     move_in: datetime
     move_out: datetime
+    moved_in: bool  # move-in confirmed: Jump to move-out needs it (step 8 follow-up C)
 
 
 def clock_deals() -> list[DealOption]:
@@ -949,5 +950,6 @@ def clock_deals() -> list[DealOption]:
                 m.id, f"{sub.display_name} in {lessor.display_name}'s room ({l.neighborhood}) · "
                       f"{STATUS_LABELS.get(m.status, m.status)}",
                 datetime.combine(agreement.start_date, config.CLOCK_JUMP_TIME),
-                datetime.combine(agreement.end_date, config.CLOCK_JUMP_TIME)))
+                datetime.combine(agreement.end_date, config.CLOCK_JUMP_TIME),
+                m.status == MatchStatus.MOVED_IN.value))
         return out

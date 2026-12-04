@@ -1269,12 +1269,15 @@ def _clock_text(when: datetime, counts: Mapping[str, int]) -> str:
 
 JUMPS = {"move_in": ("move-in", "start_date"), "move_out": ("move-out", "end_date")}
 OPEN_DEAL_STATUSES = ADVANCED_DEAL_STATUSES - {MatchStatus.COMPLETED.value}  # deals with an agreement
+MOVE_OUT_BEFORE_MOVE_IN = ("Move-in isn't confirmed for this deal yet.",
+                           "Jump to move-in, then confirm move-in in the subletter window, then jump to move-out.")
 
 
 def jump_clock(match_id: int, to: str, *, actor_id: int | None = None) -> Result:
     """Demo Control (section 14.5): jump to a deal's move-in day (agreement start) or move-out day
     (agreement end), at CLOCK_JUMP_TIME, then run the reminders and timeouts that fell due. The
-    admin window picks the deal: with several, the most recently updated one is the default."""
+    admin window picks the deal: with several, the most recently updated one is the default.
+    Move-out needs move-in confirmed for that deal first (step 8 follow-up C)."""
     with db.session_scope(write=True) as s:
         if to not in JUMPS:
             return _refuse(s, "jump_clock", "Unknown jump.", "Use Jump to move-in or Jump to move-out.",
@@ -1288,6 +1291,9 @@ def jump_clock(match_id: int, to: str, *, actor_id: int | None = None) -> Result
         if match.status not in OPEN_DEAL_STATUSES:
             return _refuse(s, "jump_clock", f"That deal is {match.status.replace('_', ' ')}.",
                            "Pick an open deal.", actor_id=actor_id)
+        if to == "move_out" and match.status != MatchStatus.MOVED_IN.value:  # step 8 follow-up C
+            return _refuse(s, "jump_clock", MOVE_OUT_BEFORE_MOVE_IN[0], MOVE_OUT_BEFORE_MOVE_IN[1],
+                           actor_id=actor_id)
         when = datetime.combine(getattr(agreement, field_name), config.CLOCK_JUMP_TIME)
         if when <= clock.now(s):
             return _refuse(s, "jump_clock", f"The demo clock is already past {label} ({when:%b %d, %Y %H:%M}).",

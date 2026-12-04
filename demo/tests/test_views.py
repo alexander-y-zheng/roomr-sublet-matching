@@ -632,15 +632,43 @@ def test_mode_switch_reaches_the_other_windows(seeded, guard):
 def test_jump_clock_service(seeded):
     b = scenarios.load_scenario("F8_DOUBLE_BOOKING").build
     deal_id = b.matches["leo:maya_room"]
+    leo, maya = b.users["leo"], b.users["maya"]
     deals = queries.clock_deals()
-    assert [d.match_id for d in deals] == [deal_id]
+    assert [d.match_id for d in deals] == [deal_id] and not deals[0].moved_in
     assert not services.jump_clock(deal_id, "sideways").ok
     assert "no agreement" in services.jump_clock(b.matches["jordan:maya_room"], "move_in").message
-    moved = services.jump_clock(deal_id, "move_out")
-    assert moved.ok and moved.data["now"] == deals[0].move_out
-    assert moved.data["expired"] == 1  # Leo's second deal (Noor's room) timed out on the way
+    early = services.jump_clock(deal_id, "move_out")  # step 8 follow-up C: move-in first
+    assert not early.ok and early.message == services.MOVE_OUT_BEFORE_MOVE_IN[0] and early.next_step
+    moved = services.jump_clock(deal_id, "move_in")
+    assert moved.ok and moved.data["now"] == deals[0].move_in
+    assert moved.data["expired"] == 1  # due-time rule kept (B1): Leo's second deal timed out on the way
+    for user in (maya, leo):
+        assert services.sign_agreement(deal_id, user).ok
+    assert services.pay(deal_id, leo).ok and services.confirm_move_in(deal_id, leo).ok
+    assert queries.clock_deals()[0].moved_in
+    out = services.jump_clock(deal_id, "move_out")
+    assert out.ok and out.data["now"] == deals[0].move_out
     back = services.jump_clock(deal_id, "move_in")
     assert not back.ok and "already past move-in" in back.message
+
+
+def test_move_out_button_waits_for_move_in(seeded, guard):
+    """Step 8 follow-up C: Jump to move-out is disabled, with the reason under it, until move-in
+    is confirmed for the picked deal."""
+    b = scenarios.load_scenario("F8_DOUBLE_BOOKING").build
+    admin = Window("admin", guard)
+    assert _button(admin, "adm_move_out").proto.disabled
+    assert f"{services.MOVE_OUT_BEFORE_MOVE_IN[0]} {services.MOVE_OUT_BEFORE_MOVE_IN[1]}" in [c.value for c in admin.at.caption]
+    deal_id, leo = b.matches["leo:maya_room"], b.users["leo"]
+    admin.click(key="adm_move_in")
+    for user in (b.users["maya"], leo):
+        services.sign_agreement(deal_id, user)
+    services.pay(deal_id, leo)
+    services.confirm_move_in(deal_id, leo)
+    admin.run()
+    assert not _button(admin, "adm_move_out").proto.disabled
+    admin.click(key="adm_move_out")
+    assert any(s.startswith("Jumped to move-out.") for s in _successes(admin))
 
 
 def test_load_scenario_service_refuses_an_unknown_name(seeded):

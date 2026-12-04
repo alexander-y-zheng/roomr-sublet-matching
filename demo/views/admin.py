@@ -8,7 +8,8 @@ mode switch redraws their deck (components.top_bar).
 
 Jump to move-in / move-out act on one deal: the "Deal" picker lists deals with an agreement that
 aren't finished, most recently updated first, and defaults to the first. Move-in is the
-agreement's start date and move-out its end date, both at CLOCK_JUMP_TIME (09:00). Every clock
+agreement's start date and move-out its end date, both at CLOCK_JUMP_TIME (09:00); move-out waits
+until move-in is confirmed for that deal (step 8 follow-up C). Every clock
 move runs the 48 h reminders and 72 h expiries that fell due, stamped at their due times.
 """
 
@@ -169,11 +170,14 @@ def demo_clock(top: queries.TopBar, staff_id: int | None) -> None:
     for col, to, label, at in ((move_in, "move_in", "Jump to move-in", deal.move_in if deal else None),
                                (move_out, "move_out", "Jump to move-out", deal.move_out if deal else None)):
         passed = at is not None and at <= top.now
+        waiting = to == "move_out" and deal is not None and not deal.moved_in  # step 8 follow-up C
         text = f"{label} ({at:%b %d})" if at else label
-        if col.button(text, key=f"adm_{to}", disabled=deal is None or passed, use_container_width=True):
+        if col.button(text, key=f"adm_{to}", disabled=deal is None or passed or waiting, use_container_width=True):
             ui.act(services.jump_clock(deal.match_id, to, actor_id=staff_id))
         if passed:
             col.caption(f"Already past ({at:%b %d, %Y %H:%M}).")
+        elif waiting:
+            col.caption(f"{services.MOVE_OUT_BEFORE_MOVE_IN[0]} {services.MOVE_OUT_BEFORE_MOVE_IN[1]}")
     if deal is None:
         st.caption("Jump to move-in and move-out need a deal with an agreement: one appears once a landlord "
                    "approves a subletter.")
