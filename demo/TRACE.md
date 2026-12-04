@@ -1223,3 +1223,44 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      (`config.SCENARIOS`); please check the wording.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 8 follow-up Part 0: L6 table, team answers, move-out after move-in
+- Prompt (summary): on `feat/step-9-finish` from main (after the step 8 PR was merged).
+  A. The L6 table ranked different rooms in its two columns ("At 0 swipes" included rooms swiped
+  since), so every number seemed to drop and A showed 79% next to the pair's 75%: rank the same
+  rooms in both, show each room's move, add a caption for the swiped rooms left out, report
+  LIVE_BACKUP's columns. B. Team answers to the step 8 open questions: 1 keep the due-time rule
+  (a clock jump expires every request that fell due on the way); 2 the `config.SCENARIOS`
+  descriptions stay. C. Jump to move-out stays disabled until move-in is confirmed for that deal,
+  with the reason under the button, and `services.jump_clock` refuses it with a next step.
+- What was built or changed (files):
+  - `core/matching.py`: `ranking_before_after` returns `RankingBeforeAfter(before, now,
+    left_out)`. Both columns rank the rooms still in the deck: "before" with no history (content
+    only, as at 0 swipes), "now" as the deck ranks them. Each `RankRow` carries its rank and the
+    same room's rank in the other column; `left_out` counts the eligible rooms already swiped.
+  - `views/admin.py`: "Now" has a Move column ("▲ was #2", "▼ was #1", "same place"), and the
+    caption reads "Both columns rank the rooms still in the deck. {n} rooms already swiped are
+    left out." Jump to move-out is disabled until the deal is moved in, with the reason under it.
+  - `core/services.py`: `jump_clock` refuses move-out before move-in (`MOVE_OUT_BEFORE_MOVE_IN`:
+    "Move-in isn't confirmed for this deal yet." / "Jump to move-in, then confirm move-in in the
+    subletter window, then jump to move-out."). `core/queries.py`: `DealOption.moved_in`.
+  - `tests/test_views.py`: the L6 test checks both columns against the deck, that no swiped room
+    appears, each move and the caption; `test_jump_clock_service` now refuses move-out first,
+    jumps to move-in (expiring Leo's second deal on the way, B1), signs, pays, confirms move-in,
+    then jumps to move-out; new `test_move_out_button_waits_for_move_in`.
+  - CLAUDE.md sections 14.5, 16.1 (L6 wording) and 22.
+- LIVE_BACKUP's L6 table after (36 rooms in the deck, 8 swiped left out; A = room 122, which
+  Quinn liked, so it is in neither column; B = room 205, #35 of 36):
+  - At 0 swipes: 1 Somerville 62%, 2 West Medford 59%, 3 Davis Square 59%, 4 Davis Square 59%,
+    5 Somerville 56%.
+  - Now, after 8 swipes: 1 West Medford 59% (▲ was #2), 2 Somerville 57% (▼ was #1),
+    3 Mission Hill 56% (▲ was #10), 4 Packard's Corner 56% (▲ was #8), 5 Somerville 56% (same place).
+  Some numbers still drop (Somerville 62 -> 57%): CF moves each room's score up or down from what
+  the profile liked and passed. That is the real effect of 8 swipes, not a mismatch of rooms.
+- Rule or threshold changes: none (B keeps the due-time rule and the descriptions).
+- Tests run and results: `pytest -q`: 545 passed, 3 xfailed (the 3 accepted gap cells), 173 s
+  (544 before; 1 new test).
+- What broke and how it was fixed: nothing broke.
+- Open questions for the team: none.
+- Steering (team writes this):
+- Verification (team writes this):

@@ -781,13 +781,17 @@ other). List of units and their current deals.
   show "No scenario is loaded yet, or one is loading right now" (step 8).
 - **Live controls**: **Pick contrast pair** for the audience profile (shows "A: {name}, {x}% ·
   B: {name}, {y}%" and a warning if the gap is small); **Show ranking before/after swipes**
-  (side-by-side top 5 at 0 swipes and now). Every pick moves the sublessor and landlord windows
-  to A's people, even when it picks the same pair again.
+  (side by side: the rooms still in the deck, top 5 as ranked at 0 swipes, content only, and top 5
+  now, each with its move, "▲ was #10"; a caption counts the rooms already swiped, which are in
+  neither column). Every pick moves the sublessor and landlord windows to A's people, even when
+  it picks the same pair again.
 - **Demo clock**: current time, buttons for +1 day, +72 hours, jump to move-in, jump to move-out.
   The jumps act on the deal picked in a "Deal" dropdown (deals with an agreement that aren't
   finished, most recently updated first; the first is the default): move-in is the agreement's
-  start date, move-out its end date, both at `CLOCK_JUMP_TIME` (09:00). Every clock move runs the
-  reminders and expiries that fell due (section 8).
+  start date, move-out its end date, both at `CLOCK_JUMP_TIME` (09:00). Jump to move-out stays
+  disabled, with the reason under it, until move-in is confirmed for that deal, and
+  `services.jump_clock` refuses it with a next step. Every clock move runs the reminders and
+  expiries that fell due (section 8), other deals' included.
 - **Switches**: ranking mode (hybrid / content / rules); force the student check to fail. A mode
   switch redraws the other windows' decks within about 2 s.
 - **Staff review queue**: flagged listings, chat messages and like notes, each with its reasons,
@@ -892,7 +896,7 @@ The build is done when every item below works, run through the four windows with
 - [ ] L3. Subletter: the form only offers allowed values (name list, period dropdown, budget slider, work-area list, fixed answers); submitting creates the profile with `is_audience=True`.
 - [ ] L4. Subletter: the deck shows cards with match %, 2–3 true reasons, 1–2 watch-outs, and "Ranked by: hybrid model".
 - [ ] L5. Subletter: after each swipe the counter increases, the CF weight bar grows, and the remaining cards re-order. By swipe 8, at least one card shows "Because you liked the room in ...".
-- [ ] L6. Admin: **Show ranking before/after swipes** shows the top 5 at 0 swipes next to the top 5 now.
+- [ ] L6. Admin: **Show ranking before/after swipes** shows the top 5 at 0 swipes next to the top 5 now (the same rooms, the ones still in the deck, with each room's move).
 - [ ] L7. Admin: **Pick contrast pair** returns A and B with a gap of at least 30 points and switches the sublessor and landlord windows to A's people.
 - [ ] L8. Sublessor as A: the audience spotlight shows a high match % and a top rank, with reasons.
 - [ ] L9. Sublessor as B: the spotlight shows a low match % and a low rank, with watch-outs; B's own deck top shows other subletters who fit B better.
@@ -1268,4 +1272,14 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   while no scenario is recorded (a load records it last); every contrast pick moves the sublessor
   and landlord windows to A's people, even for the same pair (section 14.5). The preset list and
   its one-line descriptions are `config.SCENARIOS`. Below the spec sheet's level of detail.
+- Decided 2026-12-03 (step 8 follow-up Part 0, team request):
+  A. The L6 table ranks the same rooms in both columns: the rooms still in the deck, at 0 swipes
+     (content only) and now, with each room's move; rooms already swiped are counted in a caption
+     and left out. Before, "At 0 swipes" listed rooms swiped since, so every number seemed to drop
+     (section 14.5).
+  B. Team answers to the step 8 open questions: 1 a clock jump keeps expiring every request that
+     fell due on the way, other deals' included; 2 the `config.SCENARIOS` descriptions stay.
+  C. Jump to move-out waits until move-in is confirmed for that deal (section 14.5).
+  Spec sheet: B8 may describe L6 as "the same rooms ranked before and after"; the rest is below
+  its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
