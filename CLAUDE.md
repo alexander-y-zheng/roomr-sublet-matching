@@ -749,9 +749,17 @@ updates the model card. CF already updates after every swipe without retraining.
 - In the sublessor window, when a contrast pair exists, two sidebar buttons switch instantly:
   **View as strong match (A)** and **View as weak match (B)**.
 - Shared state lives only in SQLite. `st.session_state` holds form drafts only.
-- Panels that show other people's actions (queues, likes, matches, chat, status timelines,
-  the audience spotlight) are wrapped in `@st.fragment(run_every="2s")`. Forms and the swipe
-  card being acted on are not inside refreshing fragments.
+- Each window has one refreshing panel, a watcher that draws nothing (`components.live_watch`,
+  `@st.fragment(run_every="2s")`, at the top of the page, outside any tab). It compares
+  `queries.change_signature()` (reset generation, scenario, newest event id) with the one the page
+  was drawn with and redraws the whole page when it changed. Every state change writes an event
+  (R-LOG-01), so the panels that show other people's actions (queues, likes, matches, chat,
+  status timelines, the audience spotlight, the dashboard) follow within about 2 s, and their work
+  runs only when something changed. The card being acted on is held in place across redraws, and
+  forms keep what was typed (performance pass, 2026-12-04; before, each panel was its own
+  refreshing fragment).
+- Buttons that call a service do it in the button's callback (`components.on_click`), so a click
+  runs the page once.
 - Every preset form has a **Fill demo values** button so drivers don't type during the demo.
 - Every screen shows the current scenario name, demo-clock time and ranking mode in a slim top bar.
 
@@ -800,7 +808,7 @@ other). List of units and their current deals.
   switch redraws the other windows' decks within about 2 s.
 - **Staff review queue**: flagged listings, chat messages and like notes, each with its reasons,
   **Clear** / **Confirm fraud**.
-- **Dashboard** (events only, R-LOG-01; refreshes every 2 s): listings filled before move-out
+- **Dashboard** (events only, R-LOG-01; redraws within about 2 s of each event): listings filled before move-out
   ("n of m live listings": signed on or before the listing's start date), median days from
   listing to signed agreement (from `listing_created`, or from `population_loaded` for pool
   rooms), funnel (signed up -> verified -> listing live -> swiped -> matched -> proposed ->
@@ -1317,4 +1325,27 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   shorter factor labels on the model card; "1 room" not "1 rooms". Spec sheet: B4b or B7 may
   describe the dashboard's two columns and the "filled before move-out" definition; B8 may
   say retrain is not offered; the rest is below its level of detail.
+- Decided 2026-12-04 (performance pass, team asked for the Streamlit fixes, branch
+  `perf/streamlit-speed`): the demo was slow everywhere and a window sometimes went blank.
+  Measured with four windows open: the per-panel 2 s refreshes took about 110 s of server time per
+  idle minute (55-112% of a CPU core), so every click queued behind them; a swipe took 0.9-1.7 s;
+  and the admin page crashed in the browser ("Cannot set a node at a delta path") when a panel
+  nested in its tabs refreshed during a full redraw.
+  1. One watcher per window (`components.live_watch`, `queries.change_signature()`) replaces the
+     ten refreshing panels; the page redraws only when the reset generation, scenario or newest
+     event changed (section 14.1). The per-panel signatures (`matches_signature`,
+     `landlord_signature`, `staff_signature`, `demo_control_signature`) are gone.
+  2. Buttons that call a service do it in their callback (`components.on_click`), so a click runs
+     the page once, not twice (section 14.1).
+  3. The model card charts are plain Vega-Lite specs (`st.vega_lite_chart`): Altair's validation
+     was 60% of each admin run.
+  4. The sublessor window scores the spotlight and Likes you once per run, not twice.
+  5. `RUNBOOK.md`: open the admin window first after `streamlit run` (about 20 s of imports, once
+     per server) and press F5 on a blank window.
+  Tried, not kept: one LightGBM thread per prediction. It helped little under load and made single
+  calls and the `LIVE_BACKUP` load about 10% slower.
+  After (same four windows): 11 s of server time per idle minute (7% of a core), a swipe in
+  0.27-0.49 s, `LIVE_BACKUP` loads in 0.5-0.8 s with the windows open (was 2.3-3.0 s), and 24
+  scenario loads with no blank window (before: the same 12-load cycle blanked the admin page, and
+  so did ordinary use once). Below the spec sheet's level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

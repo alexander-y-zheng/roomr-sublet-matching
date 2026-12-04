@@ -3,8 +3,8 @@ of item ("Listing" and "Subletter for unit"), and the landlord's units with thei
 
 Approve, or Reject with a reason from LANDLORD_REJECT_REASONS: both buttons work whatever the
 landlord's `demo_response` is (section 10: demo_response never fires by itself). The queue and the
-units redraw within about 2 s when another window changes them; the buttons are drawn in the main
-run, so they never refresh under the driver (section 14.1). About a subletter the landlord sees
+units redraw within about 2 s when another window changes them (the window's watcher,
+`components.live_watch`, section 14.1). About a subletter the landlord sees
 first name, school, dates, answers and match facts only (R-PRIV-01).
 """
 
@@ -23,7 +23,6 @@ def render(option: str | None, top: queries.TopBar) -> None:
         st.info("That account no longer exists. Pick another one under Acting as.")
         return
     ui.notifications(me.id)
-    ui.redraw_on_change(f"_lsig_{me.id}", lambda: queries.landlord_signature(me.id))
     st.header(account.company)
     ui.markup(f'<div class="chips">{ui.synthetic_chip()}'
               f'{ui.check_chip(account.verified, "Verified account" if account.verified else "Account not verified")}'
@@ -98,16 +97,17 @@ def actions(user_id: int, item: queries.QueueItem) -> None:
     """Approve, or Reject with a reason (either works whatever demo_response is, section 10)."""
     decide = services.landlord_decide_listing if item.kind == "listing" else services.landlord_decide_match
     k = f"{item.approval_id}_{user_id}"
+    reason_key = f"ll_reason_{k}"
+
+    def reject() -> None:
+        ui.flash(decide(item.approval_id, user_id, approve=False, reason=st.session_state.get(reason_key)))
+
     left, middle, right = st.columns([1, 2, 1])
-    if left.button("Approve", key=f"ll_ok_{k}", type="primary", use_container_width=True):
-        ui.act(decide(item.approval_id, user_id, approve=True), rerun=False)
-        st.rerun(scope="app")
-    reason = middle.selectbox("Reason to reject", list(config.LANDLORD_REJECT_REASONS), index=None,
-                              placeholder="Pick a reason to reject", key=f"ll_reason_{k}",
-                              label_visibility="collapsed")
-    if right.button("Reject", key=f"ll_no_{k}", use_container_width=True):
-        ui.act(decide(item.approval_id, user_id, approve=False, reason=reason), rerun=False)
-        st.rerun(scope="app")
+    left.button("Approve", key=f"ll_ok_{k}", type="primary", use_container_width=True,
+                on_click=ui.on_click(decide, item.approval_id, user_id, approve=True))
+    middle.selectbox("Reason to reject", list(config.LANDLORD_REJECT_REASONS), index=None,
+                     placeholder="Pick a reason to reject", key=reason_key, label_visibility="collapsed")
+    right.button("Reject", key=f"ll_no_{k}", use_container_width=True, on_click=reject)
 
 
 # --- Units and their deals --------------------------------------------------------------------

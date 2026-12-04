@@ -5,6 +5,7 @@ deck, Likes you, and matches with chat, proposal, roommate approvals and the agr
 Reads come from core/queries.py and core/matching.py; every change is a core/services.py call.
 """
 
+import functools
 from typing import Any
 
 import streamlit as st
@@ -44,13 +45,15 @@ def render(option: str | None, top: queries.TopBar) -> None:
     listing = pick_listing(me, listings, top)
     status_card(listing)
     if listing.is_live:
-        review_panel(me, listing)
-        spotlight(me, listing)
+        spot = matching.spotlight(listing.id)  # scored once per run, shared by the panels below
+        likers = matching.likes_you_listing(listing.id)
+        review_panel(me, listing, spot, likers)
+        spotlight(listing, spot)
         swipe, likes, deals, mine = ui.tabs(["Swipe subletters", "Likes you", "Matches", "My listing"], "sublessor_live")
         with swipe:
             deck_tab(me, listing)
         with likes:
-            likes_tab(me, listing)
+            likes_tab(listing, likers)
     else:
         deals, mine = ui.tabs(["Matches", "My listing"], "sublessor")
     with deals:
@@ -215,31 +218,20 @@ def listing_form(me: queries.UserView) -> None:
 
 
 def status_card(listing: queries.ListingView) -> None:
-    """Pending, live, blocked, rejected or no response (with Resend). Refreshes every 2 s and
-    redraws the page when the landlord or staff change the status in another window."""
-    key = f"_lstatus_{listing.id}"
-    st.session_state[key] = listing.status
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def card() -> None:
-        now = queries.listing_view(listing.id)
-        if now is None:
-            return
-        if now.status != st.session_state.get(key):
-            st.rerun(scope="app")
-        with st.container(border=True):
-            ui.markup(f"**{ui.esc(now.neighborhood)} · {ui.money(now.rent)}/month** · "
-                      f"{ui.esc(ui.dates(now.start_date, now.end_date))}  \n"
-                      + ui.chip(now.badge, "badge")
-                      + ui.check_chip(now.landlord_verified, f"{now.landlord_company or 'No landlord'} · "
-                                      + ("verified" if now.landlord_verified else "not verified")))
-            ui.banner(ui.listing_tone(now.status), now.headline)
-            if now.next_step:
-                st.caption(f"Next: {now.next_step}")
-            if now.can_resend and st.button("Resend", key=f"resend_{now.id}", type="primary"):
-                ui.act(services.resend_listing_approval(now.id, now.sublessor_id))
-
-    card()
+    """Pending, live, blocked, rejected or no response (with Resend). The window redraws when the
+    landlord or staff change the status in another window (`components.live_watch`)."""
+    with st.container(border=True):
+        ui.markup(f"**{ui.esc(listing.neighborhood)} · {ui.money(listing.rent)}/month** · "
+                  f"{ui.esc(ui.dates(listing.start_date, listing.end_date))}  \n"
+                  + ui.chip(listing.badge, "badge")
+                  + ui.check_chip(listing.landlord_verified, f"{listing.landlord_company or 'No landlord'} · "
+                                  + ("verified" if listing.landlord_verified else "not verified")))
+        ui.banner(ui.listing_tone(listing.status), listing.headline)
+        if listing.next_step:
+            st.caption(f"Next: {listing.next_step}")
+        if listing.can_resend:
+            st.button("Resend", key=f"resend_{listing.id}", type="primary",
+                      on_click=ui.on_click(services.resend_listing_approval, listing.id, listing.sublessor_id))
 
 
 def listing_summary(listing: queries.ListingView) -> None:
@@ -265,58 +257,48 @@ def _review_key(listing_id: int) -> str:
     return f"_review_l_{listing_id}"
 
 
-def _find_card(listing_id: int, subletter_id: int) -> SubletterCard | None:
-    spot = matching.spotlight(listing_id)
+def _find_card(spot: matching.Spotlight | None, likers: list[SubletterCard],
+               subletter_id: int) -> SubletterCard | None:
     if spot is not None and spot.card is not None and spot.card.user_id == subletter_id:
         return spot.card
-    return next((c for c in matching.likes_you_listing(listing_id) if c.user_id == subletter_id), None)
+    return next((c for c in likers if c.user_id == subletter_id), None)
 
 
-def review_panel(me: queries.UserView, listing: queries.ListingView) -> None:
-    """The card picked from the spotlight or Likes you, outside any refreshing panel (section
-    14.1), so it holds still while the household decides."""
+def review_panel(me: queries.UserView, listing: queries.ListingView, spot: matching.Spotlight | None,
+                 likers: list[SubletterCard]) -> None:
+    """The card picked from the spotlight or Likes you, held in place while the household decides
+    (section 14.1), even when another window's action redraws the page."""
     key = _review_key(listing.id)
     subletter_id = st.session_state.get(key)
     if subletter_id is None:
         return
-    card = _find_card(listing.id, subletter_id)
+    card = _find_card(spot, likers, subletter_id)
     if card is None:
         st.session_state.pop(key, None)
         return
     st.subheader(f"Reviewing {card.first_name}")
     ui.subletter_card(card)
-    choice = ui.subletter_swipe_form(card, f"review_{listing.id}")
-    if choice is not None:
-        swipe(me, listing.id, card.user_id, choice)
-    if st.button("Back", key=f"review_back_{listing.id}"):
-        st.session_state.pop(key, None)
-        st.rerun()
+    ui.subletter_swipe_form(card, f"review_{listing.id}", functools.partial(swipe, me, listing.id, card.user_id))
+    st.button("Back", key=f"review_back_{listing.id}", on_click=ui.pop_state(key))
 
 
-def spotlight(me: queries.UserView, listing: queries.ListingView) -> None:
+def spotlight(listing: queries.ListingView, spot: matching.Spotlight | None) -> None:
     """Pinned "Audience profile" card with its match % and rank in this household's list."""
+    if spot is None:
+        return
     review = _review_key(listing.id)
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def pinned() -> None:
-        spot = matching.spotlight(listing.id)
-        if spot is None:
-            return
-        with st.container(border=True):
-            st.markdown("**Audience profile** (demo mode)")
-            st.markdown(f"#### {spot.message}")
-            if spot.card is not None:
-                ui.subletter_card(spot.card)
-            if spot.household_liked is True:
-                st.success("You liked this profile.")
-            elif spot.household_liked is False:
-                st.info("You passed on this profile.")
-            elif spot.card is not None and spot.eligible and st.session_state.get(review) != spot.card.user_id:
-                if st.button("Swipe on this profile", key=f"spot_review_{listing.id}", type="primary"):
-                    st.session_state[review] = spot.card.user_id
-                    st.rerun(scope="app")
-
-    pinned()
+    with st.container(border=True):
+        st.markdown("**Audience profile** (demo mode)")
+        st.markdown(f"#### {spot.message}")
+        if spot.card is not None:
+            ui.subletter_card(spot.card)
+        if spot.household_liked is True:
+            st.success("You liked this profile.")
+        elif spot.household_liked is False:
+            st.info("You passed on this profile.")
+        elif spot.card is not None and spot.eligible and st.session_state.get(review) != spot.card.user_id:
+            st.button("Swipe on this profile", key=f"spot_review_{listing.id}", type="primary",
+                      on_click=ui.set_state(review, spot.card.user_id))
 
 
 def deck_tab(me: queries.UserView, listing: queries.ListingView) -> None:
@@ -331,38 +313,29 @@ def deck_tab(me: queries.UserView, listing: queries.ListingView) -> None:
     card = by_id[ui.pinned(f"_card_l_{listing.id}", [c.user_id for c in deck.cards])]
     st.caption(ui.count(len(deck.cards), "subletter") + " in your deck")
     ui.subletter_card(card)
-    choice = ui.subletter_swipe_form(card, f"deck_{listing.id}")
-    if choice is not None:
-        swipe(me, listing.id, card.user_id, choice)
+    ui.subletter_swipe_form(card, f"deck_{listing.id}", functools.partial(swipe, me, listing.id, card.user_id))
     rest = [c for c in deck.cards if c.user_id != card.user_id][:4]
     if rest:
         st.caption("Next in your deck: " + " · ".join(f"{c.first_name} {c.match_pct}%" for c in rest))
 
 
 def swipe(me: queries.UserView, listing_id: int, subletter_id: int, choice: dict[str, Any]) -> None:
+    """The swipe buttons' callback: the page then runs once, showing the result."""
     result = services.swipe_subletter(me.id, listing_id, subletter_id, **choice)
     st.session_state.pop(f"_card_l_{listing_id}", None)
     st.session_state.pop(_review_key(listing_id), None)
     if result.data.get("matched"):
         ui.mark_notifications_seen(me.id)
-    ui.act(result, celebrate=bool(result.data.get("matched")))
+    ui.flash(result, celebrate=bool(result.data.get("matched")))
 
 
-def likes_tab(me: queries.UserView, listing: queries.ListingView) -> None:
+def likes_tab(listing: queries.ListingView, likers: list[SubletterCard]) -> None:
     review = _review_key(listing.id)
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def listing_likes() -> None:
-        cards = matching.likes_you_listing(listing.id)
-        if not cards:
-            st.caption("No one has liked your room yet. Subletters who like it show up here, best match first.")
-        for c in cards:
-            cols = st.columns([4, 1])
-            note = f" · “{ui.esc(c.note)}”" if c.note else ""
-            cols[0].markdown(f"**{c.match_pct}%** · {ui.esc(c.first_name)}"
-                             f"{' (' + ui.esc(c.school) + ')' if c.school else ''}{note}", unsafe_allow_html=True)
-            if cols[1].button("Review", key=f"likes_review_{listing.id}_{c.user_id}"):
-                st.session_state[review] = c.user_id
-                st.rerun(scope="app")
-
-    listing_likes()
+    if not likers:
+        st.caption("No one has liked your room yet. Subletters who like it show up here, best match first.")
+    for c in likers:
+        cols = st.columns([4, 1])
+        note = f" · “{ui.esc(c.note)}”" if c.note else ""
+        cols[0].markdown(f"**{c.match_pct}%** · {ui.esc(c.first_name)}"
+                         f"{' (' + ui.esc(c.school) + ')' if c.school else ''}{note}", unsafe_allow_html=True)
+        cols[1].button("Review", key=f"likes_review_{listing.id}_{c.user_id}", on_click=ui.set_state(review, c.user_id))

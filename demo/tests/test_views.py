@@ -357,22 +357,48 @@ def test_audience_profile_becomes_the_subletter_windows_suggestion(seeded, guard
     assert _persona(w, "subletter") == queries.user_option(uid)
 
 
-def test_demo_control_signature_follows_the_other_windows(seeded):
-    """The admin's Demo Control redraws when the audience profile is created, verified or swipes,
-    and when a deal the clock can jump to moves (step 9: Pick contrast pair stayed disabled)."""
+def test_change_signature_follows_the_other_windows(seeded):
+    """Every window redraws when `queries.change_signature()` changes (components.live_watch,
+    performance pass 2026-12-04). It changes on each action another window takes (creating,
+    verifying and swiping with the audience profile, as step 9's Demo Control needed; a message;
+    a landlord decision; a scenario load) and not on reads, so an idle window stays idle."""
     from core import matching
 
     scenarios.load_scenario("LIVE")
-    seen = [queries.demo_control_signature()]
+    seen = [queries.change_signature()]
     made = services.create_audience_profile(**{**cast.QUINN, "email": "quinn@example.com"})
-    seen.append(queries.demo_control_signature())
-    services.verify_school_email(made.data["user_id"], config.AUDIENCE_DEFAULT_EMAIL)
-    seen.append(queries.demo_control_signature())
-    card = matching.subletter_deck(made.data["user_id"]).cards[0]
-    assert services.swipe_listing(made.data["user_id"], card.listing_id, liked=True).ok
-    seen.append(queries.demo_control_signature())
+    seen.append(queries.change_signature())
+    uid = made.data["user_id"]
+    services.verify_school_email(uid, config.AUDIENCE_DEFAULT_EMAIL)
+    seen.append(queries.change_signature())
+    card = matching.subletter_deck(uid).cards[0]
+    assert services.swipe_listing(uid, card.listing_id, liked=True).ok
+    seen.append(queries.change_signature())
+    approval = queries.landlord_queue(queries.user_by_persona("northline"))[0]
+    assert services.landlord_decide_listing(approval.approval_id, queries.user_by_persona("northline"),
+                                            approve=True).ok
+    seen.append(queries.change_signature())
     assert len(set(seen)) == len(seen)
-    scenarios.load_scenario("F7_ROOMMATE_REJECTS")
-    before = queries.demo_control_signature()
-    scenarios.load_scenario("F8_DOUBLE_BOOKING")
-    assert queries.demo_control_signature() != before
+
+    still = queries.change_signature()
+    matching.subletter_deck(uid), matching.likes_you_subletter(uid), queries.dashboard(), queries.top_bar()
+    assert queries.change_signature() == still  # reads never look like a change
+
+    scenarios.load_scenario("AFTER_MATCH")
+    before = queries.change_signature()
+    match = queries.matches_for(queries.user_by_persona("leo"))[0]
+    assert services.send_message(match.id, queries.user_by_persona("leo"), "Hi Maya!").ok
+    assert queries.change_signature() != before
+    before = queries.change_signature()
+    scenarios.load_scenario("AFTER_MATCH")  # the same preset again: the same ids, a new generation
+    assert queries.change_signature() != before
+
+
+def test_one_refreshing_panel_per_window():
+    """Each window has one 2 s check (components.live_watch) and no other refreshing panel: the
+    per-panel refreshes kept the server busy and, nested in tabs, blanked the admin page
+    ("Cannot set a node at a delta path"; performance pass 2026-12-04)."""
+    found = {p.name: p.read_text(encoding="utf-8").count("run_every") for p in VIEW_FILES}
+    assert found["components.py"] == 1 and sum(found.values()) == 1, found
+    source = (VIEW_FILES[0].parent / "views" / "components.py").read_text(encoding="utf-8")
+    assert "def live_watch" in source and "components.live_watch()" in VIEW_FILES[0].read_text(encoding="utf-8")

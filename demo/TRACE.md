@@ -1341,3 +1341,72 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      again?
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-04 · Performance pass: one watcher per window, one run per click
+
+- Prompt (summary): "Why is the demo so slow, and why does it sometimes show a blank page?", then
+  "everything is slow, is there a way to make it faster? is it a limitation of streamlit?", then
+  (after FastAPI + React was weighed and not recommended this late) "go ahead with your
+  recommendations in streamlit in a new branch".
+- Diagnosis (measured on this machine, a throwaway database, four windows of the integrated browser):
+  - Idle with four windows open, the ten 2 s panels took about 110 s of server time per minute
+    (logged per script run) and 55-112% of a CPU core. The sublessor window ran its six panels
+    back to back in 2-4.5 s, so a click there waited up to 4.5 s before it started. Each panel
+    re-ran its own queries and scoring (spotlight 70-115 ms, Likes you 55 ms alone).
+  - A swipe took 0.9-1.7 s from click to settled page: the page ran twice (the `if st.button():`
+    handler, then st.rerun()).
+  - The admin page went blank: the browser threw "Cannot set a node at a delta path" (Streamlit's
+    frontend, `applyDelta`) when a refreshing panel nested in st.tabs sent an update during a full
+    redraw. Seen in the team's own admin tab and reproduced with 12 scenario loads in a row.
+  - Cold start: about 19 s before the first window draws after `streamlit run`, mostly imports
+    (lightgbm imports scikit-learn and SciPy: 8 s; pandas and SQLAlchemy: 4.5 s). Once per server.
+  - Admin page run: 60% of it was Altair validating the three model card charts.
+- What was built or changed (files):
+  - `views/components.py`: `live_watch()` (the window's one 2 s fragment; draws nothing) and
+    `queries.change_signature()`; the top bar, notifications, deal cards and chat are drawn with
+    the page; `on_click()` (a service in a button callback); the swipe forms take an `on_choice`
+    callback; `set_state` / `pop_state`; `review_button` and the old `redraw_on_change` are gone.
+  - `app.py`: calls `live_watch()` once, before the waiting screen.
+  - `views/sublessor.py`, `views/subletter.py`, `views/landlord.py`, `views/admin.py`: no
+    fragments; buttons use callbacks; the spotlight and Likes you are scored once per run; the
+    model card charts are Vega-Lite specs (`curve_spec`, `factors_spec`).
+  - `core/queries.py`: `change_signature()` added; `matches_signature`, `landlord_signature`,
+    `staff_signature`, `demo_control_signature` removed (unused).
+  - `tests/test_views.py`: `test_change_signature_follows_the_other_windows` (replaces the
+    `demo_control_signature` test) and `test_one_refreshing_panel_per_window`.
+  - `RUNBOOK.md`: open the admin window first and wait for it; F5 on a blank window.
+  - `CLAUDE.md`: sections 14.1 and 14.5, and a section 22 entry.
+- Rule or threshold changes: none. `LIVE_REFRESH` stays 2 s.
+- Tried and reverted: `predict(num_threads=1)`. An early run looked 3x faster under load, but it
+  didn't reproduce: on repeated runs one thread was 10% slower to load `LIVE_BACKUP` (median 2.15 s
+  vs 1.95 s) and slower for a single call (130-150 ms vs 80-90 ms). `core/matching.py` and
+  `core/config.py` are unchanged from main.
+- After (same setup as the diagnosis):
+  - Idle: 11 s of server time per minute, 7% of a core. Each check 70-370 ms of wall time.
+  - A swipe: 0.27-0.49 s from click to settled page, one page run per click (run log).
+  - Another window's change shows in a visible window within one check (0.3 s measured for a
+    clock move made from outside); hidden tabs catch up when the browser wakes them (about once a
+    minute), as before.
+  - `LIVE_BACKUP` loads in 0.5-0.8 s with the four windows open (2.3-3.0 s before).
+  - 24 scenario loads in a row with four windows open: no console error, no blank window, every
+    window followed the load.
+  - Text typed in a form (the like note) survives a redraw caused by another window.
+- Tests run and results:
+  - `pytest tests/test_views.py`: 49 passed (305 s).
+  - `pytest -q`, final code: 591 passed, 3 xfailed (the 3 accepted gap cells) in 224 s,
+    including the two-pass checklist (`tests/test_checklist.py`) and every preset's load time.
+- What broke and how it was fixed:
+  - An earlier full run (with the reverted one-thread change still in) had
+    `test_scenarios_load[LIVE_BACKUP]` fail once at 2.44 s (limit 2.0 s). Not caused by this
+    change: main loads `LIVE_BACKUP` in the same 1.7-2.2 s on this machine today (12 loads each,
+    side by side); this branch doesn't touch seeding. The machine ran slower than at step 9 (the
+    whole suite took 16 min, 5 min at step 9).
+  - An edit through Python wrote `core/queries.py` with CRLF line endings; restored to LF
+    (`.gitattributes`).
+- Open questions for the team:
+  1. The `LIVE_BACKUP` load sits right at the 2.0 s limit on this machine today, on main too.
+     Keep the limit and the test as they are, or give the test some headroom?
+  2. The admin buttons (clock, staff review, add listing, contrast pick) still run the page twice
+     per click; only the windows the audience watches were changed. Convert them too?
+- Steering (team writes this):
+- Verification (team writes this):
