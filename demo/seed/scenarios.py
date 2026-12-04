@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from sqlmodel import select
 
 from core import config, db, matching, services
-from core.models import Approval, ApprovalDecision, ApproverKind, LandlordResponse, Role
+from core.models import Approval, ApprovalDecision, ApproverKind, Landlord, LandlordResponse, Listing, Role, User
 from seed import cast
 from seed.population import PopulationIds, load_population
 
@@ -310,6 +310,29 @@ PRESETS: dict[str, Callable[[Build], None]] = {
 }
 # Presets whose landlord never answers on its own (section 10: demo_response = none).
 NO_RESPONSE = {"F3_LANDLORD_TIMEOUT": "northline"}
+
+
+ADD_LISTING_KEY = "add_listing_room"  # Elena's West Medford room (section 15.1)
+
+
+def add_listing(key: str = ADD_LISTING_KEY) -> int:
+    """Demo Control's Add listing helper (F10, through services.add_demo_listing): sign up the
+    listing's sublessor if needed, create the listing and have its landlord approve it, all
+    through core/services.py on the loaded scenario. Returns the live listing's id."""
+    facts = cast.listing(key)
+    b = Build()
+    with db.session_scope() as s:
+        for persona in (facts.sublessor, facts.landlord):
+            user = s.exec(select(User).where(User.persona_key == persona)).first()
+            if user is not None:
+                b.users[persona] = user.id
+        if facts.landlord not in b.users:
+            raise ScenarioError("No scenario is loaded.")
+        b.landlords[facts.landlord] = s.exec(select(Landlord.id).where(Landlord.user_id == b.users[facts.landlord])).one()
+        sublessor = b.users.get(facts.sublessor)
+        if sublessor is not None and s.exec(select(Listing.id).where(Listing.sublessor_id == sublessor)).first():
+            raise ScenarioError(f"{cast.sublessor(facts.sublessor).name}'s room is already listed.")
+    return b.live(key)
 
 
 @dataclass(frozen=True)

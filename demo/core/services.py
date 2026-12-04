@@ -736,7 +736,7 @@ def _record_swipe(s: Session, *, actor: User, listing: Listing, subletter: User,
             s.add(match)
             s.flush()
             _log(s, EventKind.MATCH_CREATED, actor_id=actor.id, ref=match, listing_id=listing.id,
-                 notify=[listing.sublessor_id, subletter.id], message="It's a match! Chat is open.")
+                 subletter_id=subletter.id, notify=[listing.sublessor_id, subletter.id], message="It's a match! Chat is open.")
             data.update(matched=True, match_id=match.id)
             return Result(True, "It's a match!", data=data)
     # R-MATCH-01: a one-sided like says nothing about the other side.
@@ -1080,8 +1080,11 @@ def sign_agreement(match_id: int, user_id: int) -> Result:
         if agreement.signed_by_subletter_at and agreement.signed_by_sublessor_at:
             match.status, match.updated_at = MatchStatus.SIGNED.value, now
             s.add(match)
-            _log(s, EventKind.AGREEMENT_SIGNED, actor_id=user_id, ref=match,
-                 notify=[match.sublessor_id, match.subletter_id], message="The agreement is signed.")
+            listing = s.get(Listing, match.listing_id)
+            # The dashboard reads only events (R-LOG-01): the room and the day its sublessor moves
+            # out (the listing's start date) travel with the signing.
+            _log(s, EventKind.AGREEMENT_SIGNED, actor_id=user_id, ref=match, listing_id=listing.id,
+                 listing_start=listing.start_date.isoformat(), notify=[match.sublessor_id, match.subletter_id], message="The agreement is signed.")
             return Result(True, "Signed by both. Next: pay the first month and deposit.", data={"match_id": match.id})
         return Result(True, "Signed. Waiting for the other side.", data={"match_id": match.id})
 
@@ -1385,6 +1388,30 @@ def record_scenario(name: str, suggestions: Mapping[Role | str, str]) -> Result:
             db.set_setting(s, suggested_persona_key(role), value)
         _log(s, EventKind.SCENARIO_LOADED, scenario=name, suggested=suggested)
         return Result(True, f"Loaded {name}.", data={"scenario": name, "suggested": suggested})
+
+
+def add_demo_listing(actor_id: int | None = None) -> Result:
+    """Demo Control's Add listing helper (section 14.5, F10): Elena signs up and lists her West
+    Medford room, and Harbor Gate approves it, each step through this module, so the room goes
+    live and every waitlisted subletter it fits gets an alert (step 9 decision 1).
+
+    seed.scenarios is imported here for the same reason as in load_scenario."""
+    from seed import scenarios
+
+    try:
+        listing_id = scenarios.add_listing()
+    except scenarios.ScenarioError as error:
+        with db.session_scope(write=True) as s:
+            return _refuse(s, "add_demo_listing", str(error), ADD_LISTING_NEXT_STEP, actor_id=actor_id)
+    with db.session_scope() as s:
+        listing = s.get(Listing, listing_id)
+        alerts = len(events.list_events(s, kind=EventKind.WAITLIST_ALERT, ref_table="listing", ref_id=listing_id))
+    who = "1 waitlisted subletter" if alerts == 1 else f"{alerts} waitlisted subletters"
+    return Result(True, f"Added Elena's {listing.neighborhood} room (${listing.rent:,}). Harbor Gate approved it, "
+                        f"so it is live. Alerted {who}.", data={"listing_id": listing_id, "alerts": alerts})
+
+
+ADD_LISTING_NEXT_STEP = "Load a scenario to start over (F10_NO_MATCHES shows the waitlist alert)."
 
 
 def load_scenario(name: str, actor_id: int | None = None) -> Result:
