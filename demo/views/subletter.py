@@ -5,6 +5,7 @@ move-in, the outcome question and the no-match state with the waitlist.
 Reads come from core/queries.py and core/matching.py; every change is a core/services.py call.
 """
 
+import functools
 from typing import Any
 
 import streamlit as st
@@ -240,18 +241,17 @@ def deck_tab(me: queries.UserView, request: queries.RequestView) -> None:
     st.caption(ui.count(len(deck.cards), "room") + " in your deck")
     ui.listing_card(card)
     note = cast.DEMO_VALUES.like_note.get(me.persona_key or "", "")
-    choice = ui.listing_swipe_form(card, f"deck_{me.id}", note_default=note)
-    if choice is not None:
-        swipe(me, card.listing_id, choice)
+    ui.listing_swipe_form(card, f"deck_{me.id}", functools.partial(swipe, me, card.listing_id), note_default=note)
 
 
 def swipe(me: queries.UserView, listing_id: int, choice: dict[str, Any]) -> None:
+    """The swipe buttons' callback: the page then runs once, showing the result."""
     result = services.swipe_listing(me.id, listing_id, **choice)
     st.session_state.pop(f"_card_{me.id}", None)
     st.session_state.pop(f"_review_{me.id}", None)
     if result.data.get("matched"):
         ui.mark_notifications_seen(me.id)
-    ui.act(result, celebrate=bool(result.data.get("matched")))
+    ui.flash(result, celebrate=bool(result.data.get("matched")))
 
 
 def no_match(me: queries.UserView, request: queries.RequestView, deck: matching.Deck) -> None:
@@ -283,34 +283,24 @@ def no_match(me: queries.UserView, request: queries.RequestView, deck: matching.
 
 
 def likes_tab(me: queries.UserView) -> None:
-    """Rooms whose household liked this profile. The list refreshes; the card being reviewed
-    doesn't (section 14.1)."""
+    """Rooms whose household liked this profile, and the one picked for review, held in place
+    while the window redraws (section 14.1)."""
     review_key = f"_review_{me.id}"
+    cards = matching.likes_you_subletter(me.id)
     current = st.session_state.get(review_key)
     if current is not None:
-        card = next((c for c in matching.likes_you_subletter(me.id) if c.listing_id == current), None)
+        card = next((c for c in cards if c.listing_id == current), None)
         if card is None:
             st.session_state.pop(review_key, None)
         else:
             ui.listing_card(card)
-            choice = ui.listing_swipe_form(card, f"likes_{me.id}")
-            if choice is not None:
-                swipe(me, card.listing_id, choice)
-            if st.button("Back to the list", key=f"likes_back_{me.id}"):
-                st.session_state.pop(review_key, None)
-                st.rerun()
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def listing() -> None:
-        cards = matching.likes_you_subletter(me.id)
-        if not cards:
-            st.caption("No one has liked your profile yet. When a household likes you, they show up here.")
-        for c in cards:
-            cols = st.columns([4, 1])
-            cols[0].markdown(f"**{c.match_pct}%** · {ui.esc(c.neighborhood)} · {ui.money(c.rent)}/month · "
-                             f"{ui.esc(c.sublessor_name)}", unsafe_allow_html=True)
-            if cols[1].button("Review", key=f"likes_review_{me.id}_{c.listing_id}"):
-                st.session_state[review_key] = c.listing_id
-                st.rerun(scope="app")
-
-    listing()
+            ui.listing_swipe_form(card, f"likes_{me.id}", functools.partial(swipe, me, card.listing_id))
+            st.button("Back to the list", key=f"likes_back_{me.id}", on_click=ui.pop_state(review_key))
+    if not cards:
+        st.caption("No one has liked your profile yet. When a household likes you, they show up here.")
+    for c in cards:
+        cols = st.columns([4, 1])
+        cols[0].markdown(f"**{c.match_pct}%** · {ui.esc(c.neighborhood)} · {ui.money(c.rent)}/month · "
+                         f"{ui.esc(c.sublessor_name)}", unsafe_allow_html=True)
+        cols[1].button("Review", key=f"likes_review_{me.id}_{c.listing_id}",
+                       on_click=ui.set_state(review_key, c.listing_id))
