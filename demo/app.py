@@ -50,13 +50,14 @@ def main() -> None:
         st.stop()
     problem = warm_up()
     role, label, render, signups = ROLES[role_key]
+    components.live_watch()  # the window's one 2 s check: redraws the page when anything changed
     st.sidebar.markdown(f"## {label} window")
     top = queries.top_bar()
     if top.scenario is None and role != Role.STAFF:
         components.waiting_for_scenario()  # no scenario yet, or one is loading right now
         st.stop()
     option = components.persona_picker(role, top, signups)
-    components.top_bar(role)
+    components.top_bar(top)
     if problem:
         st.caption(f"Models unavailable ({problem}): ranking falls back to rules.")
     components.render_flash()

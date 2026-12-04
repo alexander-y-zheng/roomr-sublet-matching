@@ -170,6 +170,17 @@ def act(result: services.Result, *, rerun: bool = True, celebrate: bool = False)
     return result
 
 
+def on_click(service: Callable[..., services.Result], *args: Any, **kwargs: Any) -> Callable[[], None]:
+    """A button callback that calls a service and keeps its answer for the run the click starts.
+    Streamlit runs a callback before the page, so a click runs the page once; an `if st.button():`
+    handler followed by st.rerun() runs it twice (performance pass, 2026-12-04)."""
+
+    def callback() -> None:
+        flash(service(*args, **kwargs))
+
+    return callback
+
+
 # --- Persona picker and top bar (section 14.1) ------------------------------------------------
 
 
@@ -230,43 +241,44 @@ def release_cards() -> None:
         del st.session_state[key]
 
 
-def top_bar(role: Role) -> None:
-    """Slim bar: scenario, demo clock, ranking mode (section 14.1). Refreshes every 2 s and reruns
-    the page when another window loads a scenario or changes this window's suggested persona, or
-    when Demo Control switches the ranking mode (the deck then re-ranks, F11). A mode switch keeps
-    the persona: it isn't part of the persona marker."""
+def top_bar(top: queries.TopBar) -> None:
+    """Slim bar: scenario, demo clock, ranking mode (section 14.1), drawn with the page; the
+    window's watcher (`live_watch`) redraws the page when any of them changes. When Demo Control
+    switched the ranking mode, the held cards are let go so the deck re-ranks (F11). A mode switch
+    keeps the persona: it isn't part of the persona marker."""
+    seen_mode = st.session_state.get(SEEN_MODE)
+    if seen_mode != top.mode_label:
+        st.session_state[SEEN_MODE] = top.mode_label
+        if seen_mode is not None:
+            release_cards()
+    markup(f'<div class="topbar"><span>Scenario: <b>{esc(top.scenario or "none")}</b></span>'
+           f'<span>Demo clock: <b>{top.now:%a %b %d, %Y %H:%M}</b></span>'
+           f'<span><b>{esc(top.mode_label)}</b></span></div>')
+
+
+LIVE_SIGNATURE = "_live_sig"
+
+
+def live_watch() -> None:
+    """The window's one refreshing panel (section 14.1): every 2 s it compares
+    `queries.change_signature()` (reset generation, scenario, newest event) with the one this run
+    drew, and redraws the page when another window changed anything. It draws nothing and sits at
+    the top of the page, outside any tab.
+
+    Performance pass (2026-12-04): before, each panel (top bar, notifications, Likes you, deal
+    cards, chat, spotlight, status card, dashboard) re-ran its own queries and model scoring
+    every 2 s in every window: about 110 s of server time per idle minute with four windows, which
+    queued every click behind it. Panels nested in tabs also crashed the browser page now and
+    then ("Cannot set a node at a delta path", a blank window). Now a panel's work runs only when
+    something changed, and the page draws everything in one run."""
+    st.session_state[LIVE_SIGNATURE] = queries.change_signature()
 
     @st.fragment(run_every=config.LIVE_REFRESH)
-    def bar() -> None:
-        top = queries.top_bar()
-        seen = st.session_state.get(f"_seen_{persona_key(role)}")
-        if seen is not None and seen != _marker(top, role):
-            st.rerun(scope="app")
-        seen_mode = st.session_state.get(SEEN_MODE)
-        if seen_mode != top.mode_label:
-            st.session_state[SEEN_MODE] = top.mode_label
-            if seen_mode is not None:
-                release_cards()
-                st.rerun(scope="app")
-        markup(f'<div class="topbar"><span>Scenario: <b>{esc(top.scenario or "none")}</b></span>'
-               f'<span>Demo clock: <b>{top.now:%a %b %d, %Y %H:%M}</b></span>'
-               f'<span><b>{esc(top.mode_label)}</b></span></div>')
-
-    bar()
-
-
-def redraw_on_change(key: str, signature: Callable[[], Any]) -> None:
-    """Redraw the page within about 2 s when `signature()` changes (another window acted). The
-    panel itself is drawn in the main run, so its buttons and pickers never refresh under the
-    driver (section 14.1)."""
-    st.session_state[key] = signature()
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def poll() -> None:
-        if signature() != st.session_state.get(key):
+    def watch() -> None:
+        if queries.change_signature() != st.session_state.get(LIVE_SIGNATURE):
             st.rerun(scope="app")
 
-    poll()
+    watch()
 
 
 def count(n: int, word: str) -> str:
@@ -284,10 +296,9 @@ def tabs(labels: list[str], name: str) -> Sequence[Any]:
 def waiting_for_scenario() -> None:
     """A load resets the database, then builds the preset in many steps and records the scenario
     name last: until then the window waits instead of drawing a half-built state, and redraws
-    within about 2 s once the scenario is there (R-UX-01)."""
+    within about 2 s once the scenario is there (the window's watcher, R-UX-01)."""
     st.info("No scenario is loaded yet, or one is loading right now.")
     st.caption("Next: load a scenario in the admin window. This window follows within about 2 seconds.")
-    redraw_on_change("_wait_scenario", lambda: queries.top_bar().scenario)
 
 
 def when(at: Any) -> str:
@@ -392,35 +403,42 @@ def learning_bar(n_swipes: int, cf_weight: float, mode_label: str) -> None:
 WHOLE_ROOM = "Whole room"
 
 
-def listing_swipe_form(card: ListingCard, key: str, note_default: str = "") -> dict[str, Any] | None:
+def listing_swipe_form(card: ListingCard, key: str, on_choice: Callable[[dict[str, Any]], None],
+                       note_default: str = "") -> None:
     """✕ Pass / ♥ Like for one room. A like can target a detail chip and carry a note (<= 140
-    characters); a pass can carry a reason chip. Returns the choice, or None."""
+    characters); a pass can carry a reason chip. A click calls `on_choice(choice)` as the button's
+    callback, so the swipe runs the page once (see `on_click`)."""
+    detail_key, note_key, reason_key = (f"{k}_{key}_{card.listing_id}" for k in ("detail", "note", "reason"))
+
+    def submit(liked: bool) -> None:
+        detail, note, reason = (st.session_state.get(k) for k in (detail_key, note_key, reason_key))
+        on_choice({"liked": liked, "target_detail": None if not detail or detail == WHOLE_ROOM else detail,
+                   "note": (note or None) if liked else None, "pass_reason": reason if not liked else None})
+
     with st.form(f"swipe_{key}_{card.listing_id}", border=False):
-        detail = st.pills("Like a detail (optional)", [WHOLE_ROOM, *card.facts], default=WHOLE_ROOM,
-                          key=f"detail_{key}_{card.listing_id}")
-        note = st.text_input("Note with your like (optional)", value=note_default,
-                             max_chars=config.LIKE_NOTE_MAX_CHARS, key=f"note_{key}_{card.listing_id}")
-        reason = st.pills("Why pass? (optional)", list(config.PASS_REASONS), format_func=config.PASS_REASONS.get,
-                          key=f"reason_{key}_{card.listing_id}")
+        st.pills("Like a detail (optional)", [WHOLE_ROOM, *card.facts], default=WHOLE_ROOM, key=detail_key)
+        st.text_input("Note with your like (optional)", value=note_default, max_chars=config.LIKE_NOTE_MAX_CHARS,
+                      key=note_key)
+        st.pills("Why pass? (optional)", list(config.PASS_REASONS), format_func=config.PASS_REASONS.get,
+                 key=reason_key)
         left, right = st.columns(2)
-        passed = left.form_submit_button("✕ Pass", use_container_width=True)
-        liked = right.form_submit_button("♥ Like", type="primary", use_container_width=True)
-    if not (passed or liked):
-        return None
-    return {"liked": liked, "target_detail": None if not detail or detail == WHOLE_ROOM else detail,
-            "note": (note or None) if liked else None, "pass_reason": reason if passed else None}
+        left.form_submit_button("✕ Pass", use_container_width=True, on_click=submit, args=(False,))
+        right.form_submit_button("♥ Like", type="primary", use_container_width=True, on_click=submit, args=(True,))
 
 
-def subletter_swipe_form(card: SubletterCard, key: str) -> dict[str, Any] | None:
+def subletter_swipe_form(card: SubletterCard, key: str, on_choice: Callable[[dict[str, Any]], None]) -> None:
+    """✕ Pass / ♥ Like for one subletter; a click calls `on_choice(choice)` as its callback."""
+    reason_key = f"reason_{key}_{card.user_id}"
+
+    def submit(liked: bool) -> None:
+        on_choice({"liked": liked, "pass_reason": st.session_state.get(reason_key) if not liked else None})
+
     with st.form(f"swipe_{key}_{card.user_id}", border=False):
-        reason = st.pills("Why pass? (optional)", list(config.PASS_REASONS), format_func=config.PASS_REASONS.get,
-                          key=f"reason_{key}_{card.user_id}")
+        st.pills("Why pass? (optional)", list(config.PASS_REASONS), format_func=config.PASS_REASONS.get,
+                 key=reason_key)
         left, right = st.columns(2)
-        passed = left.form_submit_button("✕ Pass", use_container_width=True)
-        liked = right.form_submit_button("♥ Like", type="primary", use_container_width=True)
-    if not (passed or liked):
-        return None
-    return {"liked": liked, "pass_reason": reason if passed else None}
+        left.form_submit_button("✕ Pass", use_container_width=True, on_click=submit, args=(False,))
+        right.form_submit_button("♥ Like", type="primary", use_container_width=True, on_click=submit, args=(True,))
 
 
 def pinned(key: str, ids: Sequence[int]) -> int | None:
@@ -460,21 +478,19 @@ def deal_card(m: queries.MatchView, me: queries.UserView) -> None:
         sublessor = m.my_side == "sublessor"
         k = f"{m.id}_{me.id}"
         if m.status == MatchStatus.MATCHED.value and sublessor:
-            if st.button("Propose sublet", key=f"propose_{k}", type="primary"):
-                act(services.propose_sublet(m.id, me.id), rerun=False)
-                st.rerun(scope="app")
+            st.button("Propose sublet", key=f"propose_{k}", type="primary",
+                      on_click=on_click(services.propose_sublet, m.id, me.id))
         if m.status == MatchStatus.PROPOSED.value:
             st.write("Roommate approvals (simulated):")
             for a in m.roommates:
                 cols = st.columns([2, 1, 1])
                 cols[0].write(f"{a.name}: {a.decision}")
                 if sublessor and a.decision == "pending":
-                    if cols[1].button(f"Approve ({a.name})", key=f"rm_ok_{a.id}_{me.id}"):
-                        act(services.roommate_decide(a.id, approve=True), rerun=False)
-                        st.rerun(scope="app")
-                    if cols[2].button(f"Reject ({a.name})", key=f"rm_no_{a.id}_{me.id}"):
-                        act(services.roommate_decide(a.id, approve=False, reason="Roommate declined"), rerun=False)
-                        st.rerun(scope="app")
+                    cols[1].button(f"Approve ({a.name})", key=f"rm_ok_{a.id}_{me.id}",
+                                   on_click=on_click(services.roommate_decide, a.id, approve=True))
+                    cols[2].button(f"Reject ({a.name})", key=f"rm_no_{a.id}_{me.id}",
+                                   on_click=on_click(services.roommate_decide, a.id, approve=False,
+                                                     reason="Roommate declined"))
         if m.status == MatchStatus.LANDLORD_PENDING.value:
             st.info(f"Waiting for {m.landlord_company or 'the landlord'} to approve this subletter "
                     f"(reminder after {config.LANDLORD_REMINDER_HOURS} h, expires after {config.LANDLORD_TIMEOUT_HOURS} h).")
@@ -483,12 +499,10 @@ def deal_card(m: queries.MatchView, me: queries.UserView) -> None:
         if m.status in (MatchStatus.MOVED_IN.value, MatchStatus.COMPLETED.value) and not m.outcome_answered:
             st.write("Did it work out?")
             cols = st.columns(2)
-            if cols[0].button("Yes", key=f"out_yes_{k}"):
-                act(services.record_outcome(m.id, me.id, worked_out=True), rerun=False)
-                st.rerun(scope="app")
-            if cols[1].button("No", key=f"out_no_{k}"):
-                act(services.record_outcome(m.id, me.id, worked_out=False), rerun=False)
-                st.rerun(scope="app")
+            cols[0].button("Yes", key=f"out_yes_{k}", on_click=on_click(services.record_outcome, m.id, me.id,
+                                                                        worked_out=True))
+            cols[1].button("No", key=f"out_no_{k}", on_click=on_click(services.record_outcome, m.id, me.id,
+                                                                      worked_out=False))
 
 
 def agreement(m: queries.MatchView, me: queries.UserView, k: str) -> None:
@@ -503,44 +517,30 @@ def agreement(m: queries.MatchView, me: queries.UserView, k: str) -> None:
         st.markdown(f"**Address:** {esc(a.address)}")
     mine_signed = a.signed_by_sublessor if sublessor else a.signed_by_subletter
     if m.status == MatchStatus.LANDLORD_APPROVED.value and not mine_signed:
-        if st.button("Sign", key=f"sign_{k}", type="primary"):
-            act(services.sign_agreement(m.id, me.id), rerun=False)
-            st.rerun(scope="app")
+        st.button("Sign", key=f"sign_{k}", type="primary", on_click=on_click(services.sign_agreement, m.id, me.id))
     if m.status == MatchStatus.SIGNED.value and not sublessor:
-        if st.button("Pay first month + deposit (simulated)", key=f"pay_{k}", type="primary"):
-            act(services.pay(m.id, me.id), rerun=False)
-            st.rerun(scope="app")
+        st.button("Pay first month + deposit (simulated)", key=f"pay_{k}", type="primary",
+                  on_click=on_click(services.pay, m.id, me.id))
     if m.payments:
         st.markdown("  \n".join(f"{PAYMENT_KINDS.get(kind, kind)} {money(amount)}: **{PAYMENT_STATUS.get(status, status)}**"
                                 " (simulated)" for kind, amount, status in m.payments))
     if m.status == MatchStatus.PAID.value and not sublessor:
-        if st.button("Confirm move-in", key=f"movein_{k}", type="primary"):
-            act(services.confirm_move_in(m.id, me.id), rerun=False)
-            st.rerun(scope="app")
+        st.button("Confirm move-in", key=f"movein_{k}", type="primary",
+                  on_click=on_click(services.confirm_move_in, m.id, me.id))
     if m.status == MatchStatus.MOVED_IN.value and sublessor:
-        if st.button("Room checked", key=f"checked_{k}", type="primary"):
-            act(services.room_checked(m.id, me.id), rerun=False)
-            st.rerun(scope="app")
+        st.button("Room checked", key=f"checked_{k}", type="primary",
+                  on_click=on_click(services.room_checked, m.id, me.id))
 
 
 def matches_section(me: queries.UserView, demo_message: str = "") -> None:
-    """Deal cards (refreshing) and the chat of one open match (messages refresh, the send form
-    doesn't)."""
-    sig_key = f"_msig_{me.id}"
-    st.session_state[sig_key] = queries.matches_signature(me.id)
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def deals() -> None:
-        if queries.matches_signature(me.id) != st.session_state.get(sig_key):
-            st.rerun(scope="app")  # another window changed a deal: redraw the chat picker too
-        found = queries.matches_for(me.id)
-        if not found:
-            st.info("No matches yet. A match needs a like from both sides; chat opens when you match.")
-        for m in found:
-            deal_card(m, me)
-
-    deals()
-    chats = [m for m in queries.matches_for(me.id) if m.status != MatchStatus.CANCELLED.value]
+    """Deal cards and the chat of one open match. The window redraws when another window changes
+    a deal or sends a message (`live_watch`); the send form keeps what is typed."""
+    found = queries.matches_for(me.id)
+    if not found:
+        st.info("No matches yet. A match needs a like from both sides; chat opens when you match.")
+    for m in found:
+        deal_card(m, me)
+    chats = [m for m in found if m.status != MatchStatus.CANCELLED.value]
     if not chats:
         return
     st.subheader("Chat")
@@ -551,36 +551,28 @@ def matches_section(me: queries.UserView, demo_message: str = "") -> None:
     if demo_message:
         st.button("Fill demo values", key=f"chat_fill_{me.id}_{match_id}",
                   on_click=lambda: st.session_state.__setitem__(key, demo_message))
+    def send() -> None:
+        result = services.send_message(match_id, me.id, st.session_state.get(key) or "")
+        if not result.ok:
+            flash(result)
+
     with st.form(f"chat_form_{me.id}_{match_id}", clear_on_submit=True, border=False):
-        text = st.text_input("Message", max_chars=config.MESSAGE_MAX_CHARS, key=key)
-        if st.form_submit_button("Send"):
-            result = services.send_message(match_id, me.id, text)
-            if not result.ok:
-                flash(result)
-            st.rerun()
+        st.text_input("Message", max_chars=config.MESSAGE_MAX_CHARS, key=key)
+        st.form_submit_button("Send", on_click=send)
 
 
 def chat_messages(match_id: int, viewer_id: int) -> None:
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def thread() -> None:
-        found = queries.messages(match_id, viewer_id)
-        if not found:
-            st.caption("No messages yet. Say hi!")
-        for msg in found:
-            with st.chat_message("user" if msg.mine else "assistant", avatar="🙂" if msg.mine else "💬"):
-                st.markdown(f"**{esc(msg.sender_name)}**: {esc(msg.text)}", unsafe_allow_html=True)
-                if msg.warning:
-                    st.warning(msg.warning)
-
-    thread()
+    found = queries.messages(match_id, viewer_id)
+    if not found:
+        st.caption("No messages yet. Say hi!")
+    for msg in found:
+        with st.chat_message("user" if msg.mine else "assistant", avatar="🙂" if msg.mine else "💬"):
+            st.markdown(f"**{esc(msg.sender_name)}**: {esc(msg.text)}", unsafe_allow_html=True)
+            if msg.warning:
+                st.warning(msg.warning)
 
 
 # --- Notifications (section 3: events with `notify`) ------------------------------------------
-
-RERUN_ON = {EventKind.MATCH_CREATED.value, EventKind.WAITLIST_ALERT.value, EventKind.LISTING_APPROVED.value,
-            EventKind.LISTING_REJECTED.value, EventKind.LISTING_BLOCKED.value, EventKind.LISTING_APPROVAL_EXPIRED.value,
-            EventKind.LISTING_REMOVED.value}
-
 
 def _banner_key(user_id: int) -> str:
     return f"_match_banner_{user_id}"
@@ -597,45 +589,33 @@ def mark_notifications_seen(user_id: int) -> None:
 
 
 def notifications(user_id: int) -> None:
-    """Sidebar list of this persona's notifications. New ones pop up as a toast right away; a new
-    match or a listing decision then redraws the page on the next refresh (every 2 s). Redrawing
-    at once would drop the toast before it is drawn."""
+    """Sidebar list of this persona's notifications. New ones pop up as a toast; the window's
+    watcher redraws the page when one arrives (`live_watch`), so this run already shows what it
+    changed (a match, a listing decision). A new match also sets the "It's a match!" banner."""
     seen_key = _notes_seen_key(user_id)
-    redraw_key = f"_notes_redraw_{user_id}"
-
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def panel() -> None:
-        if st.session_state.pop(redraw_key, False):
-            st.rerun(scope="app")  # one tick after the toast, so the toast shows at once
-        notes = queries.notifications(user_id)
-        newest = max((n.id for n in notes), default=0)
-        seen = st.session_state.get(seen_key)
-        if seen is None:
-            st.session_state[seen_key] = newest  # don't replay old ones in a new window
-        elif newest > seen:
-            fresh = [n for n in notes if n.id > seen]
-            st.session_state[seen_key] = newest
-            for n in reversed(fresh):
-                st.toast(n.text)
-            if any(n.kind == EventKind.MATCH_CREATED.value for n in fresh):
-                st.session_state[_banner_key(user_id)] = True
-            if any(n.kind in RERUN_ON for n in fresh):
-                st.session_state[redraw_key] = True
-        with st.expander(f"Notifications ({len(notes)})", expanded=False):
-            for n in notes[:8]:
-                st.caption(f"{n.at:%b %d %H:%M} · {n.text}")
-
-    with st.sidebar:
-        panel()
+    notes = queries.notifications(user_id)
+    newest = max((n.id for n in notes), default=0)
+    seen = st.session_state.get(seen_key)
+    if seen is None:
+        st.session_state[seen_key] = newest  # don't replay old ones in a new window
+    elif newest > seen:
+        fresh = [n for n in notes if n.id > seen]
+        st.session_state[seen_key] = newest
+        for n in reversed(fresh):
+            st.toast(n.text)
+        if any(n.kind == EventKind.MATCH_CREATED.value for n in fresh):
+            st.session_state[_banner_key(user_id)] = True
+    with st.sidebar.expander(f"Notifications ({len(notes)})", expanded=False):
+        for n in notes[:8]:
+            st.caption(f"{n.at:%b %d %H:%M} · {n.text}")
 
 
 def match_banner(user_id: int) -> None:
     """ "It's a match!" in the window that didn't make the last like (L10)."""
     if st.session_state.get(_banner_key(user_id)):
         st.success("It's a match! Chat is open in Matches.")
-        if st.button("OK", key=f"match_banner_ok_{user_id}"):
-            st.session_state[_banner_key(user_id)] = False
-            st.rerun()
+        st.button("OK", key=f"match_banner_ok_{user_id}",
+                  on_click=lambda: st.session_state.__setitem__(_banner_key(user_id), False))
 
 
 def fill_button(label: str, values: dict[str, Any], disabled: bool = False, key: str | None = None) -> None:
@@ -662,7 +642,10 @@ QUESTION_TITLES = {"bedtime": "Bedtime", "cleanliness": "Tidiness", "guests": "G
                    "smoking": "Smoking", "pets": "Pets"}
 
 
-def review_button(label: str, key: str, on: Callable[[], None]) -> None:
-    if st.button(label, key=key):
-        on()
-        st.rerun(scope="app")
+def set_state(key: str, value: Any) -> Callable[[], None]:
+    """A button callback that sets one session key (picking a card to review, going back)."""
+    return lambda: st.session_state.__setitem__(key, value)
+
+
+def pop_state(key: str) -> Callable[[], None]:
+    return lambda: st.session_state.pop(key, None)
