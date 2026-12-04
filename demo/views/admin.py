@@ -3,9 +3,11 @@ clock, switches and the Add listing helper), the staff review queue, the dashboa
 only, R-LOG-01) and the model card (models/model_card.json).
 
 Every control calls core/services.py, acting as the staff persona (Pat); nothing here writes to
-the database (section 19). What an admin action changes reaches the other windows through their
-top bar within about 2 s: a scenario load or a contrast pick changes their suggested persona, a
-mode switch redraws their deck (components.top_bar).
+the database (section 19). What an admin action changes reaches the other windows within about
+2 s, because every action writes an event and each window's watcher redraws it on a new event
+(components.live_watch): a scenario load or a contrast pick changes their suggested persona, a
+mode switch re-ranks their deck (components.top_bar). This window redraws the same way when
+another window acts (the audience profile, a deal, a flagged item, the dashboard's events).
 
 Jump to move-in / move-out act on one deal: the "Deal" picker lists deals with an agreement that
 aren't finished, most recently updated first, and defaults to the first. Move-in is the
@@ -14,7 +16,9 @@ until move-in is confirmed for that deal (step 8 follow-up C). Every clock
 move runs the 48 h reminders and 72 h expiries that fell due, stamped at their due times.
 """
 
-import pandas as pd
+from collections.abc import Sequence
+from typing import Any
+
 import streamlit as st
 
 from core import config, matching, queries, services
@@ -31,8 +35,6 @@ def render(option: str | None, top: queries.TopBar) -> None:
     st.header("Admin")
     control, review, dashboard, card = ui.tabs(["Demo Control", "Staff review", "Dashboard", "Model card"], "admin")
     with control:
-        # The audience profile and the deals are made in other windows: follow them within ~2 s.
-        ui.redraw_on_change("_adm_control_sig", queries.demo_control_signature)
         scenario_loader(top, staff_id)
         live_controls(top, staff_id)
         demo_clock(top, staff_id)
@@ -227,7 +229,6 @@ def switches(top: queries.TopBar, staff_id: int | None) -> None:
 
 
 def staff_review(staff_id: int | None) -> None:
-    ui.redraw_on_change("_adm_staff_sig", queries.staff_signature)
     items = queries.staff_queue()
     waiting = [i for i in items if i.open]
     done = [i for i in items if not i.open]
@@ -282,32 +283,65 @@ def _rows_table(rows: tuple[queries.DashboardRow, ...]) -> str:
 
 
 def dashboard_panel() -> None:
-    @st.fragment(run_every=config.LIVE_REFRESH)
-    def panel() -> None:
-        d = queries.dashboard()
-        st.subheader("Dashboard")
-        st.caption(f"Computed only from events (R-LOG-01). It counts everything since the background population "
-                   f"loaded: the preset's own setup ({ui.count(d.setup_events, 'event')}) and this run "
-                   f"({ui.count(d.run_events, 'event')} since the scenario loaded). Refreshes every 2 seconds.")
-        filled, days = st.columns(2)
-        filled.metric("Listings filled before move-out", f"{d.filled_before_move_out} of {d.live_listings}",
-                      help="Listings whose agreement was signed on or before the day the sublessor moves out "
-                           "(the listing's start date), of every listing live in this scenario.")
-        days.metric("Median days from listing to signed agreement",
-                    "none signed yet" if d.median_days_to_signed is None else f"{d.median_days_to_signed:.1f}",
-                    help="From the listing's creation (rooms in the starting population: from the load) to the "
-                         "signed agreement, on the demo clock.")
-        if d.median_days_to_signed is not None:
-            st.caption(f"{d.signed_listings} listing{'' if d.signed_listings == 1 else 's'} with a signed "
-                       "agreement. Days are on the demo clock: a run with no clock jumps reads 0.0.")
-        st.markdown("**Funnel**\n\n" + _rows_table(d.funnel))
-        st.caption("Each step counts its own unit: students, listings, people who swiped, or deals.")
-        st.markdown("**Drop-off reasons**\n\n" + _rows_table(d.dropoffs))
-
-    panel()
+    """Drawn with the page; the window redraws when a new event arrives (`components.live_watch`),
+    and every number here comes from events."""
+    d = queries.dashboard()
+    st.subheader("Dashboard")
+    st.caption(f"Computed only from events (R-LOG-01). It counts everything since the background population "
+               f"loaded: the preset's own setup ({ui.count(d.setup_events, 'event')}) and this run "
+               f"({ui.count(d.run_events, 'event')} since the scenario loaded). Updates within about 2 seconds "
+               "of each event.")
+    filled, days = st.columns(2)
+    filled.metric("Listings filled before move-out", f"{d.filled_before_move_out} of {d.live_listings}",
+                  help="Listings whose agreement was signed on or before the day the sublessor moves out "
+                       "(the listing's start date), of every listing live in this scenario.")
+    days.metric("Median days from listing to signed agreement",
+                "none signed yet" if d.median_days_to_signed is None else f"{d.median_days_to_signed:.1f}",
+                help="From the listing's creation (rooms in the starting population: from the load) to the "
+                     "signed agreement, on the demo clock.")
+    if d.median_days_to_signed is not None:
+        st.caption(f"{d.signed_listings} listing{'' if d.signed_listings == 1 else 's'} with a signed "
+                   "agreement. Days are on the demo clock: a run with no clock jumps reads 0.0.")
+    st.markdown("**Funnel**\n\n" + _rows_table(d.funnel))
+    st.caption("Each step counts its own unit: students, listings, people who swiped, or deals.")
+    st.markdown("**Drop-off reasons**\n\n" + _rows_table(d.dropoffs))
 
 
 # --- Model card (sections 12.5 and 14.5) ------------------------------------------------------
+#
+# The charts are plain Vega-Lite specs. st.line_chart and st.bar_chart build and validate an
+# Altair chart on every run, which was 60% of the admin window's run (about 0.4 s); the admin
+# window redraws on every event, so it paid that each time (performance pass, 2026-12-04).
+
+
+def curve_spec(curve: Sequence[Any]) -> dict[str, Any]:
+    """The learning curve: precision@5 at each k, one line per method (queries.CURVE_METHODS)."""
+    methods = list(queries.CURVE_METHODS.values())
+    return {
+        "data": {"values": [{"k": p.k, "Method": p.method, "Precision@5": p.mean} for p in curve]},
+        "mark": {"type": "line", "point": True},
+        "encoding": {
+            "x": {"field": "k", "type": "quantitative", "title": "Swipes of history (k)",
+                  "axis": {"values": sorted({p.k for p in curve})}},
+            "y": {"field": "Precision@5", "type": "quantitative", "title": "Precision@5"},
+            "color": {"field": "Method", "type": "nominal", "sort": methods, "scale": {"domain": methods}},
+            "tooltip": [{"field": "Method"}, {"field": "k"}, {"field": "Precision@5", "format": ".3f"}],
+        },
+    }
+
+
+def factors_spec(factors: Sequence[tuple[str, float]]) -> dict[str, Any]:
+    """One model's top factors as horizontal bars, largest first."""
+    return {
+        "data": {"values": [{"Factor": f, "Importance": v} for f, v in factors]},
+        "mark": "bar",
+        "encoding": {
+            "y": {"field": "Factor", "type": "nominal", "sort": "-x", "title": None},
+            "x": {"field": "Importance", "type": "quantitative", "title": "Importance"},
+            "tooltip": [{"field": "Factor"}, {"field": "Importance"}],
+        },
+    }
+
 
 
 def model_card_page() -> None:
@@ -332,9 +366,7 @@ def model_card_page() -> None:
     st.markdown("\n".join(table))
 
     st.markdown("**Learning curve: precision@5 after k swipes of history**")
-    curve = pd.DataFrame([{"k": p.k, "Method": p.method, "Precision@5": p.mean} for p in card.curve])
-    wide = curve.pivot(index="k", columns="Method", values="Precision@5")[list(queries.CURVE_METHODS.values())]
-    st.line_chart(wide, x_label="Swipes of history (k)", y_label="Precision@5")
+    st.vega_lite_chart(curve_spec(card.curve), width="stretch")
     st.info(card.curve_line)
     with st.expander("Curve numbers (mean ± se over held-out subletters)"):
         ks = sorted({p.k for p in card.curve})
@@ -347,8 +379,7 @@ def model_card_page() -> None:
     st.markdown("**Top factors** (LightGBM feature importance)")
     for col, (title, factors) in zip(st.columns(2), card.top_factors.items()):
         col.markdown(f"*{ui.md(title)}*")
-        col.bar_chart(pd.DataFrame({"Factor": [f for f, _ in factors], "Importance": [v for _, v in factors]}),
-                      x="Factor", y="Importance", horizontal=True, sort="-Importance")
+        col.vega_lite_chart(factors_spec(factors), width="stretch")
 
     notes = queries.data_notes()
     redated = ", ".join(f"{n} in {period}" for period, n in notes.dates_set.items())
