@@ -101,6 +101,16 @@ def top_bar() -> TopBar:
         )
 
 
+def change_signature() -> tuple[str | None, str | None, int | None]:
+    """What every window checks every 2 s to know whether to redraw (section 14.1): the reset
+    generation (a scenario load), the scenario name (recorded last by a load) and the newest
+    event id. Every state change writes an event (R-LOG-01), so a new event is the one signal any
+    change in another window gives. One indexed lookup: cheap enough to run in every window."""
+    with db.session_scope() as s:
+        return (db.get_setting(s, SettingKey.RESET_GENERATION), db.get_setting(s, SettingKey.SCENARIO),
+                s.exec(select(func.max(Event.id))).one())
+
+
 # --- Personas (section 14.1) ------------------------------------------------------------------
 
 
