@@ -340,21 +340,21 @@ MODEL_CARD_MODELS = {
     "content_a": "Model A: does the subletter like the room?",
     "content_b": "Model B: does the household like the subletter?",
 }
-FEATURE_LABELS = {  # section 12.1 features, as the model card names them
-    "date_overlap_frac": "Share of the subletter's dates covered",
-    "coverage_frac": "Share of the sublet period taken",
+FEATURE_LABELS = {  # section 12.1 features, as the model card names them (short: chart axes cut at ~18 characters)
+    "date_overlap_frac": "Their dates covered",
+    "coverage_frac": "Sublet period taken",
     "price_ratio": "Rent / budget",
     "commute_min": "Commute minutes",
     "bedtime_match": "Same bedtime",
     "cleanliness_diff": "Tidiness difference",
-    "guests_diff": "Guest-habit difference",
+    "guests_diff": "Guests difference",
     "noise_diff": "Noise difference",
     "smoking_conflict": "Smoking conflict",
     "pets_conflict": "Pets conflict",
     "furnished_match": "Furnished need met",
-    "private_bath_match": "Private bath need met",
+    "private_bath_match": "Private bath met",
     "laundry_in_unit": "In-unit laundry",
-    "note_present": "Like came with a note",
+    "note_present": "Like had a note",
 }
 
 # --- Models and evaluation (sections 12.3 and 12.5) -------------------------------------------

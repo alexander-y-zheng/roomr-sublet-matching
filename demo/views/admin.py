@@ -29,8 +29,10 @@ SHOW_RANKING = "_adm_show_ranking"
 def render(option: str | None, top: queries.TopBar) -> None:
     staff_id = int(option.removeprefix(queries.USER_PREFIX)) if option and option.startswith(queries.USER_PREFIX) else None
     st.header("Admin")
-    control, review, dashboard, card = st.tabs(["Demo Control", "Staff review", "Dashboard", "Model card"])
+    control, review, dashboard, card = ui.tabs(["Demo Control", "Staff review", "Dashboard", "Model card"], "admin")
     with control:
+        # The audience profile and the deals are made in other windows: follow them within ~2 s.
+        ui.redraw_on_change("_adm_control_sig", queries.demo_control_signature)
         scenario_loader(top, staff_id)
         live_controls(top, staff_id)
         demo_clock(top, staff_id)
@@ -285,8 +287,8 @@ def dashboard_panel() -> None:
         d = queries.dashboard()
         st.subheader("Dashboard")
         st.caption(f"Computed only from events (R-LOG-01). It counts everything since the background population "
-                   f"loaded: the preset's own setup ({d.setup_events} events) and this run ({d.run_events} events "
-                   "since the scenario loaded). Refreshes every 2 seconds.")
+                   f"loaded: the preset's own setup ({ui.count(d.setup_events, 'event')}) and this run "
+                   f"({ui.count(d.run_events, 'event')} since the scenario loaded). Refreshes every 2 seconds.")
         filled, days = st.columns(2)
         filled.metric("Listings filled before move-out", f"{d.filled_before_move_out} of {d.live_listings}",
                       help="Listings whose agreement was signed on or before the day the sublessor moves out "

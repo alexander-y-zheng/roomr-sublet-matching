@@ -269,6 +269,18 @@ def redraw_on_change(key: str, signature: Callable[[], Any]) -> None:
     poll()
 
 
+def count(n: int, word: str) -> str:
+    """ "1 room", "2 rooms" (step 9: the deck read "1 rooms")."""
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def tabs(labels: list[str], name: str) -> Sequence[Any]:
+    """A window's tabs, keyed so the open tab survives every full redraw: another window's action,
+    a sent message, a banner that comes or goes above the tabs (step 9: without a key the window
+    jumped back to its first tab)."""
+    return st.tabs(labels, key=f"_tabs_{name}", on_change="rerun")
+
+
 def waiting_for_scenario() -> None:
     """A load resets the database, then builds the preset in many steps and records the scenario
     name last: until then the window waits instead of drawing a half-built state, and redraws

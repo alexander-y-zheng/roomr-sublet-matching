@@ -958,6 +958,12 @@ def clock_deals() -> list[DealOption]:
         return out
 
 
+def demo_control_signature() -> tuple:
+    """Changes when another window creates or verifies the audience profile, swipes with it, or
+    moves a deal the clock can jump to: the admin's Demo Control redraws then (step 9)."""
+    return audience_status(), tuple((d.match_id, d.label, d.moved_in) for d in clock_deals())
+
+
 # --- Dashboard (section 14.5, R-LOG-01: computed only from events) ----------------------------
 #
 # What counts (step 9 decision): every event after `population_loaded`. The background

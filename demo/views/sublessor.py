@@ -46,13 +46,13 @@ def render(option: str | None, top: queries.TopBar) -> None:
     if listing.is_live:
         review_panel(me, listing)
         spotlight(me, listing)
-        swipe, likes, deals, mine = st.tabs(["Swipe subletters", "Likes you", "Matches", "My listing"])
+        swipe, likes, deals, mine = ui.tabs(["Swipe subletters", "Likes you", "Matches", "My listing"], "sublessor_live")
         with swipe:
             deck_tab(me, listing)
         with likes:
             likes_tab(me, listing)
     else:
-        deals, mine = st.tabs(["Matches", "My listing"])
+        deals, mine = ui.tabs(["Matches", "My listing"], "sublessor")
     with deals:
         ui.matches_section(me, cast.DEMO_VALUES.chat.get(me.persona_key or "", ""))
     with mine:
@@ -329,7 +329,7 @@ def deck_tab(me: queries.UserView, listing: queries.ListingView) -> None:
         return
     by_id = {c.user_id: c for c in deck.cards}
     card = by_id[ui.pinned(f"_card_l_{listing.id}", [c.user_id for c in deck.cards])]
-    st.caption(f"{len(deck.cards)} subletters in your deck")
+    st.caption(ui.count(len(deck.cards), "subletter") + " in your deck")
     ui.subletter_card(card)
     choice = ui.subletter_swipe_form(card, f"deck_{listing.id}")
     if choice is not None:
