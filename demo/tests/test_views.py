@@ -119,7 +119,8 @@ class Window:
     def texts(self) -> list[str]:
         at = self.at
         out = [e.value for kind in ("markdown", "caption", "success", "info", "warning", "error", "header",
-                                    "subheader", "title") for e in getattr(at, kind)]
+                                    "subheader", "title") for e in getattr(at, kind)
+               if not str(e.value).lstrip().startswith("<style>")]  # the style block is not page text ("@media")
         out += [p.proto.text for p in at.get("progress")]
         out += [str(t.value or "") for t in at.text_input]
         out += [o for s in at.selectbox for o in s.options]

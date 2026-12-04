@@ -18,7 +18,7 @@ import streamlit as st
 from core import config, queries, services
 from core.events import EventKind
 from core.matching import ListingCard, Reason, SubletterCard
-from core.models import MatchStatus, Role
+from core.models import ListingStatus, MatchStatus, Role
 
 CSS = """
 <style>
@@ -47,8 +47,59 @@ div.stButton > button, div.stFormSubmitButton > button { min-height: 3rem; font-
 .topbar b { color: #1d2430; }
 .step { display: inline-block; margin-right: .5rem; font-size: .92rem; }
 .step.done { color: #1e7b34; } .step.current { color: #7a4b00; font-weight: 700; } .step.todo { color: #9aa3b2; }
+/* Three windows tiled side by side are about 640 px each (section 14.6): stack the card head. */
+@media (max-width: 760px) {
+  .swipe-head { flex-direction: column-reverse; gap: .5rem; }
+  .match-pct { min-width: 0; padding: .5rem; }
+  .match-pct b { font-size: 2.8rem; }
+  .placeholder { min-height: 70px; font-size: 1.4rem; }
+  .topbar { gap: .4rem 1rem; font-size: .88rem; }
+}
 </style>
 """
+
+
+# --- Status colors, the same in all four windows (section 14.6) --------------------------------
+# Green: passed or going well. Amber: pending, waiting on someone, or a warning. Red: failed,
+# refused or cancelled. Every status chip and status banner picks its color here.
+
+OK, WARN, FAIL = "ok", "warn", "fail"
+LISTING_TONES = {
+    ListingStatus.LIVE.value: OK, ListingStatus.ON_HOLD.value: OK, ListingStatus.FILLED.value: OK,
+    ListingStatus.REJECTED.value: FAIL, ListingStatus.BLOCKED.value: FAIL, ListingStatus.REMOVED.value: FAIL,
+    ListingStatus.FLAGGED.value: FAIL,
+}  # draft, pending_landlord, landlord_no_response: amber
+DEAL_TONES = {
+    MatchStatus.PROPOSED.value: WARN, MatchStatus.ROOMMATES_APPROVED.value: WARN,
+    MatchStatus.LANDLORD_PENDING.value: WARN, MatchStatus.CANCELLED.value: FAIL,
+}  # matched, landlord approved, signed, paid, moved in, completed: green
+
+
+def listing_tone(status: str) -> str:
+    return LISTING_TONES.get(status, WARN)
+
+
+def deal_tone(status: str) -> str:
+    return DEAL_TONES.get(status, OK)
+
+
+def chip(text: str, tone: str) -> str:
+    """One status chip (tone: OK, WARN or FAIL), or a "badge" or "fact" chip."""
+    return f'<span class="chip {tone}">{esc(text)}</span>'
+
+
+def check_chip(passed: bool, text: str, *, pending: bool = False) -> str:
+    """A simulated check's chip: green when it passed; amber while it can still pass (a student
+    not verified yet); red when it failed."""
+    return chip(f"{text} · Simulated check", OK if passed else WARN if pending else FAIL)
+
+
+def banner(tone: str, text: str) -> None:
+    {OK: st.success, WARN: st.warning, FAIL: st.error}[tone](text)
+
+
+def synthetic_chip() -> str:
+    return chip(config.SYNTHETIC_BADGE, "badge")
 
 
 def inject_css() -> None:
@@ -232,12 +283,11 @@ def when(at: Any) -> str:
 
 
 def persona_header(me: queries.UserView) -> None:
-    status = ('<span class="chip ok">Verified · Simulated check</span>' if me.verified else
-              '<span class="chip fail">Locked · Simulated check</span>' if me.locked else
-              '<span class="chip warn">Not verified · Simulated check</span>')
+    status = (check_chip(True, "Verified") if me.verified else check_chip(False, "Locked") if me.locked
+              else check_chip(False, "Not verified", pending=True))
     school = f" · {esc(me.school)}" if me.school else ""
     markup(f"### {esc(me.name)}{school}\n"
-           f'<div class="chips"><span class="chip badge">{esc(config.SYNTHETIC_BADGE)}</span>{status}</div>')
+           f'<div class="chips">{synthetic_chip()}{status}</div>')
 
 
 def verify_panel(me: queries.UserView, retry_email: str = "") -> None:
@@ -286,7 +336,7 @@ def listing_card(card: ListingCard) -> None:
                + _reason_chips(card.reasons, card.watchouts))
         if card.warning:
             st.warning(card.warning)
-        verified = '<span class="chip ok">Verified · Simulated check</span>' if card.sublessor_verified else ""
+        verified = check_chip(True, "Verified") if card.sublessor_verified else ""
         school = f", {esc(card.sublessor_school)}" if card.sublessor_school else ""
         markup(f'<div class="chips"><span class="chip badge">{esc(card.badge)}</span>{verified}</div>'
                f'<div class="card-line">Sublessor: {esc(card.sublessor_name)}{school}</div>'
@@ -307,7 +357,7 @@ def subletter_card(card: SubletterCard) -> None:
         markup(_head(card.first_name, card.match_pct, card.top_pick))
         school = esc(card.school) if card.school else "school not given"
         audience = '<span class="chip warn">Audience profile</span>' if card.is_audience else ""
-        verified = '<span class="chip ok">Verified · Simulated check</span>' if card.verified else ""
+        verified = check_chip(True, "Verified") if card.verified else ""
         markup(f'<div class="card-line"><b>{esc(card.first_name)}</b> · {school} · '
                f'{esc(dates(card.start_date, card.end_date))}</div>'
                + _reason_chips(card.reasons, card.watchouts)
@@ -390,7 +440,7 @@ def deal_card(m: queries.MatchView, me: queries.UserView) -> None:
     with st.container(border=True):
         who = f"{m.other_name}" + (f" ({m.other_school})" if m.other_school else "")
         markup(f"**{esc(who)}** · {esc(m.neighborhood)} · {money(m.rent)}/month  \n"
-               f'<span class="chip {"fail" if m.status == MatchStatus.CANCELLED.value else "ok"}">{esc(m.status_label)}</span>')
+               + chip(m.status_label, deal_tone(m.status)))
         timeline(m.steps)
         if m.status == MatchStatus.CANCELLED.value:
             st.info(m.cancel_text or "This match was cancelled.")
