@@ -89,8 +89,13 @@ refreshing tabs it isn't showing.
 | Landlord | http://localhost:8501/?role=landlord | the property manager |
 | Admin | http://localhost:8501/?role=admin | us: Demo Control, staff review, dashboard, model card |
 
-Put the first three side by side and keep Admin in its own window. The first window takes
-about 7 seconds to start, so open them all before you begin.
+Open the **Admin window first** and wait until it has drawn: the first window after
+`streamlit run` takes about 20 seconds, because it loads the models for the whole server. The
+others then open in a second or two. Put the first three side by side and keep Admin in its own
+window. Do all this before the audience arrives.
+
+A window shows a blank page? Press F5. It comes back in the same state, because everything lives
+in the database.
 
 In each window, check the **top bar**: it should say **Scenario: LIVE**, **Demo clock: Tue Dec
 08, 2026 09:00** and **Ranked by: hybrid model**.
