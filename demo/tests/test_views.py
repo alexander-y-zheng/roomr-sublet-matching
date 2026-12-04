@@ -28,6 +28,7 @@ from core import db as db_module
 from core.events import EventKind
 from core.models import Listing, Role, SettingKey, Swipe, User
 from seed import cast, scenarios
+from views import admin as admin_view
 from views import components
 
 DEMO = Path(__file__).resolve().parent.parent
@@ -422,6 +423,8 @@ def test_L1_landlord_approves_three_openers_and_rejects_one(seeded, guard):
 
 
 def test_L6_ranking_before_and_after_swipes(seeded, guard):
+    """Both columns rank the same rooms (the ones still in the deck), so the moves are what the
+    swipes changed; swiped rooms are left out and counted (step 8 follow-up A)."""
     scenarios.load_scenario("LIVE_BACKUP")
     audience = int(_setting(SettingKey.AUDIENCE_USER_ID))
     w = Window("admin", guard).click(key="adm_ranking")
@@ -429,11 +432,22 @@ def test_L6_ranking_before_and_after_swipes(seeded, guard):
     assert len(tables) == 2
     assert tables[0].startswith("**At 0 swipes**")
     assert tables[1].startswith(f"**Now, after {len(cast.LIVE_BACKUP_SWIPES)} swipes**")
-    before, now = matching.ranking_before_after(audience)
-    for table, rows in zip(tables, (before, now)):
-        assert len(rows) == 5
-        for i, r in enumerate(rows, start=1):
-            assert re.search(rf"\| {i} \| {re.escape(components.md(r.neighborhood))}( \([AB]\))? \| {r.match_pct}% \|", table), table
+    ranking = matching.ranking_before_after(audience)
+    for table, rows in zip(tables, (ranking.before, ranking.now)):
+        assert [r.rank for r in rows] == [1, 2, 3, 4, 5]
+        for r in rows:
+            assert re.search(rf"\| {r.rank} \| {re.escape(components.md(r.neighborhood))}( \([AB]\))? \| {r.match_pct}% \|",
+                             table), table
+    for r in ranking.now:
+        assert admin_view.move_text(r) in tables[1]
+    deck = [c.listing_id for c in matching.subletter_deck(audience).cards]
+    assert [r.listing_id for r in ranking.now] == deck[:5]
+    assert {r.listing_id for r in ranking.before} <= set(deck)  # the same rooms in both columns
+    with db_module.session_scope() as s:
+        swiped = set(s.exec(select(Swipe.listing_id).where(Swipe.from_user_id == audience)))
+    assert not swiped & {r.listing_id for r in ranking.before + ranking.now}
+    assert ranking.left_out == len(cast.LIVE_BACKUP_SWIPES)  # every swiped room is still eligible
+    assert f"{ranking.left_out} rooms already swiped are left out." in " ".join(c.value for c in w.at.caption)
     w.click(key="adm_ranking")
     assert not w.markdown("| # | Room | Match |")
 

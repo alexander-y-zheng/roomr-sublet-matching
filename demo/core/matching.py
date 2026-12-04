@@ -1258,21 +1258,41 @@ class RankRow:
     listing_id: int
     neighborhood: str
     match_pct: int
+    rank: int  # 1 = top of this column
+    other_rank: int  # the same room's rank in the other column
+
+
+@dataclass(frozen=True)
+class RankingBeforeAfter:
+    before: tuple[RankRow, ...]  # top rooms at 0 swipes
+    now: tuple[RankRow, ...]  # top rooms now
+    left_out: int  # eligible rooms the profile already swiped (in neither column)
 
 
 def ranking_before_after(user_id: int, top: int = 5, *, session: Session | None = None,
-                         models: Models | None = None) -> tuple[list[RankRow], list[RankRow]]:
-    """Top cards at 0 swipes (no history, nothing swiped yet) next to the deck's top cards now."""
+                         models: Models | None = None) -> RankingBeforeAfter:
+    """L6: the rooms still in the deck, ranked as at 0 swipes (no history: content only) and as
+    the deck ranks them now. Both columns rank the same rooms, so a room's move is its change of
+    rank; rooms the profile has swiped are in neither (step 8 follow-up A, 2026-12-03)."""
     with _session(session) as s:
-        models, mode, cf_state = _mode_and_cf(s, models)
+        models, mode, _ = _mode_and_cf(s, models)
         person = _people(s, [user_id]).get(user_id)
         if person is None or person.profile is None:
-            return [], []
-        rooms, eligibilities, _ = _listing_candidates(s, person, swiped=lambda r: False)
-        before, _ = _listing_cards(s, person, rooms, eligibilities, models, mode, None, use_history=False)
+            return RankingBeforeAfter((), (), 0)
         now = subletter_deck(user_id, session=s, models=models).cards
-        row = lambda c: RankRow(c.listing_id, c.neighborhood, c.match_pct)  # noqa: E731
-        return [row(c) for c in before[:top]], [row(c) for c in now[:top]]
+        own = _subletter_swipes(s, user_id)
+        rooms, eligibilities, _ = _listing_candidates(s, person, swiped=lambda r: r.listing.id in own)
+        before, _ = _listing_cards(s, person, rooms, eligibilities, models, mode, None, use_history=False)
+        swiped_ok = sum(1 for room in _rooms(s, ids=list(own)) if _check(room, person, False).ok)
+        rank_before = {c.listing_id: i for i, c in enumerate(before, start=1)}
+        rank_now = {c.listing_id: i for i, c in enumerate(now, start=1)}
+
+        def rows(cards, mine, other):
+            return tuple(RankRow(c.listing_id, c.neighborhood, c.match_pct, mine[c.listing_id],
+                                 other.get(c.listing_id, 0)) for c in cards[:top])
+
+        return RankingBeforeAfter(rows(before, rank_before, rank_now), rows(now, rank_now, rank_before),
+                                  swiped_ok)
 
 
 # --- Contrast pair (section 11.6) -------------------------------------------------------------

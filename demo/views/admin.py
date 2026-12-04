@@ -115,22 +115,36 @@ def contrast_panel() -> None:
                    f"({pair.a_landlord or 'none'}); the sublessor sidebar switches between A and B.")
 
 
+def move_text(row: matching.RankRow) -> str:
+    """A room's move between the two columns, seen from "Now"."""
+    if row.other_rank == row.rank:
+        return "same place"
+    arrow = "▲" if row.other_rank > row.rank else "▼"
+    return f"{arrow} was #{row.other_rank}"
+
+
 def ranking_table(audience: queries.AudienceStatus, top: queries.TopBar) -> None:
-    """L6: the top 5 at 0 swipes next to the top 5 now."""
-    before, now = matching.ranking_before_after(audience.user_id)
+    """L6: the rooms still in the deck, top 5 at 0 swipes next to the top 5 now. Both columns rank
+    the same rooms, so the moves are what the swipes changed."""
+    ranking = matching.ranking_before_after(audience.user_id)
     tags = dict(zip(top.contrast or (), (" (A)", " (B)")))
 
-    def table(rows: list[matching.RankRow]) -> str:
+    def table(rows: tuple[matching.RankRow, ...], moves: bool) -> str:
         if not rows:
-            return "No eligible rooms."
-        lines = ["| # | Room | Match |", "|---|---|---|"]
-        lines += [f"| {i} | {ui.md(r.neighborhood)}{tags.get(r.listing_id, '')} | {r.match_pct}% |"
-                  for i, r in enumerate(rows, start=1)]
+            return "No rooms left in the deck."
+        head = "| # | Room | Match |" + (" Move |" if moves else "")
+        lines = [head, "|---|---|---|" + ("---|" if moves else "")]
+        lines += [f"| {r.rank} | {ui.md(r.neighborhood)}{tags.get(r.listing_id, '')} | {r.match_pct}% |"
+                  + (f" {move_text(r)} |" if moves else "") for r in rows]
         return "\n".join(lines)
 
     left, right = st.columns(2)
-    left.markdown("**At 0 swipes**\n\n" + table(before))
-    right.markdown(f"**Now, after {audience.n_swipes} swipe{'' if audience.n_swipes == 1 else 's'}**\n\n" + table(now))
+    left.markdown("**At 0 swipes**\n\n" + table(ranking.before, False))
+    right.markdown(f"**Now, after {audience.n_swipes} swipe{'' if audience.n_swipes == 1 else 's'}**\n\n"
+                   + table(ranking.now, True))
+    n = ranking.left_out
+    st.caption(f"Both columns rank the rooms still in the deck. {n} room{'' if n == 1 else 's'} already "
+               f"swiped {'is' if n == 1 else 'are'} left out.")
 
 
 # --- Demo clock -------------------------------------------------------------------------------
