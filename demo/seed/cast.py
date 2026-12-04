@@ -199,7 +199,7 @@ def _request(f: SubletterFacts) -> dict[str, Any]:
 
 DEMO_VALUES = DemoValues(
     signup={p.key: {"name": p.name, "email": p.email} for p in (*SUBLESSORS, *SUBLETTERS)},
-    retry_email={"alex": "alex.demo@bu.edu"},
+    retry_email={},  # F1: Alex's retry keeps his own non-school address, so two clicks lock it (step 9)
     request={f.key: _request(f) for f in SUBLETTERS},
     answers={f.key: dict(f.answers) for f in SUBLETTERS},
     listing={**{l.sublessor: l.form() for l in (MAYA_ROOM, CHRIS_ROOM, NOOR_ROOM)},

@@ -324,7 +324,8 @@ def create_audience_profile(display_name: str, email: str, *, period_key: str, b
                             wants_private_bath: bool = False) -> Result:
     """The live audience profile (sections 7 and 14.3): only the form's allowed values, then the
     school-email check. A failed check keeps the profile (unverified) so the driver can retry with
-    `verify_school_email(user_id, email)`; `data["user_id"]` is always set when it was created."""
+    `verify_school_email(user_id, email)`; `data["user_id"]` is always set when it was created.
+    The profile becomes the subletter window's suggested persona."""
     with db.session_scope(write=True) as s:
         period = next((p for p in config.CO_OP_PERIODS if p.key == period_key), None)
         problems = [
@@ -345,6 +346,8 @@ def create_audience_profile(display_name: str, email: str, *, period_key: str, b
         _create_request(s, user, period.start, period.end, budget, work_area, needs_furnished,
                         wants_private_bath, False, None)  # decision B: no step-free need on the live form
         db.set_setting(s, SettingKey.AUDIENCE_USER_ID, str(user.id))
+        # A reloaded subletter window opens on this profile, not a blank form (step 9, as LIVE_BACKUP does).
+        db.set_setting(s, suggested_persona_key(Role.SUBLETTER), str(user.id))
         _log(s, EventKind.AUDIENCE_PROFILE_CREATED, actor_id=user.id, ref=user, period=period_key,
              budget=budget, work_area=work_area)
         checked = _verify(s, user, None)
