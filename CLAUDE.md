@@ -75,6 +75,7 @@ roomr-sublet-matching/
     .streamlit/config.toml      theme
     requirements.txt            pinned versions
     TRACE.md                    Part D trace log (section 20)
+    RUNBOOK.md                  one-page demo runbook for the drivers (step 9)
     core/
       config.py                 all constants (fees, thresholds, weights, dates, form ranges)
       db.py                     engine, session helper, WAL mode, init/reset
@@ -120,8 +121,11 @@ roomr-sublet-matching/
     tests/
       test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
       test_seed.py              population, cast, every preset, the reset command (step 6)
-      test_views.py             AppTest: views never write, every window in every preset, L2-L5,
-                                L8-L10, privacy (step 7 decision 1)
+      test_views.py             AppTest: views never write, every window in every preset,
+                                every landlord and admin control, privacy (step 7 decision 1)
+      test_checklist.py         one AppTest item per section 16 line (L1-L14, M1, F1-F11),
+                                run as two passes over one database (step 9)
+      windows.py                AppTest helpers shared by the two: Window, the write guard
 ```
 
 ## 5. Stack
@@ -796,13 +800,22 @@ other). List of units and their current deals.
   switch redraws the other windows' decks within about 2 s.
 - **Staff review queue**: flagged listings, chat messages and like notes, each with its reasons,
   **Clear** / **Confirm fraud**.
-- **Dashboard** (events only): listings filled before move-out, median days from listing to
-  signed agreement, funnel (signed up -> verified -> listing live -> swiped -> matched ->
-  proposed -> approved -> signed), drop-off reasons (failed checks, landlord rejections,
-  timeouts, roommate rejections, one-sided likes).
-- **Model card**: data source (synthetic), row counts, the comparison table, the learning-curve
-  chart, top factors, **Retrain content model** (optional).
-- **Add listing** helper (used in F10).
+- **Dashboard** (events only, R-LOG-01; refreshes every 2 s): listings filled before move-out
+  ("n of m live listings": signed on or before the listing's start date), median days from
+  listing to signed agreement (from `listing_created`, or from `population_loaded` for pool
+  rooms), funnel (signed up -> verified -> listing live -> swiped -> matched -> proposed ->
+  approved -> signed), drop-off reasons (failed checks, landlord rejections, timeouts, roommate
+  rejections, one-sided likes). It counts events after `population_loaded` (the starting
+  state), in two columns split at `scenario_loaded`: the preset's own setup, which went through
+  services like any run, and this run (step 9).
+- **Model card** (from `models/model_card.json`): data source (synthetic), row counts, the
+  comparison table, the learning-curve chart (`st.line_chart`), one line saying what the curve
+  shows at k = 10 (never that the hybrid ranks better, section 12.5), top factors
+  (`st.bar_chart`, `MODEL_CARD_TOP_FACTORS`), and notes from the data card (the 20 synthetic
+  rooms, the dates set for the demo per period). **Retrain content model** is not built (step 9:
+  a retrain would replace the shipped, evaluated models).
+- **Add listing** helper (F10): one click lists Elena's West Medford room through services and
+  Harbor Gate approves it, so it goes live and alerts the waitlist; once per load (step 9).
 
 ### 14.6 Look and feel
 Clean and simple. Streamlit theme in `.streamlit/config.toml`. The swipe card should be large and
@@ -965,6 +978,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
 | `test_scenarios_load` | every preset in section 15.4 loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
 | `test_M1_main_end_to_end` | `MAIN` through services to `completed`, with the dashboard's events present |
+| `test_checklist` | every section 16 line (L1-L14, M1, F1-F11) through the windows in AppTest, two passes in one session over one database, each item loading its preset (step 9 checkpoint) |
 
 ## 18. Build order and checkpoints
 
@@ -1282,4 +1296,25 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   C. Jump to move-out waits until move-in is confirmed for that deal (section 14.5).
   Spec sheet: B8 may describe L6 as "the same rooms ranked before and after"; the rest is below
   its level of detail.
+- Decided 2026-12-03 (team OK'd the step 9 plan in `demo/TRACE.md`, recommendations taken):
+  1. **Add listing** puts Elena's room live in one click, approved as Harbor Gate (section 14.5).
+  2. "Listings filled before move-out" is "n of m live listings", a listing counting when its
+     agreement was signed on or before its start date; `agreement_signed` carries `listing_id`
+     and `listing_start`, and `match_created` carries `subletter_id`.
+  3. Median days run from `listing_created`, or from `population_loaded` for pool rooms.
+  4. The preset's setup events count, shown in their own column next to "This run".
+  5. Retrain (section 12.7) is not built.
+  6. One status-color scheme and badge set in `views/components.py` for all four windows, and a
+     narrow-window layout (the swipe card stacks below 760 px).
+  7. `tests/test_checklist.py`, `tests/windows.py` and `demo/RUNBOOK.md` added (section 4).
+  Found during the step 9 browser pass and fixed: the audience profile becomes the subletter
+  window's suggested persona, so a reloaded window opens on it, not a blank form
+  (`services.create_audience_profile`); the admin's Demo Control redraws when another window
+  creates, verifies or swipes with the profile, or moves a deal the clock can jump to
+  (`queries.demo_control_signature`); each window's tabs are keyed, so the open tab survives a
+  redraw (a sent message used to jump back to the first tab); F1's retry box keeps Alex's own
+  example.com address, so two clicks lock him (`cast.DEMO_VALUES.retry_email` is empty);
+  shorter factor labels on the model card; "1 room" not "1 rooms". Spec sheet: B4b or B7 may
+  describe the dashboard's two columns and the "filled before move-out" definition; B8 may
+  say retrain is not offered; the rest is below its level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

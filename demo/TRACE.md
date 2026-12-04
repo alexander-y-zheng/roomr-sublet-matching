@@ -1264,3 +1264,80 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - Open questions for the team: none.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 9: F8-F11, dashboard, model card, styling, the checklist twice
+- Prompt (summary): plan step 9 (F8-F11 through the windows, a dashboard computed only from
+  events, a model card tab, retrain or not, styling for the back of a room and three tiled
+  windows, a checklist that passes twice in a row, a one-page runbook), stop for the team's OK,
+  then build it: pytest, small conventional commits, push, this entry, and a report of the two
+  checklist passes item by item. The team OK'd the plan with the recommendations (section 22).
+- What was built or changed (files):
+  - `core/services.py`: `add_demo_listing` (F10's **Add listing**: Elena's room through
+    services, approved by Harbor Gate, alerts the waitlist; refused once it exists);
+    `match_created` carries `subletter_id`, `agreement_signed` carries `listing_id` and
+    `listing_start`; `create_audience_profile` makes the profile the subletter window's suggested
+    persona. `seed/scenarios.py`: `add_listing()`.
+  - `core/queries.py`: `dashboard()` (funnel, drop-offs, filled before move-out, median days,
+    each split into preset setup / this run / total at `scenario_loaded`, counting only events
+    after `population_loaded`), `model_card()`, `curve_line()`, `data_notes()`,
+    `demo_control_signature()`. `core/config.py`: `MODEL_CARD_TOP_FACTORS`, `MODEL_CARD_MODELS`,
+    `FEATURE_LABELS` (short enough for the chart axes).
+  - `views/admin.py`: Dashboard tab (refreshing fragment, two tables with the setup and run
+    columns), Model card tab (comparison table, `st.line_chart` learning curve, one plain line on
+    what it shows, factor bar charts, data-card notes), **Add listing** button, Demo Control
+    redraws when another window changes the audience profile or a deal.
+  - `views/components.py`: one status scheme (`OK`, `WARN`, `FAIL`, `chip`, `check_chip`,
+    `banner`, `synthetic_chip`, listing and deal tones) used by all four windows; a narrow-window
+    CSS rule (the swipe card's header stacks below 760 px); keyed tabs (`tabs`); `count`.
+    `views/landlord.py`, `views/sublessor.py`, `views/subletter.py` use them.
+  - `seed/cast.py`: Alex has no `.edu` retry prefill (F1). `core/verification.py`: the lock's next
+    step matches the window's ("Ask staff to unlock it, or start a new profile.").
+  - Tests: `tests/windows.py` (the AppTest `Window`, the write guard and helpers, moved out of
+    `test_views.py`), `tests/test_checklist.py` (one item per section 16 line, L1-L14, M1,
+    F1-F11; `test_checklist[round-item]` runs round 1 over all 26, then round 2, on one shared
+    database, each item loading its own preset), `tests/test_views.py` (dashboard from events,
+    the curve line never claims hybrid ranks better, data notes 220/200/20, Add listing once per
+    load, the audience profile as the suggested persona, the Demo Control signature).
+  - `demo/RUNBOOK.md` (new, OK'd): windows, presets, the clicks and lines for every section 16
+    item, what to do when a step fails.
+  - CLAUDE.md sections 4, 14.5, 17 and 22.
+- Decisions (OK'd with the plan): Add listing goes live in one click as Harbor Gate; "filled
+  before move-out" = n of m live listings signed on or before the start date; median days from
+  `listing_created` (or `population_loaded` for pool rooms); the preset's setup events count, in
+  their own column; retrain not built.
+- Rule or threshold changes: none.
+- Tests run and results:
+  - `pytest -q`: 590 passed, 3 xfailed (the 3 accepted gap cells), 310 s (545 before step 9; the checklist adds 53).
+  - The checklist, two passes in one session (`pytest tests/test_checklist.py -v`): 53 passed in 125 s (26 items x 2 rounds, plus the check that every line has an item).
+    Item by item, round 1 / round 2: L1-L14, M1 and F1-F11 each passed in round 1 and in round 2 (52 of 52).
+- The browser pass (four windows of the integrated browser, http://localhost:8501): every
+  section 16 line was run by hand once: L1-L14 on LIVE and LIVE_BACKUP, M1 on MAIN, F1-F11 on
+  their presets. All passed after the fixes below. In AppTest only, never by hand: the second
+  pass. Notes from the browser:
+  - L5: at 8 swipes the top card had no "Because you liked…" reason; the third card did. The
+    runbook now says to keep swiping or point at the next card.
+  - L11: Ashley's (A's) household has one roommate, so "both roommates" applies to Maya's room.
+  - Hidden browser tabs refresh slowly (Chromium throttles their timers to about once a minute
+    after a while): the visible window followed within 2 s; hidden ones caught up in 10-60 s or
+    on reload. The runbook already says to keep the three role windows visible.
+- What broke and how it was fixed (found in the browser pass):
+  - Sending a chat message (or any banner coming or going above the tabs) sent the window back
+    to its first tab: tabs are now keyed (`st.tabs(key=..., on_change="rerun")`).
+  - A reloaded subletter window opened the blank New audience form instead of the profile: the
+    profile is now the suggested persona.
+  - Admin **Pick contrast pair** stayed disabled after the profile was made in another window:
+    Demo Control now redraws on `demo_control_signature` (seen enabled 2 s after the profile).
+  - F1: the retry box held `alex.demo@bu.edu`, so the first retry passed instead of counting
+    toward the lock: the prefill is gone; two clicks now lock.
+  - Model card factor names were cut off at a narrow width ("Share of the subl…"): shorter labels.
+  - "1 rooms in your deck", "(1 events)": `count()`. The two waitlist messages now say the same.
+  - Editing `core/config.py` while the server ran crashed the page (Streamlit re-imported
+    `core.models`, and SQLModel refuses to define the tables twice). Development only: no one
+    edits code during a demo; a restart fixes it.
+- Open questions for the team:
+  1. The swipe deck stays paused after a deal is completed (section 11.1: "no deal in
+     `landlord_approved` or later"; `completed` is later). Leo's window says "You have an active
+     sublet, so your deck is paused." after move-out. Keep it, or let a completed subletter swipe
+     again?
+- Steering (team writes this):
+- Verification (team writes this):
