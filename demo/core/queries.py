@@ -546,12 +546,6 @@ def matches_for(user_id: int) -> list[MatchView]:
         return out
 
 
-def matches_signature(user_id: int) -> tuple:
-    """A cheap fingerprint of this user's matches (ids and statuses), so a refreshing panel can
-    tell when another window changed one."""
-    with db.session_scope() as s:
-        return tuple(s.exec(select(Match.id, Match.status).where(
-            (Match.sublessor_id == user_id) | (Match.subletter_id == user_id)).order_by(Match.id)))
 
 
 @dataclass(frozen=True)
@@ -788,19 +782,6 @@ def landlord_units(user_id: int) -> list[UnitView]:
         return sorted(out, key=lambda u: (u.background, u.deal is None and u.listing_id not in waiting, u.listing_id))
 
 
-def landlord_signature(user_id: int) -> tuple:
-    """A cheap fingerprint of this landlord's queue and units, so the window redraws when another
-    window changes them."""
-    with db.session_scope() as s:
-        landlord = _landlord_of(s, user_id)
-        if landlord is None:
-            return ()
-        listings = tuple(s.exec(select(Listing.id, Listing.status).where(Listing.landlord_id == landlord.id)
-                                .order_by(Listing.id)))
-        ids = [i for i, _ in listings]
-        matches = tuple(s.exec(select(Match.id, Match.status).where(Match.listing_id.in_(ids)).order_by(Match.id)))
-        pending = tuple(a.id for a, _, _ in _landlord_approvals(s, landlord.id))
-        return pending, listings, matches
 
 
 # --- Admin window: staff review (section 13.2, step 8) ----------------------------------------
@@ -861,9 +842,6 @@ def staff_queue() -> list[StaffItemView]:
         return sorted(out, key=lambda v: (not v.open, v.id))
 
 
-def staff_signature() -> tuple:
-    with db.session_scope() as s:
-        return tuple(s.exec(select(StaffItem.id, StaffItem.status).order_by(StaffItem.id)))
 
 
 # --- Admin window: live controls, clock and switches (section 14.5, step 8) --------------------
@@ -968,10 +946,6 @@ def clock_deals() -> list[DealOption]:
         return out
 
 
-def demo_control_signature() -> tuple:
-    """Changes when another window creates or verifies the audience profile, swipes with it, or
-    moves a deal the clock can jump to: the admin's Demo Control redraws then (step 9)."""
-    return audience_status(), tuple((d.match_id, d.label, d.moved_in) for d in clock_deals())
 
 
 # --- Dashboard (section 14.5, R-LOG-01: computed only from events) ----------------------------
