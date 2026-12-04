@@ -46,35 +46,94 @@ class CFModel:
         return i is not None and bool(self.swipe_counts[i] > 0)
 
 
+class CFCounts:
+    """The running sums behind the similarity: per room pair, the dot product of the two room
+    columns (like +1, pass -1) and the co-swipe count, plus each user's row.
+
+    `update(swipes)` changes only the pairs among the rooms of the users who swiped, so the app
+    can follow new swipes without rebuilding from every training swipe (section 12.4: CF updates
+    after each swipe). Every sum is a whole number, so an updated model is exactly the model
+    `build` makes from all the swipes at once. A repeated (user, listing) swipe keeps the last one.
+    """
+
+    def __init__(self, swipes: Iterable[Swipe] = (), listing_ids: Iterable[int] = ()) -> None:
+        rows: dict[int, dict[int, float]] = {}
+        rooms = set(int(x) for x in listing_ids)
+        for user, listing, liked in swipes:
+            rows.setdefault(int(user), {})[int(listing)] = 1.0 if liked else -1.0
+            rooms.add(int(listing))
+        self.ids: list[int] = sorted(rooms)
+        self.index: dict[int, int] = {lid: i for i, lid in enumerate(self.ids)}
+        self.rows = rows  # user -> {listing: +1 / -1}, in first-swipe order
+        matrix = np.zeros((len(rows), len(self.ids)))
+        for r, row in enumerate(rows.values()):
+            for lid, v in row.items():
+                matrix[r, self.index[lid]] = v
+        seen = (matrix != 0).astype(float)
+        self.co = seen.T @ seen  # co-swipe counts
+        self.dot = matrix.T @ matrix
+
+    def copy(self) -> "CFCounts":
+        out = CFCounts.__new__(CFCounts)
+        out.ids, out.index = list(self.ids), dict(self.index)
+        out.rows = {u: dict(row) for u, row in self.rows.items()}
+        out.co, out.dot = self.co.copy(), self.dot.copy()
+        return out
+
+    def _add_room(self, listing: int) -> None:
+        self.index[listing] = len(self.ids)
+        self.ids.append(listing)
+        self.co = np.pad(self.co, ((0, 1), (0, 1)))
+        self.dot = np.pad(self.dot, ((0, 1), (0, 1)))
+
+    def _apply_row(self, row: Mapping[int, float], sign: float) -> None:
+        if not row:
+            return
+        idx = [self.index[lid] for lid in row]
+        v = np.fromiter(row.values(), dtype=float, count=len(row))
+        cells = np.ix_(idx, idx)
+        self.dot[cells] += sign * np.outer(v, v)
+        self.co[cells] += sign
+
+    def update(self, swipes: Iterable[Swipe]) -> set[int]:
+        """Apply swipes in order; returns the users whose row changed."""
+        changed: dict[int, dict[int, float]] = {}
+        for user, listing, liked in swipes:
+            user, listing = int(user), int(listing)
+            if listing not in self.index:
+                self._add_room(listing)
+            if user not in changed:
+                changed[user] = dict(self.rows.get(user, {}))
+            changed[user][listing] = 1.0 if liked else -1.0
+        out = set()
+        for user, new in changed.items():
+            old = self.rows.get(user, {})
+            if new == old:
+                continue
+            self._apply_row(old, -1.0)
+            self._apply_row(new, 1.0)
+            self.rows[user] = new
+            out.add(user)
+        return out
+
+    def model(self) -> CFModel:
+        dot, co = self.dot, self.co
+        norms = np.sqrt(np.diag(dot))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            cosine = np.where(np.outer(norms, norms) > 0, dot / np.outer(norms, norms), 0.0)
+        similarity = cosine * co / (co + config.CF_SHRINK)
+        np.fill_diagonal(similarity, 0.0)
+        return CFModel(listing_ids=tuple(self.ids), index=dict(self.index), similarity=similarity,
+                       swipe_counts=np.diag(co).copy(), n_users=sum(1 for row in self.rows.values() if row))
+
+
 def build(swipes: Iterable[Swipe], listing_ids: Iterable[int] = ()) -> CFModel:
     """Build the similarity model from (user, listing, liked) triples.
 
     `listing_ids` adds rooms nobody has swiped yet (they get no similarity, so w = 0 for them).
     A repeated (user, listing) swipe keeps the last one.
     """
-    cells: dict[tuple[int, int], float] = {}
-    rooms = set(int(x) for x in listing_ids)
-    for user, listing, liked in swipes:
-        cells[(int(user), int(listing))] = 1.0 if liked else -1.0
-        rooms.add(int(listing))
-    ids = tuple(sorted(rooms))
-    index = {lid: i for i, lid in enumerate(ids)}
-    users = sorted({u for u, _ in cells})
-    uindex = {u: i for i, u in enumerate(users)}
-    matrix = np.zeros((len(users), len(ids)))
-    for (u, lid), v in cells.items():
-        matrix[uindex[u], index[lid]] = v
-
-    seen = (matrix != 0).astype(float)
-    co = seen.T @ seen  # co-swipe counts
-    dot = matrix.T @ matrix
-    norms = np.sqrt(np.diag(dot))
-    with np.errstate(divide="ignore", invalid="ignore"):
-        cosine = np.where(np.outer(norms, norms) > 0, dot / np.outer(norms, norms), 0.0)
-    similarity = cosine * co / (co + config.CF_SHRINK)
-    np.fill_diagonal(similarity, 0.0)
-    return CFModel(listing_ids=ids, index=index, similarity=similarity,
-                   swipe_counts=seen.sum(axis=0), n_users=len(users))
+    return CFCounts(swipes, listing_ids).model()
 
 
 def raw_scores(model: CFModel, liked: Iterable[int], passed: Iterable[int],

@@ -1080,3 +1080,146 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   Tests: `pytest -q`: 508 passed, 3 xfailed (the 3 accepted gap cells), 152 s.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-03 · Step 7 follow-up Part 0: LIVE_BACKUP load time, real room for A
+- Prompt (summary): on `feat/step-8-admin` from main (after the step 7 PR was merged).
+  A. `test_scenarios_load[LIVE_BACKUP]` failed on a teammate's machine (2.43 s and 6.52 s; limit
+  2 s): profile it and make it reliably fast without raising `SCENARIO_LOAD_MAX_SECONDS`; report
+  5 warm load times. B. Team decisions: 1 synthetic #1 cards are accepted (they are labeled);
+  2 the contrast picker prefers a real room for A (within 0.05 of the top room, gap rule still
+  holding), B unchanged; report LIVE_BACKUP's A and B. Run pytest, commit, add this entry.
+- What was built or changed (files):
+  - Profile (warm, this machine, before): LIVE_BACKUP 1.0-1.4 s. Quinn's 8 swipes each built a
+    full deck with every card's reasons (about 0.55 s for the 8); the CF state was rebuilt from
+    all ~10,000 training swipes after every swipe (about 0.25 s); turning the swipes CSV into
+    dicts on every load (about 0.2 s of the population's 0.35 s, in every preset).
+  - `core/cf.py`: `CFCounts`, the running co-swipe and dot-product counts behind the similarity,
+    with `update(swipes)` (only the pairs among a swiping user's rooms change). `build` uses it.
+    The counts are whole numbers, so an updated model equals a full build exactly.
+  - `core/matching.py`: `get_cf_state` applies only the swipes newer than its cached state (same
+    database, same reset generation, nothing removed; anything else rebuilds from cached
+    training counts), under a lock because Streamlit sessions share the cache. `DeckOrder` /
+    `deck_order`: one deck build (eligible rooms, content scores) re-ranked by the CF part only,
+    as the deck does after every swipe. `_blend_a` is the one place the CF blend is computed.
+    `_contrast_a` (decision B2). This also makes every swipe in the app cheaper (no full CF rebuild).
+  - `seed/scenarios.py`: Quinn's 8 swipes take `DeckOrder.top()`. `seed/population.py`: the
+    CSV rows are turned into dicts once per process (`_records`).
+  - `core/config.py` `CONTRAST_REAL_A_WITHIN = 0.05`. CLAUDE.md sections 11.6, 12.4 and 22.
+  - Tests: `test_cf_counts_update_equals_a_full_build` (test_ml), `test_deck_order_follows_the_deck_and_the_cf_state_stays_exact`
+    (test_seed: the top card equals the deck's after each of 6 swipes, and the updated CF state
+    equals a fresh build bit for bit), `test_contrast_a_prefers_a_real_room_within_005`
+    (test_matching), LIVE_BACKUP's check now asserts A is a real room, and
+    `test_TC_LIVE_02_b_ranks_the_profile_low` accepts a real A within 0.05 of a synthetic top room.
+- Checked: Quinn swipes the same 8 cards as before, with identical stored `score_at_time`,
+  `cf_score` and `cf_weight` (compared against the old code, digit for digit).
+- Measured (warm, this machine, `scenarios.load_scenario("LIVE_BACKUP")` after one warm-up load):
+  0.55, 0.42, 0.43, 0.46, 1.10 s; a second run of 12: median 0.49 s, max 0.71 s. LIVE 0.33-0.45 s,
+  MAIN 0.31-0.36 s before; the population speed-up helps every preset. The occasional spike
+  falls on whichever phase is writing to the database at that moment (once the swipes, once the
+  population), so it looks like Windows disk I/O (SQLite's WAL checkpoint), not computation.
+- LIVE_BACKUP's pair: before, A = room 209 (synthetic, Mission Hill, $950, 79%). After, A = room
+  122 (real, Davis Square, $950, Ashley, 75%: 4.1 points below, and Quinn liked it on swipe 2);
+  B unchanged = room 205 (synthetic, Salem, $975, Frank, 21%, ranked 21 of 23). Gap 54 points, no
+  warning. In `test_TC_LIVE_02_b_ranks_the_profile_low` the summer profile's A also moved to a
+  real room (Steven, 72%).
+- Rule or threshold changes: `CONTRAST_REAL_A_WITHIN = 0.05` (section 11.6). No other threshold.
+- Tests run and results: `pytest -q`: 511 passed, 3 xfailed (the 3 accepted gap cells), 127 s (508 before; 3 new tests).
+- What broke and how it was fixed: `test_TC_LIVE_02_b_ranks_the_profile_low` asserted A is always
+  the deck's top card; decision B2 changes that, so it now checks the B2 rule instead.
+- Open questions for the team: none. If LIVE_BACKUP still runs over 2 s on your machine, send
+  the timings: the remaining cost is mostly database writes, and the next step would be fewer
+  commits per load.
+- Steering (team writes this):
+- Verification (team writes this):
+
+### 2026-12-03 · Step 8: landlord window and admin Demo Control
+- Prompt (summary): Part 1, plan the landlord window (section 14.4) and the admin window
+  (section 14.5) and their AppTest tests, then stop for an OK. Part 2, after the OK: build it,
+  start the app and check all four windows, report how long each admin action takes to show in
+  the other windows (scenario load, contrast pair, clock jump, mode switch), run pytest, commit,
+  push, and log this entry.
+- Plan decisions (team OK'd all five recommendations; recorded in CLAUDE.md section 22):
+  1. Two new services: `services.load_scenario(name, actor_id)` (imports seed.scenarios inside
+     the function, since views may not import it) and `services.jump_clock(match_id, to)`.
+  2. Jump to move-in / move-out act on the deal picked in a "Deal" dropdown (deals with an
+     agreement that aren't finished, most recently updated first; the first is the default),
+     landing on the agreement's start or end date at 09:00 (`config.CLOCK_JUMP_TIME`).
+  3. A ranking-mode switch redraws the other windows and lets go of the held card (F11).
+  4. "Subletter for unit" shows first name, school, badges, their dates and the sublet's dates
+     with the share covered, the six answers, the match date and the roommates who approved.
+     No email, budget, work area, commute or note (R-PRIV-01). Harbor Gate's ~220 background
+     units are folded into an expander.
+  5. Every admin and landlord control is tested in every preset.
+- What was built or changed (files):
+  - `views/landlord.py`: account badge (simulated check; Quick Keys gets a red chip and a
+    "what next" banner), one approval queue (oldest first) with "Listing" and "Subletter for unit"
+    items, each with its request, reminder and expiry times, **Approve** or a reason from
+    `LANDLORD_REJECT_REASONS` + **Reject** (both work whatever `demo_response` is), and the units
+    with each one's current deal. The queue redraws when another window changes it (a 2 s
+    signature check, as step 7's deal cards do); the buttons are never inside a refreshing panel.
+  - `views/admin.py`: tabs Demo Control, Staff review, Dashboard and Model card (the last two
+    placeholders until step 9). Scenario loader with a confirm step; live controls (pick contrast
+    pair with the summary, gap, both rooms, B's rank, the warning if any; ranking before/after
+    as two top-5 tables, rooms A and B tagged); demo clock (+1 day, +72 hours, the deal picker,
+    jump to move-in / move-out, disabled with the reason when there is no deal or the date has
+    passed); switches (ranking mode, force the student check to fail); staff review (open items
+    with their reasons, context and flagged text, **Clear** / **Confirm fraud**; resolved ones folded).
+  - `views/components.py`: the top bar reruns a window when the ranking mode changes and lets
+    go of the held cards; `redraw_on_change` (the signature check); `waiting_for_scenario`;
+    `md()` escapes data for plain markdown (the ranking table showed "Packard&#x27;s Corner").
+    The persona marker includes the latest contrast pick for the sublessor and landlord windows.
+  - `app.py`: the role windows wait while no scenario is recorded.
+  - `core/services.py`: `load_scenario`, `jump_clock`, clock messages that say what fell due
+    ("Fell due: 1 reminder sent, 1 request expired."), and the contrast-pick event now carries the
+    summary and B's rank. `core/events.py`: `clock_jumped`.
+  - `core/queries.py`: landlord account, queue, units and signature; staff queue and signature;
+    switches; audience status; the saved contrast pair; deals for the clock; `TopBar.contrast_pick`.
+  - `core/db.py`: `reset_db` empties the tables and restores the defaults in one transaction;
+    `init_db` writes only when a default is missing.
+  - `core/config.py`: `SCENARIOS` (one line per preset) and `CLOCK_JUMP_TIME`.
+  - `tests/test_views.py`: 33 new tests. L1, L6, L7, L11-L12, F1-F7 through the windows; a
+    scenario load from the admin window with the other three open (with a Cancel first); the mode
+    switch reaching the subletter's deck; a second pick moving the sublessor window back to A;
+    the windows waiting with no scenario; `jump_clock` and `load_scenario` refusals; and every
+    landlord and admin control in every preset (15 cases: approve, reject without and with a
+    reason, clear / confirm fraud, each enabled admin button, all three modes, the force-fail
+    switch, load then Cancel), each with a message after every action.
+  - CLAUDE.md sections 14.5 and 22.
+- Checked in the running app (four windows in the integrated browser, LIVE then LIVE_BACKUP,
+  nothing else running): the landlord queue, units and account badge; the admin controls, pair
+  panel and ranking tables. How long each admin action took to show in the other windows,
+  measured from the click to the change on the page (one run each):
+  - Scenario load (LIVE -> LIVE_BACKUP; the load itself 0.48 s, admin message after 0.77 s):
+    sublessor 2.31 s, subletter 2.28 s, landlord 2.28 s, each on its new persona (Ashley as A's
+    sublessor, Quinn, Harbor Gate). A warm load of LIVE: 1.18 s, message after 1.96 s.
+  - Contrast pair (picked again after the sublessor window switched to B): admin message after
+    0.77 s; sublessor window back on A after 2.33 s.
+  - Clock +1 day: 1.60 s in the sublessor and subletter windows, 1.62 s in the landlord's.
+  - Mode switch to rules: 1.23 s in all three; the subletter's deck re-ranked with the rules label.
+  The other windows follow through their 2 s top-bar check, so the delay is up to about 2 s plus
+  the action's own time.
+- Rule or threshold changes: none. New constants `CLOCK_JUMP_TIME = 09:00` and `SCENARIOS`.
+- Tests run and results: `pytest -q`: 544 passed, 3 xfailed (the 3 accepted gap cells), 164 s
+  (511 before; 33 new tests).
+- What broke and how it was fixed:
+  - First scenario load from the admin window with the other windows open: the landlord window
+    crashed with `UNIQUE constraint failed: setting.key`. `reset_db` deleted every row (settings
+    included) and committed, then restored the defaults in a second transaction; the landlord
+    window's own `init_db` (run on every page run) saw them missing and raced to insert them.
+    Fixed in `db.py` as above. That load also took 13 s while a full pytest run shared the
+    machine; with nothing else running, loads took 0.48-1.18 s.
+  - During a load the role windows could draw a half-built state (the load commits in many
+    steps). They now wait until the scenario name is recorded, which `load_scenario` does last.
+  - Picking the same contrast pair again didn't move a window the driver had switched to B (the
+    suggested persona hadn't changed, so the window had nothing to follow). Each pick is now part
+    of the sublessor and landlord windows' persona marker.
+  - The ranking table escaped names as HTML in plain markdown ("Packard&#x27;s Corner"); plain
+    markdown now uses `components.md`.
+- Open questions for the team:
+  1. Moving a deal's clock to move-out also expires every other request that was pending on the
+     way (in F8, Leo's second deal times out). That follows section 8's due-time rule; say if the
+     jumps should skip other deals' timeouts instead.
+  2. The admin's scenario dropdown lists the presets with a one-line description each
+     (`config.SCENARIOS`); please check the wording.
+- Steering (team writes this):
+- Verification (team writes this):

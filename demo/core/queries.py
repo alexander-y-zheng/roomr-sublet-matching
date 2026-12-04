@@ -10,16 +10,19 @@ text at all (no address, URL, title, description or post ID), so nothing here ca
 
 import csv
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
-from core import clock, commute, config, db, events, matching, pricing
+from core import clock, commute, config, db, events, matching, pricing, verification
+from core.eligibility import ADVANCED_DEAL_STATUSES
 from core.events import EventKind
 from core.models import (
     Agreement,
+    Event,
     Approval,
+    ApprovalDecision,
     ApproverKind,
     Household,
     Landlord,
@@ -34,6 +37,8 @@ from core.models import (
     Request,
     Role,
     SettingKey,
+    StaffItem,
+    Swipe,
     User,
     VerificationStatus,
     suggested_persona_key,
@@ -70,6 +75,7 @@ class TopBar:
     suggestions: dict[str, str | None]  # role -> suggested persona option
     contrast: tuple[int, int] | None  # (A listing id, B listing id)
     audience_user_id: int | None
+    contrast_pick: int | None  # id of the latest contrast_pair_picked event: each pick moves windows to A
 
 
 def top_bar() -> TopBar:
@@ -88,6 +94,7 @@ def top_bar() -> TopBar:
                          if r != Role.STAFF},
             contrast=(int(a), int(b)) if a and b else None,
             audience_user_id=int(audience) if audience else None,
+            contrast_pick=s.exec(select(func.max(Event.id)).where(Event.kind == EventKind.CONTRAST_PAIR_PICKED.value)).one(),
         )
 
 
@@ -594,3 +601,353 @@ def contrast_people() -> ContrastPeople | None:
         if la is None or lb is None:
             return None
         return ContrastPeople(la.id, lb.id, la.sublessor_id, lb.sublessor_id)
+
+
+# --- Landlord window (section 14.4, step 8) ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LandlordAccount:
+    landlord_id: int
+    company: str
+    verified: bool  # the simulated account check (section 10, R-TRUST-01)
+    reason: str
+    next_step: str
+
+
+def landlord_account(user_id: int) -> LandlordAccount | None:
+    with db.session_scope() as s:
+        landlord = s.exec(select(Landlord).where(Landlord.user_id == user_id)).first()
+        if landlord is None:
+            return None
+        if verification.check_landlord_account(landlord).passed:
+            return LandlordAccount(landlord.id, landlord.company, True,
+                                   "Account verified: you can approve listings and subletters.", "")
+        return LandlordAccount(landlord.id, landlord.company, False,
+                               "This account isn't verified, so the listings it manages can't go live.",
+                               "Verify the company account with staff. Until then its listings show as blocked.")
+
+
+@dataclass(frozen=True)
+class QueueItem:
+    """One request waiting for this landlord: a listing, or a subletter for a unit (R-TRUST-01,
+    R-TRUST-03). About the subletter it holds first name, school, dates, answers and match facts
+    only (R-PRIV-01): no email, budget, work area, commute or note."""
+
+    approval_id: int
+    kind: str  # "listing" or "subletter"
+    requested_at: datetime
+    remind_at: datetime
+    expire_at: datetime
+    reminded: bool
+    listing: ListingView
+    sublessor_name: str
+    sublessor_school: str | None
+    sublessor_verified: bool
+    match_id: int | None = None
+    subletter_name: str | None = None
+    subletter_school: str | None = None
+    subletter_verified: bool = False
+    their_start: date | None = None  # the subletter's requested dates
+    their_end: date | None = None
+    sublet_start: date | None = None  # the dates the agreement would cover
+    sublet_end: date | None = None
+    covered_pct: int | None = None  # share of the subletter's dates the sublet covers, rounded down
+    answers: dict[str, str] | None = None
+    roommates_approved: tuple[str, ...] = ()
+    matched_at: datetime | None = None
+
+
+def _answer_text(answers: dict[str, str]) -> dict[str, str]:
+    return {q: config.ANSWER_LABELS[q].get(answers[q], answers[q]) for q in config.SUBLETTER_QUESTIONS if q in answers}
+
+
+def _landlord_approvals(s: Session, landlord_id: int) -> list[tuple[Approval, Listing, Match | None]]:
+    """Pending landlord requests on this landlord's units, oldest first."""
+    out = []
+    pending = s.exec(select(Approval).where(Approval.approver_kind == ApproverKind.LANDLORD.value,
+                                            Approval.decision == ApprovalDecision.PENDING.value)
+                     .order_by(Approval.requested_at, Approval.id))
+    for a in pending:
+        match = s.get(Match, a.match_id) if a.match_id else None
+        listing = s.get(Listing, a.listing_id if a.listing_id else match.listing_id)
+        if listing is not None and listing.landlord_id == landlord_id:
+            out.append((a, listing, match))
+    return out
+
+
+def _landlord_of(s: Session, user_id: int) -> Landlord | None:
+    return s.exec(select(Landlord).where(Landlord.user_id == user_id)).first()
+
+
+def landlord_queue(user_id: int) -> list[QueueItem]:
+    """This landlord's approval queue, oldest request first."""
+    with db.session_scope() as s:
+        landlord = _landlord_of(s, user_id)
+        if landlord is None:
+            return []
+        out = []
+        for a, listing, match in _landlord_approvals(s, landlord.id):
+            sublessor = s.get(User, listing.sublessor_id)
+            base = dict(approval_id=a.id, requested_at=a.requested_at,
+                        remind_at=a.requested_at + timedelta(hours=config.LANDLORD_REMINDER_HOURS),
+                        expire_at=a.requested_at + timedelta(hours=config.LANDLORD_TIMEOUT_HOURS),
+                        reminded=a.reminded_at is not None, listing=_listing_view(s, listing),
+                        sublessor_name=sublessor.display_name, sublessor_school=sublessor.school,
+                        sublessor_verified=sublessor.verification_status == VerificationStatus.VERIFIED.value)
+            if match is None:
+                out.append(QueueItem(kind="listing", **base))
+                continue
+            sub = s.get(User, match.subletter_id)
+            request = s.exec(select(Request).where(Request.subletter_id == sub.id, Request.active == True)  # noqa: E712
+                             .order_by(Request.id.desc())).first()
+            answers = {x.question: x.answer for x in s.exec(select(ProfileAnswer).where(ProfileAnswer.user_id == sub.id))}
+            start = end = pct = None
+            if request is not None:
+                start, end = max(listing.start_date, request.start_date), min(listing.end_date, request.end_date)
+                asked = (request.end_date - request.start_date).days + 1
+                pct = ((end - start).days + 1) * 100 // asked if end >= start else 0
+            approved = tuple(x.approver_name for x in s.exec(select(Approval).where(
+                Approval.match_id == match.id, Approval.approver_kind == ApproverKind.ROOMMATE.value,
+                Approval.decision == ApprovalDecision.APPROVED.value).order_by(Approval.id)))
+            out.append(QueueItem(
+                kind="subletter", match_id=match.id, subletter_name=sub.display_name, subletter_school=sub.school,
+                subletter_verified=sub.verification_status == VerificationStatus.VERIFIED.value,
+                their_start=request.start_date if request else None, their_end=request.end_date if request else None,
+                sublet_start=start, sublet_end=end, covered_pct=pct, answers=_answer_text(answers),
+                roommates_approved=approved, matched_at=match.created_at, **base))
+        return out
+
+
+UNIT_STATUS_TEXT = {  # a unit's listing status as its landlord reads it
+    ListingStatus.DRAFT.value: "Draft",
+    ListingStatus.PENDING_LANDLORD.value: "Waiting for your approval",
+    ListingStatus.LIVE.value: "Live",
+    ListingStatus.ON_HOLD.value: "On hold for an approved subletter",
+    ListingStatus.FILLED.value: "Filled",
+    ListingStatus.REJECTED.value: "Rejected by you",
+    ListingStatus.BLOCKED.value: "Blocked: account not verified",
+    ListingStatus.FLAGGED.value: "Under staff review",
+    ListingStatus.REMOVED.value: "Removed after a staff review",
+    ListingStatus.LANDLORD_NO_RESPONSE.value: "Expired: no answer in time",
+}
+
+
+@dataclass(frozen=True)
+class UnitView:
+    listing_id: int
+    neighborhood: str
+    rent: int
+    status: str
+    status_text: str
+    sublessor_name: str
+    deal: str | None  # "Leo · Signed: payment next"
+    background: bool  # a generated room with no deal and no request (the window folds these away)
+
+
+def landlord_units(user_id: int) -> list[UnitView]:
+    """This landlord's units: ones with a deal or a request first, then the rest by id. A unit's
+    deal is its most advanced match that isn't cancelled."""
+    with db.session_scope() as s:
+        landlord = _landlord_of(s, user_id)
+        if landlord is None:
+            return []
+        listings = list(s.exec(select(Listing).where(Listing.landlord_id == landlord.id).order_by(Listing.id)))
+        ids = [l.id for l in listings]
+        names = {u.id: (u.display_name, u.persona_key or "") for u in s.exec(select(User).where(User.role.in_(
+            [Role.SUBLESSOR.value, Role.SUBLETTER.value])))}
+        deals: dict[int, Match] = {}
+        for m in s.exec(select(Match).where(Match.listing_id.in_(ids)).order_by(Match.id)):
+            if m.status == MatchStatus.CANCELLED.value:
+                continue
+            best = deals.get(m.listing_id)
+            if best is None or STATUS_ORDER.index(MatchStatus(m.status)) >= STATUS_ORDER.index(MatchStatus(best.status)):
+                deals[m.listing_id] = m
+        waiting = {l.id for _, l, _ in _landlord_approvals(s, landlord.id)}
+        out = []
+        for l in listings:
+            name, key = names.get(l.sublessor_id, ("?", ""))
+            deal = deals.get(l.id)
+            deal_text = f"{names.get(deal.subletter_id, ('?', ''))[0]} · {STATUS_LABELS[deal.status]}" if deal else None
+            busy = deal is not None or l.id in waiting
+            out.append(UnitView(l.id, l.neighborhood, l.rent, l.status, UNIT_STATUS_TEXT.get(l.status, l.status),
+                                name, deal_text, key.startswith(config.GENERATED_PERSONA_PREFIX) and not busy))
+        return sorted(out, key=lambda u: (u.background, u.deal is None and u.listing_id not in waiting, u.listing_id))
+
+
+def landlord_signature(user_id: int) -> tuple:
+    """A cheap fingerprint of this landlord's queue and units, so the window redraws when another
+    window changes them."""
+    with db.session_scope() as s:
+        landlord = _landlord_of(s, user_id)
+        if landlord is None:
+            return ()
+        listings = tuple(s.exec(select(Listing.id, Listing.status).where(Listing.landlord_id == landlord.id)
+                                .order_by(Listing.id)))
+        ids = [i for i, _ in listings]
+        matches = tuple(s.exec(select(Match.id, Match.status).where(Match.listing_id.in_(ids)).order_by(Match.id)))
+        pending = tuple(a.id for a, _, _ in _landlord_approvals(s, landlord.id))
+        return pending, listings, matches
+
+
+# --- Admin window: staff review (section 13.2, step 8) ----------------------------------------
+
+STAFF_KIND_LABELS = {"listing_flag": "Listing", "message_flag": "Chat message", "note_flag": "Like note"}
+STAFF_STATUS_LABELS = {"open": "Open", "cleared": "Cleared", "fraud_confirmed": "Fraud confirmed"}
+
+
+@dataclass(frozen=True)
+class StaffItemView:
+    id: int
+    kind: str
+    kind_label: str
+    status: str
+    status_label: str
+    reasons: tuple[str, ...]
+    context: str  # who and which room
+    text: str | None  # the flagged text: listing text, chat message or like note
+
+    @property
+    def open(self) -> bool:
+        return self.status == "open"
+
+
+def staff_queue() -> list[StaffItemView]:
+    """Every staff item, open ones first (oldest first), then the resolved ones."""
+    with db.session_scope() as s:
+        names = {u.id: u.display_name for u in s.exec(select(User))}
+        out = []
+        for item in s.exec(select(StaffItem).order_by(StaffItem.id)):
+            context, text = "", None
+            if item.kind == "listing_flag":
+                l = s.get(Listing, item.ref_id)
+                if l is not None:
+                    context = (f"{names.get(l.sublessor_id, '?')}'s listing in {l.neighborhood} · ${l.rent:,}/month · "
+                               f"{UNIT_STATUS_TEXT.get(l.status, l.status).lower()}")
+                    text = l.listing_text
+            elif item.kind == "message_flag":
+                msg = s.get(Message, item.ref_id)
+                m = s.get(Match, msg.match_id) if msg else None
+                if m is not None:
+                    l = s.get(Listing, m.listing_id)
+                    side = "sublessor" if msg.sender_id == m.sublessor_id else "subletter"
+                    other = m.subletter_id if side == "sublessor" else m.sublessor_id
+                    context = (f"From {names.get(msg.sender_id, '?')} ({side}) to {names.get(other, '?')}, "
+                               f"in the chat about the room in {l.neighborhood}")
+                    text = msg.text
+            else:
+                sw = s.get(Swipe, item.ref_id)
+                if sw is not None:
+                    l = s.get(Listing, sw.listing_id)
+                    context = (f"{names.get(sw.from_user_id, '?')}'s like on {names.get(sw.to_user_id, '?')}"
+                               f" (room in {l.neighborhood})")
+                    text = sw.note
+            out.append(StaffItemView(item.id, item.kind, STAFF_KIND_LABELS.get(item.kind, item.kind), item.status,
+                                     STAFF_STATUS_LABELS.get(item.status, item.status), tuple(item.reasons or ()),
+                                     context, text))
+        return sorted(out, key=lambda v: (not v.open, v.id))
+
+
+def staff_signature() -> tuple:
+    with db.session_scope() as s:
+        return tuple(s.exec(select(StaffItem.id, StaffItem.status).order_by(StaffItem.id)))
+
+
+# --- Admin window: live controls, clock and switches (section 14.5, step 8) --------------------
+
+
+@dataclass(frozen=True)
+class Switches:
+    requested_mode: str  # what Demo Control asked for; the top bar shows the mode that ranks
+    force_fail: bool
+
+
+def switches() -> Switches:
+    with db.session_scope() as s:
+        force = (db.get_setting(s, SettingKey.FORCE_FAIL_STUDENT_CHECK, "false") or "").lower() == "true"
+        return Switches(matching.requested_mode(s).value, force)
+
+
+@dataclass(frozen=True)
+class AudienceStatus:
+    user_id: int
+    name: str
+    n_swipes: int
+    ready: bool  # verified with an active request: the picker and the ranking table can run
+
+
+def audience_status() -> AudienceStatus | None:
+    with db.session_scope() as s:
+        raw = db.get_setting(s, SettingKey.AUDIENCE_USER_ID)
+        u = s.get(User, int(raw)) if raw else None
+        if u is None:
+            return None
+        n = len(s.exec(select(Swipe.id).where(Swipe.from_user_id == u.id)).all())
+        request = s.exec(select(Request.id).where(Request.subletter_id == u.id, Request.active == True)).first()  # noqa: E712
+        return AudienceStatus(u.id, u.display_name, n,
+                              u.verification_status == VerificationStatus.VERIFIED.value and request is not None)
+
+
+@dataclass(frozen=True)
+class ContrastSummary:
+    """The saved contrast pair (section 11.6), as Demo Control shows it after a pick."""
+
+    summary: str  # "A: Ashley, 75% · B: Frank, 21%"
+    warning: str | None
+    gap_points: int
+    a_room: str  # "Davis Square · $950/month · Synthetic · real room facts"
+    b_room: str
+    b_rank: int | None
+    b_of: int | None
+    a_landlord: str | None
+
+
+def contrast_summary() -> ContrastSummary | None:
+    with db.session_scope() as s:
+        a = db.get_setting(s, SettingKey.CONTRAST_A_LISTING)
+        b = db.get_setting(s, SettingKey.CONTRAST_B_LISTING)
+        la = s.get(Listing, int(a)) if a else None
+        lb = s.get(Listing, int(b)) if b else None
+        if la is None or lb is None:
+            return None
+        picked = [e.payload or {} for e in events.list_events(s, kind=EventKind.CONTRAST_PAIR_PICKED)]
+        picked = [p for p in picked if p.get("a_listing_id") == la.id and p.get("b_listing_id") == lb.id]
+        p = picked[-1] if picked else {}
+        landlord = s.get(Landlord, la.landlord_id) if la.landlord_id else None
+
+        def room(l: Listing) -> str:
+            return f"{l.neighborhood} · ${l.rent:,}/month · {matching.listing_badge(l)}"
+
+        gap = (p.get("a_score") or 0) - (p.get("b_score") or 0)
+        return ContrastSummary(p.get("summary") or "", p.get("warning"), round(100 * gap), room(la), room(lb),
+                               p.get("b_rank"), p.get("b_of"), landlord.company if landlord else None)
+
+
+@dataclass(frozen=True)
+class DealOption:
+    """A deal with an agreement that isn't finished: what Jump to move-in / move-out acts on."""
+
+    match_id: int
+    label: str
+    move_in: datetime
+    move_out: datetime
+
+
+def clock_deals() -> list[DealOption]:
+    """Open deals with an agreement, most recently updated first (the default jump target)."""
+    open_statuses = ADVANCED_DEAL_STATUSES - {MatchStatus.COMPLETED.value}
+    with db.session_scope() as s:
+        out = []
+        for m in s.exec(select(Match).where(Match.status.in_(open_statuses))
+                        .order_by(Match.updated_at.desc(), Match.id.desc())):
+            agreement = s.get(Agreement, m.id)
+            if agreement is None:
+                continue
+            l = s.get(Listing, m.listing_id)
+            sub, lessor = s.get(User, m.subletter_id), s.get(User, m.sublessor_id)
+            out.append(DealOption(
+                m.id, f"{sub.display_name} in {lessor.display_name}'s room ({l.neighborhood}) · "
+                      f"{STATUS_LABELS.get(m.status, m.status)}",
+                datetime.combine(agreement.start_date, config.CLOCK_JUMP_TIME),
+                datetime.combine(agreement.end_date, config.CLOCK_JUMP_TIME)))
+        return out

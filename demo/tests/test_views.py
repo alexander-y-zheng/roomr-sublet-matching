@@ -14,6 +14,7 @@ import ast
 import functools
 import inspect
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -22,10 +23,12 @@ from sqlalchemy.engine import Engine
 from sqlmodel import select
 from streamlit.testing.v1 import AppTest
 
-from core import config, matching, queries, services
+from core import config, events, matching, queries, services
 from core import db as db_module
-from core.models import Role, SettingKey, Swipe, User
+from core.events import EventKind
+from core.models import Listing, Role, SettingKey, Swipe, User
 from seed import cast, scenarios
+from views import components
 
 DEMO = Path(__file__).resolve().parent.parent
 APP = DEMO / "app.py"
@@ -352,3 +355,358 @@ def test_acting_as_hides_background_users_except_the_contrast_pair(seeded):
     assert not [o for o in subletters if o.group == "background"]
     audience = int(_setting(SettingKey.AUDIENCE_USER_ID))
     assert queries.user_option(audience) in {o.value for o in subletters}
+
+
+# --- Step 8: landlord window (section 14.4) and admin window (section 14.5) -------------------
+
+
+def _successes(w: Window) -> list[str]:
+    return [x.value for x in w.at.success]
+
+
+def _messages(w: Window) -> list[str]:
+    return [x.value for kind in ("success", "error") for x in getattr(w.at, kind)]
+
+
+def _status(listing_id: int) -> str:
+    with db_module.session_scope() as s:
+        return s.get(Listing, listing_id).status
+
+
+def _deck_ids(user_id: int) -> set[int]:
+    return {c.listing_id for c in matching.subletter_deck(user_id).cards}
+
+
+def _fresh_profile(**changes) -> int:
+    """A verified spring profile, by default with the highest budget: every live spring room fits it."""
+    made = services.create_audience_profile(**{**cast.QUINN, "budget": config.BUDGET_MAX, **changes})
+    assert made.ok, made.message
+    return made.data["user_id"]
+
+
+def _persona(w: Window, role: str) -> str:
+    return w.at.sidebar.selectbox(key=f"persona_{role}").value
+
+
+def test_scenario_list_matches_the_presets():
+    assert list(config.SCENARIOS) == list(scenarios.PRESETS)
+
+
+def test_L1_landlord_approves_three_openers_and_rejects_one(seeded, guard):
+    b = scenarios.load_scenario("LIVE").build
+    northline = b.users["northline"]
+    w = Window("landlord", guard)
+    assert _persona(w, "landlord") == queries.user_option(northline)
+    queue = {i.listing.id: i.approval_id for i in queries.landlord_queue(northline)}
+    assert set(queue) == {b.listings[o.key] for o in cast.OPENERS}
+    assert len(w.markdown("**Listing**")) == len(cast.OPENERS)
+    assert any("Lease requires owner consent" in x.value for x in w.at.warning)  # the opener's note shows
+
+    *approved, rejected = cast.OPENERS
+    for opener in approved:
+        w.click(key=f"ll_ok_{queue[b.listings[opener.key]]}_{northline}")
+        assert "Approved: the listing is live." in _successes(w)
+    k = f"{queue[b.listings[rejected.key]]}_{northline}"
+    w.at.selectbox(key=f"ll_reason_{k}").set_value(cast.OPENER_REJECT_REASON)
+    w.click(key=f"ll_no_{k}")
+    assert f"Rejected: {cast.OPENER_REJECT_REASON}." in _successes(w)
+    assert "No requests waiting" in w.text()
+    assert [_status(b.listings[o.key]) for o in approved] == ["live"] * len(approved)
+    assert _status(b.listings[rejected.key]) == "rejected"
+
+    # The rejected room is in no deck: a profile that fits its dates and price sees the approved
+    # spring opener, never the rejected one.
+    deck = _deck_ids(_fresh_profile())
+    assert b.listings[approved[0].key] in deck
+    assert b.listings[rejected.key] not in deck
+
+
+def test_L6_ranking_before_and_after_swipes(seeded, guard):
+    scenarios.load_scenario("LIVE_BACKUP")
+    audience = int(_setting(SettingKey.AUDIENCE_USER_ID))
+    w = Window("admin", guard).click(key="adm_ranking")
+    tables = w.markdown("| # | Room | Match |")
+    assert len(tables) == 2
+    assert tables[0].startswith("**At 0 swipes**")
+    assert tables[1].startswith(f"**Now, after {len(cast.LIVE_BACKUP_SWIPES)} swipes**")
+    before, now = matching.ranking_before_after(audience)
+    for table, rows in zip(tables, (before, now)):
+        assert len(rows) == 5
+        for i, r in enumerate(rows, start=1):
+            assert re.search(rf"\| {i} \| {re.escape(components.md(r.neighborhood))}( \([AB]\))? \| {r.match_pct}% \|", table), table
+    w.click(key="adm_ranking")
+    assert not w.markdown("| # | Room | Match |")
+
+
+def test_L7_pick_contrast_pair_moves_the_sublessor_and_landlord_windows(seeded, guard):
+    scenarios.load_scenario("LIVE")
+    _fresh_profile(budget=cast.QUINN["budget"])
+    sublessor, landlord = Window("sublessor", guard), Window("landlord", guard)
+    admin = Window("admin", guard).click(key="adm_pick")
+    assert any(s.startswith("Contrast pair picked") for s in _successes(admin))
+    summary = admin.markdown("gap ")[0]
+    m = re.search(r"A: (\S+), (\d+)% · B: (\S+), (\d+)%\*\* · gap (\d+) points", summary)
+    assert m, summary
+    assert int(m.group(5)) >= round(100 * config.CONTRAST_MIN_GAP)
+    assert not any("The gap is only" in x.value for x in admin.at.warning)
+    people = queries.contrast_people()
+    a_landlord = int(_setting(f"suggested_persona_{Role.LANDLORD.value}"))
+    assert _persona(sublessor.run(), "sublessor") == queries.user_option(people.a_sublessor_id)
+    assert _persona(landlord.run(), "landlord") == queries.user_option(a_landlord)
+
+
+def test_L11_L12_propose_roommates_landlord_sign_pay(seeded, guard):
+    scenarios.load_scenario("LIVE_BACKUP")
+    people = queries.contrast_people()
+    audience = int(_setting(SettingKey.AUDIENCE_USER_ID))
+    services.swipe_listing(audience, people.a_listing_id, liked=True)  # refused if already liked: fine
+    made = services.swipe_subletter(people.a_sublessor_id, people.a_listing_id, audience, liked=True)
+    assert made.data.get("matched"), made.message  # L10 itself runs through the windows above
+    match_id = made.data["match_id"]
+    lessor, sub, land = Window("sublessor", guard), Window("subletter", guard), Window("landlord", guard)
+    land_id = int(_persona(land, "landlord").removeprefix(queries.USER_PREFIX))
+
+    # L11: propose, both roommates approve.
+    lessor.click("Propose sublet")
+    deal = next(m for m in queries.matches_for(people.a_sublessor_id) if m.id == match_id)
+    assert deal.roommates
+    for roommate in deal.roommates:
+        lessor.click(f"Approve ({roommate.name})")
+
+    # L12: the landlord approves the audience profile for the unit; the room goes on hold.
+    land.run()
+    item = next(i for i in queries.landlord_queue(land_id) if i.match_id == match_id)
+    page = land.text()
+    assert land.markdown("**Subletter for unit**") and "@" not in page  # R-PRIV-01: no email
+    assert f"{item.covered_pct}% of their dates" in page
+    land.click(key=f"ll_ok_{item.approval_id}_{land_id}")
+    assert "Approved. The room is on hold and the agreement is ready to sign." in _successes(land)
+    assert _status(people.a_listing_id) == "on_hold"
+    assert land.markdown("On hold for an approved subletter")
+    lessor.run().click("Sign")
+    sub.run().click("Sign")
+    sub.click("Pay first month + deposit (simulated)")
+    held = sub.markdown("**Held**")
+    assert len(held) == 1 and held[0].count("**Held**") == 2  # first month and deposit
+    assert lessor.run().markdown("**Held**")
+
+
+def test_F1_student_check_fails_then_locks(seeded, guard):
+    scenarios.load_scenario("F1_STUDENT_FAIL")
+    w = Window("subletter", guard).click(key="su_alex_fill").click("Sign up")
+    assert any("not a school email" in e.value for e in w.at.error)
+    assert any("2 tries left" in t for t in w.texts())
+    for _ in range(2):
+        retry = next(t for t in w.at.text_input if t.key.startswith("retry_email_"))
+        retry.set_value(cast.ALEX.email)
+        w.click("Check my school email")
+    assert any("locked" in e.value for e in w.at.error)
+
+
+def test_F2_landlord_rejects_the_listing(seeded, guard):
+    b = scenarios.load_scenario("F2_LANDLORD_REJECTS_LISTING").build
+    maya, land = Window("sublessor", guard), Window("landlord", guard)
+    northline = b.users["northline"]
+    item = queries.landlord_queue(northline)[0]
+    k = f"{item.approval_id}_{northline}"
+    reason = config.LANDLORD_REJECT_REASONS[0]
+    land.at.selectbox(key=f"ll_reason_{k}").set_value(reason)
+    land.click(key=f"ll_no_{k}")
+    maya.run()
+    assert any(f"rejected your listing: {reason}" in e.value for e in maya.at.error)
+    assert b.listings["maya_room"] not in _deck_ids(_fresh_profile())
+
+
+def test_F3_landlord_timeout_on_the_demo_clock(seeded, guard):
+    scenarios.load_scenario("F3_LANDLORD_TIMEOUT")
+    maya, leo, land = Window("sublessor", guard), Window("subletter", guard), Window("landlord", guard)
+    assert land.markdown("**Subletter for unit**")
+    admin = Window("admin", guard).click(key="adm_72h")
+    assert any("Fell due: 1 reminder sent, 1 request expired." in s for s in _successes(admin))
+    with db_module.session_scope() as s:
+        reminders = events.list_events(s, kind=EventKind.LANDLORD_REMINDER_SENT)
+        cancelled = events.list_events(s, kind=EventKind.MATCH_CANCELLED)
+    assert [e.at for e in reminders] == [config.DEMO_START + timedelta(hours=config.LANDLORD_REMINDER_HOURS)]
+    assert [e.at for e in cancelled] == [config.DEMO_START + timedelta(hours=config.LANDLORD_TIMEOUT_HOURS)]
+    assert "didn't answer within" in maya.run().text()
+    assert "This room is available again" in leo.run().text()
+    assert "No requests waiting" in land.run().text()
+
+
+def test_F4_scam_listing_in_staff_review(seeded, guard):
+    b = scenarios.load_scenario("F4_SCAM_LISTING").build
+    admin = Window("admin", guard)
+    item = queries.staff_queue()[0]
+    assert item.kind == "listing_flag" and len(item.reasons) == 2
+    card = admin.markdown("**Listing** · item")[0]
+    assert "below the median" in card and "Zelle" in card
+    assert b.listings["riley_studio"] not in _deck_ids(b.users["leo"])
+    admin.click(key=f"staff_fraud_{item.id}")
+    assert "Fraud confirmed." in _successes(admin)
+    assert _status(b.listings["riley_studio"]) == "removed"
+    assert "Nothing to review" in admin.text()
+
+
+def test_F5_scam_message_warns_the_subletter(seeded, guard):
+    b = scenarios.load_scenario("F5_SCAM_MESSAGE").build
+    riley, leo = Window("sublessor", guard), Window("subletter", guard)
+    match_id = b.matches["leo:riley_room"]
+    riley.click(key=f"chat_fill_{b.users['riley']}_{match_id}").click("Send")
+    assert config.OFF_PLATFORM_WARNING in [x.value for x in leo.run().at.warning]
+    admin = Window("admin", guard)
+    card = admin.markdown("**Chat message** · item")[0]
+    assert cast.F5_SCAM_MESSAGE in card
+
+
+def test_F6_unverified_landlord(seeded, guard):
+    b = scenarios.load_scenario("F6_UNVERIFIED_LANDLORD").build
+    chris = Window("sublessor", guard)
+    assert "Can't go live: landlord account not verified." in [e.value for e in chris.at.error]
+    land = Window("landlord", guard)
+    assert _persona(land, "landlord") == queries.user_option(b.users["quick_keys"])
+    assert land.markdown("Account not verified · Simulated check")
+    assert land.markdown("Blocked: account not verified")
+
+
+def test_F7_roommate_rejects(seeded, guard):
+    b = scenarios.load_scenario("F7_ROOMMATE_REJECTS").build
+    maya, leo = Window("sublessor", guard), Window("subletter", guard)
+    roommate = cast.listing("maya_room").roommates[0]
+    maya.click(f"Reject ({roommate})")
+    assert f"{roommate} declined. The match is cancelled." in _successes(maya)
+    assert _status(b.listings["maya_room"]) == "live"
+    leo.run()
+    assert "The household declined this sublet" in leo.text()
+    assert leo.markdown('class="match-pct"')  # Leo is back in his deck
+
+
+def test_scenario_load_from_admin_moves_the_open_windows(seeded, guard):
+    scenarios.load_scenario("LIVE")
+    windows = {role: Window(role, guard) for role in ("sublessor", "subletter", "landlord")}
+    admin = Window("admin", guard)
+    admin.at.selectbox(key="adm_scenario").set_value("F1_STUDENT_FAIL")
+    admin.click(key="adm_load").click(key="adm_load_no")
+    assert _setting(SettingKey.SCENARIO) == "LIVE"
+    admin.at.selectbox(key="adm_scenario").set_value("MAIN")
+    admin.click(key="adm_load")
+    assert any("erases the demo database" in x.value for x in admin.at.warning)
+    admin.click(key="adm_load_yes")
+    assert any(s.startswith("Loaded MAIN in") for s in _successes(admin))
+    assert _setting(SettingKey.SCENARIO) == "MAIN"
+    expected = {"sublessor": f"{config.SUGGEST_SIGNUP_PREFIX}maya", "subletter": f"{config.SUGGEST_SIGNUP_PREFIX}leo",
+                "landlord": queries.user_option(queries.user_by_persona("northline"))}
+    for role, w in windows.items():
+        w.run()
+        assert any("Scenario: <b>MAIN</b>" in m for m in w.markdown("topbar")), role
+        assert _persona(w, role) == expected[role], role
+    assert _persona(admin, "staff") == queries.user_option(queries.user_by_persona(cast.STAFF.key))
+
+
+def test_mode_switch_reaches_the_other_windows(seeded, guard):
+    scenarios.load_scenario("F11_MODEL_OFF")
+    leo = Window("subletter", guard)
+    assert "Ranked by: hybrid model" in [c.value for c in leo.at.caption]
+    admin = Window("admin", guard)
+    admin.at.radio(key="adm_mode").set_value("rules")
+    admin.run()
+    assert "Ranked by: rules (model unavailable)" in _successes(admin)
+    leo.run()
+    assert "Ranked by: rules (model unavailable)" in [c.value for c in leo.at.caption]
+    assert leo.markdown('class="match-pct"')  # the deck still works
+
+
+def test_jump_clock_service(seeded):
+    b = scenarios.load_scenario("F8_DOUBLE_BOOKING").build
+    deal_id = b.matches["leo:maya_room"]
+    deals = queries.clock_deals()
+    assert [d.match_id for d in deals] == [deal_id]
+    assert not services.jump_clock(deal_id, "sideways").ok
+    assert "no agreement" in services.jump_clock(b.matches["jordan:maya_room"], "move_in").message
+    moved = services.jump_clock(deal_id, "move_out")
+    assert moved.ok and moved.data["now"] == deals[0].move_out
+    assert moved.data["expired"] == 1  # Leo's second deal (Noor's room) timed out on the way
+    back = services.jump_clock(deal_id, "move_in")
+    assert not back.ok and "already past move-in" in back.message
+
+
+def test_load_scenario_service_refuses_an_unknown_name(seeded):
+    scenarios.load_scenario("LIVE")
+    refused = services.load_scenario("NOPE")
+    assert not refused.ok and refused.next_step
+    assert _setting(SettingKey.SCENARIO) == "LIVE"
+
+
+# --- Every admin and landlord control in every preset ----------------------------------------
+
+ADMIN_BUTTONS = ("adm_pick", "adm_ranking", "adm_day", "adm_move_in", "adm_move_out", "adm_72h")
+
+
+def _button(w: Window, key: str):
+    return next((b for b in w.buttons() if b.key == key), None)
+
+
+@pytest.mark.parametrize("name", list(scenarios.PRESETS))
+def test_every_landlord_and_admin_control(seeded, guard, name):
+    """Every control works in every preset: no exception, and a message after every action."""
+    scenarios.load_scenario(name)
+    land = Window("landlord", guard)
+    for option in queries.personas(Role.LANDLORD):
+        land.at.sidebar.selectbox(key="persona_landlord").set_value(option.value)
+        land.run()
+        user_id = int(option.value.removeprefix(queries.USER_PREFIX))
+        items = queries.landlord_queue(user_id)
+        if items:
+            land.click(key=f"ll_ok_{items[0].approval_id}_{user_id}")
+            assert _messages(land), (name, option.label, "approve")
+        if len(items) > 1:
+            k = f"{items[1].approval_id}_{user_id}"
+            land.click(key=f"ll_no_{k}")
+            assert "Pick a reason for the rejection." in [e.value for e in land.at.error]
+            land.at.selectbox(key=f"ll_reason_{k}").set_value(config.LANDLORD_REJECT_REASONS[-1])
+            land.click(key=f"ll_no_{k}")
+            assert _messages(land), (name, option.label, "reject")
+
+    admin = Window("admin", guard)
+    for item in queries.staff_queue():
+        if item.open:
+            admin.click(key=f"staff_clear_{item.id}" if item.id % 2 else f"staff_fraud_{item.id}")
+            assert _messages(admin), (name, item.kind)
+    for key in ADMIN_BUTTONS:
+        button = _button(admin, key)
+        if button is None or button.proto.disabled:
+            continue
+        admin.click(key=key)
+        if key != "adm_ranking":
+            assert _messages(admin), (name, key)
+    for mode in ("rules", "content", "hybrid"):
+        admin.at.radio(key="adm_mode").set_value(mode)
+        admin.run()
+        assert _successes(admin), (name, mode)
+    for on in (True, False):
+        admin.at.toggle(key="adm_force_fail").set_value(on)
+        admin.run()
+        assert _successes(admin), (name, on)
+    admin.click(key="adm_load").click(key="adm_load_no")
+    assert _setting(SettingKey.SCENARIO) == name
+
+
+def test_windows_wait_until_a_scenario_is_loaded(db, guard):
+    """A load records the scenario name last: until then the role windows wait instead of drawing
+    a half-built state; the admin window can still load one."""
+    for role in ("sublessor", "subletter", "landlord"):
+        w = Window(role, guard)
+        assert "No scenario is loaded yet, or one is loading right now." in [x.value for x in w.at.info], role
+    admin = Window("admin", guard)
+    assert _button(admin, "adm_load") is not None
+
+
+def test_a_new_pick_moves_the_sublessor_window_back_to_a(seeded, guard):
+    """Picking again moves the sublessor window to A's sublessor even when the pair (and so the
+    suggested persona) is unchanged, after the driver switched to B."""
+    scenarios.load_scenario("LIVE_BACKUP")
+    people = queries.contrast_people()
+    w = Window("sublessor", guard).click("View as weak match (B)")
+    assert _persona(w, "sublessor") == queries.user_option(people.b_sublessor_id)
+    Window("admin", guard).click(key="adm_pick")
+    assert queries.contrast_people() == people
+    assert _persona(w.run(), "sublessor") == queries.user_option(people.a_sublessor_id)

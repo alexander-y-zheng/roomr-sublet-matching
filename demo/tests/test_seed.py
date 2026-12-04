@@ -27,6 +27,7 @@ from core.models import (
     Event,
     Landlord,
     Listing,
+    ListingSource,
     ListingStatus,
     Match,
     MatchStatus,
@@ -135,6 +136,7 @@ def _check_live_backup(b: scenarios.Build) -> None:
     assert _suggested(Role.LANDLORD) == str(_one(Landlord, Landlord.id == a.landlord_id).user_id)
     assert _suggested(Role.SUBLETTER) == str(quinn.id)
     assert a.id not in {s.listing_id for s in swipes if not s.liked}  # A can still match (L10)
+    assert a.source == ListingSource.SCRAPED  # a real room within 0.05 of the top room (decision B2)
     deck = matching.subletter_deck(quinn.id)
     assert deck.n_swipes == 8 and deck.cf_weight > 0
     assert any("Because you liked the room in" in c.reasons_text for c in deck.cards)  # L5
@@ -411,6 +413,27 @@ def test_population_refuses_a_room_that_fails_the_price_check(seeded, monkeypatc
     with pytest.raises(population.PopulationError, match="price check"):
         population.load_population(data_dir=seeded)
     assert not _all(Listing)
+
+
+def test_deck_order_follows_the_deck_and_the_cf_state_stays_exact(seeded):
+    """LIVE_BACKUP's speed-up (section 15.4): DeckOrder.top() is the deck's top card after every
+    swipe, and the CF state the app updates swipe by swipe equals one built from scratch."""
+    import numpy as np
+
+    scenarios.load_scenario("LIVE")
+    uid = ok(services.create_audience_profile(**cast.QUINN)).data["user_id"]
+    order = matching.deck_order(uid)
+    models = matching.get_models()
+    for i in range(6):
+        top = order.top()
+        assert top == matching.subletter_deck(uid).cards[0].listing_id
+        ok(services.swipe_listing(uid, top, liked=i % 3 != 2))
+        with db_module.session_scope() as s:
+            state = matching.get_cf_state(s, models)  # updated with the new swipe only
+            fresh = matching.build_cf_state(list(models.training_swipes) + matching._db_subletter_swipes(s))
+        order_idx = [state.model.index[k] for k in fresh.model.listing_ids]
+        assert np.array_equal(state.model.similarity[np.ix_(order_idx, order_idx)], fresh.model.similarity)
+        assert state.liked == fresh.liked and state.passed == fresh.passed
 
 
 def test_cf_counts_a_background_swipe_once(seeded):

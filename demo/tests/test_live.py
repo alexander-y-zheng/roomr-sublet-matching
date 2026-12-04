@@ -286,7 +286,12 @@ def test_TC_LIVE_02_b_ranks_the_profile_low(pool):
         uid = _audience(period_key=period.key, budget=1300, name=config.AUDIENCE_NAMES[k])
         cards = matching.subletter_deck(uid).cards  # no swipes yet: the picker's rooms, best first
         pair = matching.pick_contrast_pair(uid)
-        assert pair.a_listing_id == cards[0].listing_id
+        a = next(c for c in cards if c.listing_id == pair.a_listing_id)
+        if a.listing_id != cards[0].listing_id:  # decision B2: a real room close to a synthetic top room
+            real = config.SYNTHETIC_REAL_FACTS_BADGE
+            assert cards[0].badge != real and a.badge == real
+            assert cards[0].match_score - a.match_score <= config.CONTRAST_REAL_A_WITHIN
+            assert all(c.badge != real for c in cards if c.match_score > a.match_score)
         spot = matching.spotlight(pair.b_listing_id)
         assert (spot.rank, spot.of) == (pair.b_rank, pair.b_of)
         lower = [c for c in cards if c.match_score < pair.b_score]

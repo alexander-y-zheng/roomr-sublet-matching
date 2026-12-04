@@ -1246,7 +1246,7 @@ def advance_clock(*, days: float = 0, hours: float = 0, actor_id: int | None = N
                            actor_id=actor_id)
         when = clock.advance(days=days, hours=hours, session=s, actor_id=actor_id)
         counts = _process_due(s)
-        return Result(True, f"Clock: {when:%a %b %d, %H:%M}.", data={"now": when, **counts})
+        return Result(True, _clock_text(when, counts), data={"now": when, **counts})
 
 
 def set_clock(when: datetime, *, actor_id: int | None = None) -> Result:
@@ -1257,7 +1257,45 @@ def set_clock(when: datetime, *, actor_id: int | None = None) -> Result:
                            actor_id=actor_id)
         clock.set_now(when, session=s, actor_id=actor_id)
         counts = _process_due(s)
-        return Result(True, f"Clock: {when:%a %b %d, %H:%M}.", data={"now": when, **counts})
+        return Result(True, _clock_text(when, counts), data={"now": when, **counts})
+
+
+def _clock_text(when: datetime, counts: Mapping[str, int]) -> str:
+    """ "Clock: Fri Dec 11, 2026 09:00. Fell due: 1 reminder sent, 1 request expired." """
+    due = [f"{n} {word}{'' if n == 1 else 's'} {verb}" for n, word, verb in
+           ((counts.get("reminded", 0), "reminder", "sent"), (counts.get("expired", 0), "request", "expired")) if n]
+    return f"Clock: {when:%a %b %d, %Y %H:%M}." + (f" Fell due: {', '.join(due)}." if due else "")
+
+
+JUMPS = {"move_in": ("move-in", "start_date"), "move_out": ("move-out", "end_date")}
+OPEN_DEAL_STATUSES = ADVANCED_DEAL_STATUSES - {MatchStatus.COMPLETED.value}  # deals with an agreement
+
+
+def jump_clock(match_id: int, to: str, *, actor_id: int | None = None) -> Result:
+    """Demo Control (section 14.5): jump to a deal's move-in day (agreement start) or move-out day
+    (agreement end), at CLOCK_JUMP_TIME, then run the reminders and timeouts that fell due. The
+    admin window picks the deal: with several, the most recently updated one is the default."""
+    with db.session_scope(write=True) as s:
+        if to not in JUMPS:
+            return _refuse(s, "jump_clock", "Unknown jump.", "Use Jump to move-in or Jump to move-out.",
+                           actor_id=actor_id)
+        label, field_name = JUMPS[to]
+        match = s.get(Match, match_id)
+        agreement = s.get(Agreement, match_id) if match is not None else None
+        if agreement is None:
+            return _refuse(s, "jump_clock", "That deal has no agreement yet.",
+                           "Jump once a landlord has approved a subletter.", actor_id=actor_id)
+        if match.status not in OPEN_DEAL_STATUSES:
+            return _refuse(s, "jump_clock", f"That deal is {match.status.replace('_', ' ')}.",
+                           "Pick an open deal.", actor_id=actor_id)
+        when = datetime.combine(getattr(agreement, field_name), config.CLOCK_JUMP_TIME)
+        if when <= clock.now(s):
+            return _refuse(s, "jump_clock", f"The demo clock is already past {label} ({when:%b %d, %Y %H:%M}).",
+                           "Pick another deal, or load a scenario to start over.", actor_id=actor_id)
+        clock.set_now(when, session=s, actor_id=actor_id)
+        counts = _process_due(s)
+        _log(s, EventKind.CLOCK_JUMPED, actor_id=actor_id, ref=match, to=to, now=when.isoformat())
+        return Result(True, f"Jumped to {label}. " + _clock_text(when, counts), data={"now": when, **counts})
 
 
 # --- App start and Demo Control settings ------------------------------------------------------
@@ -1312,7 +1350,7 @@ def save_contrast_pair(subletter_id: int, actor_id: int | None = None) -> Result
             db.set_setting(s, suggested_persona_key(Role.LANDLORD), str(pair.a_landlord_user_id))
         _log(s, EventKind.CONTRAST_PAIR_PICKED, actor_id=actor_id, subletter_id=subletter_id,
              a_listing_id=pair.a_listing_id, b_listing_id=pair.b_listing_id, a_score=pair.a_score,
-             b_score=pair.b_score, warning=pair.warning)
+             b_score=pair.b_score, warning=pair.warning, summary=pair.summary, b_rank=pair.b_rank, b_of=pair.b_of)
         return Result(True, pair.summary, pair.warning or "", {"pair": pair})
 
 
@@ -1341,3 +1379,28 @@ def record_scenario(name: str, suggestions: Mapping[Role | str, str]) -> Result:
             db.set_setting(s, suggested_persona_key(role), value)
         _log(s, EventKind.SCENARIO_LOADED, scenario=name, suggested=suggested)
         return Result(True, f"Loaded {name}.", data={"scenario": name, "suggested": suggested})
+
+
+def load_scenario(name: str, actor_id: int | None = None) -> Result:
+    """Demo Control's scenario loader (section 14.5): erase the database and build preset `name`
+    (section 15.4). The admin window asks for confirmation first. Open windows follow the new
+    suggested personas through their top bar (section 14.1).
+
+    seed.scenarios is imported here, not at the top, because the presets are built through this
+    module; views may not import seed.scenarios themselves (section 19, tests/test_views.py)."""
+    from seed import scenarios
+    from seed.population import PopulationError
+
+    if name not in scenarios.PRESETS:
+        with db.session_scope(write=True) as s:
+            return _refuse(s, "load_scenario", f"Unknown scenario {name!r}.", "Pick one from the list.",
+                           actor_id=actor_id)
+    try:
+        report = scenarios.load_scenario(name)
+    except (scenarios.ScenarioError, PopulationError) as error:
+        with db.session_scope(write=True) as s:  # the old ids are gone: logged without an actor
+            return _refuse(s, "load_scenario", f"Could not load {name}: {error}",
+                           "Regenerate the data (python -m ml.generate_training_data), then load again.")
+    return Result(True, f"Loaded {name} in {report.seconds:.2f} s.",
+                  "Open windows switch to the new personas within about 2 seconds.",
+                  {"scenario": name, "seconds": report.seconds, "suggested": report.suggested})

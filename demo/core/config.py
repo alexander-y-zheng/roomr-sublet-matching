@@ -5,7 +5,7 @@ final and wait on the team's survey. Hidden generator preferences do NOT live he
 `ml/generator_config.py`, which only the generator imports (section 12.2).
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
@@ -206,6 +206,9 @@ CF_REASON_MIN_WEIGHT = 0.2  # show "Because you liked..." only when w is at leas
 # --- Contrast pair and coverage guarantee (sections 11.6 and 16.3) -----------------------------
 
 CONTRAST_MIN_GAP = 0.30
+# A real room (source "scraped") within this much of the top room's score is A, if the gap rule
+# still holds for it (step 7 follow-up, team decision B2, 2026-12-03).
+CONTRAST_REAL_A_WITHIN = 0.05
 MIN_ELIGIBLE = 8
 COVERAGE_RANDOM_HABIT_COMBOS = 200
 
@@ -309,6 +312,28 @@ BACKGROUND_SWIPES_BEFORE_START = timedelta(days=7)  # background swipes are stam
 # prefilled with that cast member's Fill demo values, or the New audience profile form.
 SUGGEST_SIGNUP_PREFIX = "signup:"
 SUGGEST_NEW_AUDIENCE = "new_audience"
+# Demo Control's scenario loader (section 14.5): one line per preset in section 15.4, in its
+# order. The keys are seed.scenarios.PRESETS (tests/test_seed.py checks they agree).
+SCENARIOS = {
+    "LIVE": "Live demo: base pool live, four opener listings waiting for Northline, no audience profile yet",
+    "LIVE_BACKUP": "Live demo after L7: openers decided, audience profile Quinn with 8 swipes, contrast pair picked",
+    "MAIN": "Scripted rehearsal: Maya and Leo not signed up yet (Fill demo values)",
+    "AFTER_MATCH": "Maya and Leo matched, chat open",
+    "F1_STUDENT_FAIL": "F1: Alex signs up with a non-school email",
+    "F2_LANDLORD_REJECTS_LISTING": "F2: Maya's listing waiting for Northline, which rejects it",
+    "F3_LANDLORD_TIMEOUT": "F3: Maya and Leo waiting for Northline, which never answers (+72 hours)",
+    "F4_SCAM_LISTING": "F4: Riley's scam listing flagged, staff item open",
+    "F5_SCAM_MESSAGE": "F5: Leo matched with Riley's second listing, chat open",
+    "F6_UNVERIFIED_LANDLORD": "F6: Chris's listing under unverified Quick Keys",
+    "F7_ROOMMATE_REJECTS": "F7: Maya and Leo proposed, roommate approvals pending",
+    "F8_DOUBLE_BOOKING": "F8: Maya's room on hold for Leo; Jordan matched with Maya; Leo waiting on Noor's room",
+    "F9_ONE_SIDED": "F9: Jordan has liked Maya's room",
+    "F10_NO_MATCHES": "F10: Taylor with a $700 Back Bay request",
+    "F11_MODEL_OFF": "F11: Leo's deck ready, to switch the ranking mode",
+}
+# Jump to move-in / move-out (section 14.5) lands on the chosen deal's agreement start or end
+# date at this time of day.
+CLOCK_JUMP_TIME = time(9, 0)
 
 # --- Models and evaluation (sections 12.3 and 12.5) -------------------------------------------
 

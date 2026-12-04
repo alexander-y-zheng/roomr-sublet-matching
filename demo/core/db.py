@@ -129,9 +129,16 @@ def init_db() -> None:
     if fresh:
         _stamp_schema()
     with session_scope() as session:
-        for key, value in default_settings().items():
-            if session.get(Setting, key) is None:
-                session.add(Setting(key=key, value=value))
+        missing = [k for k in default_settings() if session.get(Setting, k) is None]
+    if missing:  # only a new file: reset_db restores the defaults in its own transaction
+        with session_scope(write=True) as session:
+            _add_missing_defaults(session)
+
+
+def _add_missing_defaults(session: Session) -> None:
+    for key, value in default_settings().items():
+        if session.get(Setting, key) is None:
+            session.add(Setting(key=key, value=value))
 
 
 def reset_db(*, recreate_schema: bool = False) -> bool:
@@ -150,12 +157,13 @@ def reset_db(*, recreate_schema: bool = False) -> bool:
         SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
     _stamp_schema()
+    # One transaction: an open window never sees the tables empty without their default settings
+    # (its own init_db would then race this one to insert them, step 8).
     with session_scope(write=True) as session:
         connection = session.connection()
         for table in reversed(SQLModel.metadata.sorted_tables):  # children before parents
             connection.execute(table.delete())
-    init_db()
-    with session_scope(write=True) as session:
+        _add_missing_defaults(session)
         # Ids restart after a reset, so caches keyed on row counts and ids (matching's CF state)
         # also key on this, which changes on every reset, from any process.
         set_setting(session, SettingKey.RESET_GENERATION, uuid.uuid4().hex)

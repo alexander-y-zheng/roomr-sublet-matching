@@ -471,7 +471,11 @@ Straight-line based and always labeled "estimate":
 ### 11.6 Contrast-pair picker (`pick_contrast_pair(subletter_id)`)
 Used after the live audience profile is created. Among listings eligible for that subletter:
 - **A (strong match):** highest `match_score` among listings the subletter has not **passed**
-  (a passed room can never match, and L10 needs A to be able to match).
+  (a passed room can never match, and L10 needs A to be able to match). If that room is
+  synthetic, a real room (`source = "scraped"`) within `CONTRAST_REAL_A_WITHIN = 0.05` of its
+  score is A instead (the best such room), provided the gap rule still holds for it (some other
+  eligible room at least `CONTRAST_MIN_GAP` below it); otherwise A is the top room (step 7
+  follow-up decision B2, 2026-12-03).
 - **B (weak match):** among the rest that give a gap of at least `CONTRAST_MIN_GAP`, the lowest
   `match_score` whose household list has the profile in its bottom half (rank below the middle,
   as B's spotlight shows it), so L9 shows a low rank; if none does, the lowest `match_score` among
@@ -635,8 +639,9 @@ Neighborhood is **not** a content feature; it only enters through collaborative 
   `CF_PASS_WEIGHT = 0.5` times the same for u's passes, over listings u has swiped.
 - Convert raw scores to `p_cf` with the calibration fitted in training (`models/cf_calibration.json`).
 - The app builds the matrix from the training swipes plus every swipe in the demo database, and
-  rebuilds it after each swipe (the pool is small, so this is fast). New swipes therefore affect
-  the next card immediately.
+  updates it after each swipe: only the new swipes are applied to the running co-swipe and
+  dot-product counts (`cf.CFCounts`), which gives exactly the numbers of a full rebuild (step 7
+  follow-up, 2026-12-03). New swipes therefore affect the next card immediately.
 
 ### 12.5 Evaluation and the model card
 - Split by person: `GroupShuffleSplit` 80/20 by subletter (and by listing for model B), so test
@@ -771,13 +776,22 @@ Account badge (verified or not) -> approval queue with two kinds of item: **list
 other). List of units and their current deals.
 
 ### 14.5 Admin view (Demo Control)
-- **Scenario loader**: dropdown + **Load** (resets the database, section 15.4).
+- **Scenario loader**: dropdown + **Load**, then a confirm step (it resets the database, section
+  15.4). Open windows follow the new suggested personas within about 2 s; while a load runs they
+  show "No scenario is loaded yet, or one is loading right now" (step 8).
 - **Live controls**: **Pick contrast pair** for the audience profile (shows "A: {name}, {x}% ·
   B: {name}, {y}%" and a warning if the gap is small); **Show ranking before/after swipes**
-  (side-by-side top 5 at 0 swipes and now).
+  (side-by-side top 5 at 0 swipes and now). Every pick moves the sublessor and landlord windows
+  to A's people, even when it picks the same pair again.
 - **Demo clock**: current time, buttons for +1 day, +72 hours, jump to move-in, jump to move-out.
-- **Switches**: ranking mode (hybrid / content / rules); force the student check to fail.
-- **Staff review queue**: flagged listings and messages, **Clear** / **Confirm fraud**.
+  The jumps act on the deal picked in a "Deal" dropdown (deals with an agreement that aren't
+  finished, most recently updated first; the first is the default): move-in is the agreement's
+  start date, move-out its end date, both at `CLOCK_JUMP_TIME` (09:00). Every clock move runs the
+  reminders and expiries that fell due (section 8).
+- **Switches**: ranking mode (hybrid / content / rules); force the student check to fail. A mode
+  switch redraws the other windows' decks within about 2 s.
+- **Staff review queue**: flagged listings, chat messages and like notes, each with its reasons,
+  **Clear** / **Confirm fraud**.
 - **Dashboard** (events only): listings filled before move-out, median days from listing to
   signed agreement, funnel (signed up -> verified -> listing live -> swiped -> matched ->
   proposed -> approved -> signed), drop-off reasons (failed checks, landlord rejections,
@@ -1227,4 +1241,31 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   as" leaves out background users except the suggested persona and the contrast pair's
   sublessors. Below the spec sheet's level of detail, except B8/F10 may add
   "the waitlist alert appears in the subletter window".
+- Decided 2026-12-03 (step 7 follow-up Part 0, team request):
+  A. `LIVE_BACKUP` must load reliably under `SCENARIO_LOAD_MAX_SECONDS` (it took 2.4 and 6.5 s on
+     a teammate's machine). Quinn's 8 swipes share one deck build (`matching.DeckOrder`: content
+     scores once, only the CF part re-ranked), CF follows new swipes instead of rebuilding
+     (section 12.4), and the population's CSV rows are turned into dicts once per process. Quinn
+     swipes the same 8 cards with the same stored scores as before. The limit is unchanged.
+  B. 1 Synthetic #1 cards are accepted (they are labeled). 2 The contrast picker prefers a real
+     room for A (section 11.6, `CONTRAST_REAL_A_WITHIN`); B is unchanged.
+  Spec sheet: B8 may add "the strong match is a real room when one scores within 5 points of the
+  best"; the rest is below its level of detail.
+- Decided 2026-12-03 (team OK'd the step 8 plan in `demo/TRACE.md`, recommendations taken):
+  1. Two services: `services.load_scenario` (imports seed.scenarios inside the function; views
+     may not import it, section 19) and `services.jump_clock` (event `clock_jumped`).
+  2. Jump to move-in / move-out act on the deal picked in the admin window (section 14.5).
+  3. A ranking-mode switch redraws the other windows and lets go of the card held in place, so
+     the deck re-ranks (F11).
+  4. The landlord's "Subletter for unit" item shows first name, school, badges, their dates and
+     the sublet's dates with the share covered, the six answers, the match date and the
+     roommates who approved: no email, budget, work area, commute or note (R-PRIV-01). Harbor
+     Gate's background units are folded into an expander.
+  5. Every admin and landlord control is tested in every preset (`tests/test_views.py`).
+  Found while checking the four windows (step 8): `db.reset_db` empties the tables and restores
+  the default settings in one transaction, and `init_db` writes only when a default is missing (an
+  open window's `init_db` raced the reset and crashed on a UNIQUE error); the role windows wait
+  while no scenario is recorded (a load records it last); every contrast pick moves the sublessor
+  and landlord windows to A's people, even for the same pair (section 14.5). The preset list and
+  its one-line descriptions are `config.SCENARIOS`. Below the spec sheet's level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.
