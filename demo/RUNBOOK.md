@@ -11,6 +11,10 @@ python -m seed.reset --scenario LIVE
 streamlit run app.py
 ```
 
+**Open the admin window first and wait until it has drawn** (about 20 seconds the first time after
+`streamlit run`: it loads the models once for the whole server). The other windows then open in a
+second or two. Do this before the audience arrives; every restart of `streamlit run` pays it again.
+
 Open four browser windows:
 
 | Window | URL | Where |
@@ -20,7 +24,8 @@ Open four browser windows:
 | Landlord | http://localhost:8501/?role=landlord | right third |
 | Admin | http://localhost:8501/?role=admin | its own tab, for the driver |
 
-- **Keep the three role windows visible.** A browser slows down background tabs, which stops the 2-second refresh.
+- **Keep the three role windows visible.** A browser slows down background tabs, which stops the 2-second check for changes.
+- **A window shows a blank page?** Press F5. It comes back in the same state, because everything lives in the database.
 - **Check the top bar** in each window: it should say Scenario LIVE, the clock at Tue Dec 08, 2026 09:00, and "Ranked by: hybrid model".
 - **Load presets only from the admin window:** Demo Control → Preset → **Load scenario** → **Yes, erase and load**. The other windows follow within about 2 seconds.
 - **Fill demo values, then wait a second** before **Sign up** or **Submit**: the values land on the next redraw.
