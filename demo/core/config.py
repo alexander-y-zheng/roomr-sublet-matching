@@ -334,6 +334,28 @@ SCENARIOS = {
 # Jump to move-in / move-out (section 14.5) lands on the chosen deal's agreement start or end
 # date at this time of day.
 CLOCK_JUMP_TIME = time(9, 0)
+# Model card page (section 14.5): the top factors shown per model, with plain feature names.
+MODEL_CARD_TOP_FACTORS = 5
+MODEL_CARD_MODELS = {
+    "content_a": "Model A: does the subletter like the room?",
+    "content_b": "Model B: does the household like the subletter?",
+}
+FEATURE_LABELS = {  # section 12.1 features, as the model card names them (short: chart axes cut at ~18 characters)
+    "date_overlap_frac": "Their dates covered",
+    "coverage_frac": "Sublet period taken",
+    "price_ratio": "Rent / budget",
+    "commute_min": "Commute minutes",
+    "bedtime_match": "Same bedtime",
+    "cleanliness_diff": "Tidiness difference",
+    "guests_diff": "Guests difference",
+    "noise_diff": "Noise difference",
+    "smoking_conflict": "Smoking conflict",
+    "pets_conflict": "Pets conflict",
+    "furnished_match": "Furnished need met",
+    "private_bath_match": "Private bath met",
+    "laundry_in_unit": "In-unit laundry",
+    "note_present": "Like had a note",
+}
 
 # --- Models and evaluation (sections 12.3 and 12.5) -------------------------------------------
 

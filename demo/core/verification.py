@@ -59,7 +59,7 @@ def _tries_left_text(n: int) -> str:
 _LOCKED = CheckResult(
     CheckStatus.FAIL,
     f"This account is locked after {config.MAX_VERIFY_TRIES} failed school-email checks.",
-    "Contact support to unlock it (simulated).",
+    "Ask staff to unlock it, or start a new profile.",
 )
 
 

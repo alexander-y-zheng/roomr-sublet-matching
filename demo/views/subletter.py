@@ -45,7 +45,7 @@ def render(option: str | None, top: queries.TopBar) -> None:
         return
     ui.notifications(me.id)
     ui.match_banner(me.id)
-    swipe, likes, deals, mine = st.tabs(["Swipe", "Likes you", "Matches", "My request"])
+    swipe, likes, deals, mine = ui.tabs(["Swipe", "Likes you", "Matches", "My request"], "subletter")
     with swipe:
         deck_tab(me, request)
     with likes:
@@ -221,7 +221,7 @@ def request_summary(me: queries.UserView, request: queries.RequestView) -> None:
                 "Answers: " + " · ".join(labels[q][a] for q, a in request.answers.items() if q in labels),
                 unsafe_allow_html=True)
     if request.waitlisted:
-        st.success("You're on the waitlist: we'll alert you when a new room fits.")
+        st.success("You're on the waitlist: we'll alert you here when a new room fits.")
 
 
 # --- Deck (section 11.4, L4-L5) ---------------------------------------------------------------
@@ -237,7 +237,7 @@ def deck_tab(me: queries.UserView, request: queries.RequestView) -> None:
         return
     by_id = {c.listing_id: c for c in deck.cards}
     card = by_id[ui.pinned(f"_card_{me.id}", [c.listing_id for c in deck.cards])]
-    st.caption(f"{len(deck.cards)} rooms in your deck")
+    st.caption(ui.count(len(deck.cards), "room") + " in your deck")
     ui.listing_card(card)
     note = cast.DEMO_VALUES.like_note.get(me.persona_key or "", "")
     choice = ui.listing_swipe_form(card, f"deck_{me.id}", note_default=note)

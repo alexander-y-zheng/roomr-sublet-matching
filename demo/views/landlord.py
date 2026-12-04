@@ -11,7 +11,6 @@ first name, school, dates, answers and match facts only (R-PRIV-01).
 import streamlit as st
 
 from core import config, queries, services
-from core.models import ListingStatus
 from views import components as ui
 
 
@@ -26,9 +25,9 @@ def render(option: str | None, top: queries.TopBar) -> None:
     ui.notifications(me.id)
     ui.redraw_on_change(f"_lsig_{me.id}", lambda: queries.landlord_signature(me.id))
     st.header(account.company)
-    ui.markup(f'<div class="chips"><span class="chip badge">{ui.esc(config.SYNTHETIC_BADGE)}</span>'
-              f'<span class="chip {"ok" if account.verified else "fail"}">'
-              f'{"Verified account" if account.verified else "Account not verified"} · Simulated check</span></div>')
+    ui.markup(f'<div class="chips">{ui.synthetic_chip()}'
+              f'{ui.check_chip(account.verified, "Verified account" if account.verified else "Account not verified")}'
+              '</div>')
     if not account.verified:
         ui.show(False, account.reason, account.next_step)
     queue(me.id)
@@ -56,8 +55,7 @@ def queue(user_id: int) -> None:
 
 
 def _verified_chip(verified: bool) -> str:
-    return '<span class="chip ok">Verified · Simulated check</span>' if verified else \
-        '<span class="chip warn">Not verified · Simulated check</span>'
+    return ui.check_chip(verified, "Verified" if verified else "Not verified", pending=True)
 
 
 def listing_item(item: queries.QueueItem) -> None:
@@ -87,7 +85,7 @@ def subletter_item(item: queries.QueueItem) -> None:
     ui.markup(f"**Subletter for unit** · {ui.esc(l.neighborhood)} · {ui.money(l.rent)}/month "
               f"({ui.esc(item.sublessor_name)}'s room)  \n"
               f'<div class="card-line"><b>{ui.esc(item.subletter_name)}</b> · {school}</div>'
-              f'<div class="chips"><span class="chip badge">{ui.esc(config.SYNTHETIC_BADGE)}</span>'
+              f'<div class="chips">{ui.synthetic_chip()}'
               f'{_verified_chip(item.subletter_verified)}</div>'
               f'<div class="card-line">Their dates: {ui.esc(their)} · the sublet would run {ui.esc(sublet)}'
               f'{ui.esc(covered)}</div>'
@@ -115,10 +113,6 @@ def actions(user_id: int, item: queries.QueueItem) -> None:
 # --- Units and their deals --------------------------------------------------------------------
 
 
-GOOD = {ListingStatus.LIVE.value, ListingStatus.ON_HOLD.value, ListingStatus.FILLED.value}
-BAD = {ListingStatus.REJECTED.value, ListingStatus.BLOCKED.value, ListingStatus.REMOVED.value, ListingStatus.FLAGGED.value}
-
-
 def units(user_id: int) -> None:
     found = queries.landlord_units(user_id)
     main = [u for u in found if not u.background]
@@ -127,12 +121,9 @@ def units(user_id: int) -> None:
     if not found:
         st.info("No units under this account yet.")
     for u in main:
-        good = u.status in GOOD
-        bad = u.status in BAD
-        chip = "ok" if good else "fail" if bad else "warn"
         deal = f" · Deal: {ui.esc(u.deal)}" if u.deal else " · no deal yet"
         ui.markup(f'<div class="card-line"><b>{ui.esc(u.neighborhood)}</b> · {ui.money(u.rent)}/month · '
-                  f'{ui.esc(u.sublessor_name)}\'s room <span class="chip {chip}">{ui.esc(u.status_text)}</span>'
+                  f'{ui.esc(u.sublessor_name)}\'s room {ui.chip(u.status_text, ui.listing_tone(u.status))}'
                   f'{deal}</div>')
     if rest:
         with st.expander(f"Background units ({len(rest)}): generated rooms with no deal or request"):

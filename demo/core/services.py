@@ -324,7 +324,8 @@ def create_audience_profile(display_name: str, email: str, *, period_key: str, b
                             wants_private_bath: bool = False) -> Result:
     """The live audience profile (sections 7 and 14.3): only the form's allowed values, then the
     school-email check. A failed check keeps the profile (unverified) so the driver can retry with
-    `verify_school_email(user_id, email)`; `data["user_id"]` is always set when it was created."""
+    `verify_school_email(user_id, email)`; `data["user_id"]` is always set when it was created.
+    The profile becomes the subletter window's suggested persona."""
     with db.session_scope(write=True) as s:
         period = next((p for p in config.CO_OP_PERIODS if p.key == period_key), None)
         problems = [
@@ -345,6 +346,8 @@ def create_audience_profile(display_name: str, email: str, *, period_key: str, b
         _create_request(s, user, period.start, period.end, budget, work_area, needs_furnished,
                         wants_private_bath, False, None)  # decision B: no step-free need on the live form
         db.set_setting(s, SettingKey.AUDIENCE_USER_ID, str(user.id))
+        # A reloaded subletter window opens on this profile, not a blank form (step 9, as LIVE_BACKUP does).
+        db.set_setting(s, suggested_persona_key(Role.SUBLETTER), str(user.id))
         _log(s, EventKind.AUDIENCE_PROFILE_CREATED, actor_id=user.id, ref=user, period=period_key,
              budget=budget, work_area=work_area)
         checked = _verify(s, user, None)
@@ -736,7 +739,7 @@ def _record_swipe(s: Session, *, actor: User, listing: Listing, subletter: User,
             s.add(match)
             s.flush()
             _log(s, EventKind.MATCH_CREATED, actor_id=actor.id, ref=match, listing_id=listing.id,
-                 notify=[listing.sublessor_id, subletter.id], message="It's a match! Chat is open.")
+                 subletter_id=subletter.id, notify=[listing.sublessor_id, subletter.id], message="It's a match! Chat is open.")
             data.update(matched=True, match_id=match.id)
             return Result(True, "It's a match!", data=data)
     # R-MATCH-01: a one-sided like says nothing about the other side.
@@ -1080,8 +1083,11 @@ def sign_agreement(match_id: int, user_id: int) -> Result:
         if agreement.signed_by_subletter_at and agreement.signed_by_sublessor_at:
             match.status, match.updated_at = MatchStatus.SIGNED.value, now
             s.add(match)
-            _log(s, EventKind.AGREEMENT_SIGNED, actor_id=user_id, ref=match,
-                 notify=[match.sublessor_id, match.subletter_id], message="The agreement is signed.")
+            listing = s.get(Listing, match.listing_id)
+            # The dashboard reads only events (R-LOG-01): the room and the day its sublessor moves
+            # out (the listing's start date) travel with the signing.
+            _log(s, EventKind.AGREEMENT_SIGNED, actor_id=user_id, ref=match, listing_id=listing.id,
+                 listing_start=listing.start_date.isoformat(), notify=[match.sublessor_id, match.subletter_id], message="The agreement is signed.")
             return Result(True, "Signed by both. Next: pay the first month and deposit.", data={"match_id": match.id})
         return Result(True, "Signed. Waiting for the other side.", data={"match_id": match.id})
 
@@ -1269,12 +1275,15 @@ def _clock_text(when: datetime, counts: Mapping[str, int]) -> str:
 
 JUMPS = {"move_in": ("move-in", "start_date"), "move_out": ("move-out", "end_date")}
 OPEN_DEAL_STATUSES = ADVANCED_DEAL_STATUSES - {MatchStatus.COMPLETED.value}  # deals with an agreement
+MOVE_OUT_BEFORE_MOVE_IN = ("Move-in isn't confirmed for this deal yet.",
+                           "Jump to move-in, then confirm move-in in the subletter window, then jump to move-out.")
 
 
 def jump_clock(match_id: int, to: str, *, actor_id: int | None = None) -> Result:
     """Demo Control (section 14.5): jump to a deal's move-in day (agreement start) or move-out day
     (agreement end), at CLOCK_JUMP_TIME, then run the reminders and timeouts that fell due. The
-    admin window picks the deal: with several, the most recently updated one is the default."""
+    admin window picks the deal: with several, the most recently updated one is the default.
+    Move-out needs move-in confirmed for that deal first (step 8 follow-up C)."""
     with db.session_scope(write=True) as s:
         if to not in JUMPS:
             return _refuse(s, "jump_clock", "Unknown jump.", "Use Jump to move-in or Jump to move-out.",
@@ -1288,6 +1297,9 @@ def jump_clock(match_id: int, to: str, *, actor_id: int | None = None) -> Result
         if match.status not in OPEN_DEAL_STATUSES:
             return _refuse(s, "jump_clock", f"That deal is {match.status.replace('_', ' ')}.",
                            "Pick an open deal.", actor_id=actor_id)
+        if to == "move_out" and match.status != MatchStatus.MOVED_IN.value:  # step 8 follow-up C
+            return _refuse(s, "jump_clock", MOVE_OUT_BEFORE_MOVE_IN[0], MOVE_OUT_BEFORE_MOVE_IN[1],
+                           actor_id=actor_id)
         when = datetime.combine(getattr(agreement, field_name), config.CLOCK_JUMP_TIME)
         if when <= clock.now(s):
             return _refuse(s, "jump_clock", f"The demo clock is already past {label} ({when:%b %d, %Y %H:%M}).",
@@ -1379,6 +1391,30 @@ def record_scenario(name: str, suggestions: Mapping[Role | str, str]) -> Result:
             db.set_setting(s, suggested_persona_key(role), value)
         _log(s, EventKind.SCENARIO_LOADED, scenario=name, suggested=suggested)
         return Result(True, f"Loaded {name}.", data={"scenario": name, "suggested": suggested})
+
+
+def add_demo_listing(actor_id: int | None = None) -> Result:
+    """Demo Control's Add listing helper (section 14.5, F10): Elena signs up and lists her West
+    Medford room, and Harbor Gate approves it, each step through this module, so the room goes
+    live and every waitlisted subletter it fits gets an alert (step 9 decision 1).
+
+    seed.scenarios is imported here for the same reason as in load_scenario."""
+    from seed import scenarios
+
+    try:
+        listing_id = scenarios.add_listing()
+    except scenarios.ScenarioError as error:
+        with db.session_scope(write=True) as s:
+            return _refuse(s, "add_demo_listing", str(error), ADD_LISTING_NEXT_STEP, actor_id=actor_id)
+    with db.session_scope() as s:
+        listing = s.get(Listing, listing_id)
+        alerts = len(events.list_events(s, kind=EventKind.WAITLIST_ALERT, ref_table="listing", ref_id=listing_id))
+    who = "1 waitlisted subletter" if alerts == 1 else f"{alerts} waitlisted subletters"
+    return Result(True, f"Added Elena's {listing.neighborhood} room (${listing.rent:,}). Harbor Gate approved it, "
+                        f"so it is live. Alerted {who}.", data={"listing_id": listing_id, "alerts": alerts})
+
+
+ADD_LISTING_NEXT_STEP = "Load a scenario to start over (F10_NO_MATCHES shows the waitlist alert)."
 
 
 def load_scenario(name: str, actor_id: int | None = None) -> Result:

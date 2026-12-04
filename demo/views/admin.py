@@ -1,5 +1,6 @@
-"""Admin window, Demo Control (CLAUDE.md section 14.5): the scenario loader, live controls, demo
-clock, switches and the staff review queue. The Dashboard and Model card tabs come in step 9.
+"""Admin window (CLAUDE.md section 14.5): Demo Control (the scenario loader, live controls, demo
+clock, switches and the Add listing helper), the staff review queue, the dashboard (from events
+only, R-LOG-01) and the model card (models/model_card.json).
 
 Every control calls core/services.py, acting as the staff persona (Pat); nothing here writes to
 the database (section 19). What an admin action changes reaches the other windows through their
@@ -8,14 +9,17 @@ mode switch redraws their deck (components.top_bar).
 
 Jump to move-in / move-out act on one deal: the "Deal" picker lists deals with an agreement that
 aren't finished, most recently updated first, and defaults to the first. Move-in is the
-agreement's start date and move-out its end date, both at CLOCK_JUMP_TIME (09:00). Every clock
+agreement's start date and move-out its end date, both at CLOCK_JUMP_TIME (09:00); move-out waits
+until move-in is confirmed for that deal (step 8 follow-up C). Every clock
 move runs the 48 h reminders and 72 h expiries that fell due, stamped at their due times.
 """
 
+import pandas as pd
 import streamlit as st
 
 from core import config, matching, queries, services
 from core.models import ModelMode
+from seed import cast
 from views import components as ui
 
 CONFIRM_LOAD = "_adm_confirm_load"
@@ -25,19 +29,21 @@ SHOW_RANKING = "_adm_show_ranking"
 def render(option: str | None, top: queries.TopBar) -> None:
     staff_id = int(option.removeprefix(queries.USER_PREFIX)) if option and option.startswith(queries.USER_PREFIX) else None
     st.header("Admin")
-    control, review, dashboard, card = st.tabs(["Demo Control", "Staff review", "Dashboard", "Model card"])
+    control, review, dashboard, card = ui.tabs(["Demo Control", "Staff review", "Dashboard", "Model card"], "admin")
     with control:
+        # The audience profile and the deals are made in other windows: follow them within ~2 s.
+        ui.redraw_on_change("_adm_control_sig", queries.demo_control_signature)
         scenario_loader(top, staff_id)
         live_controls(top, staff_id)
         demo_clock(top, staff_id)
         switches(top, staff_id)
+        add_listing(staff_id)
     with review:
         staff_review(staff_id)
     with dashboard:
-        st.info("The dashboard (listings filled, days to signing, the funnel and drop-off reasons, all from events) "
-                "arrives in step 9.")
+        dashboard_panel()
     with card:
-        st.info("The model card page (data source, comparison table, learning curve, top factors) arrives in step 9.")
+        model_card_page()
 
 
 # --- Scenario loader --------------------------------------------------------------------------
@@ -115,22 +121,36 @@ def contrast_panel() -> None:
                    f"({pair.a_landlord or 'none'}); the sublessor sidebar switches between A and B.")
 
 
+def move_text(row: matching.RankRow) -> str:
+    """A room's move between the two columns, seen from "Now"."""
+    if row.other_rank == row.rank:
+        return "same place"
+    arrow = "▲" if row.other_rank > row.rank else "▼"
+    return f"{arrow} was #{row.other_rank}"
+
+
 def ranking_table(audience: queries.AudienceStatus, top: queries.TopBar) -> None:
-    """L6: the top 5 at 0 swipes next to the top 5 now."""
-    before, now = matching.ranking_before_after(audience.user_id)
+    """L6: the rooms still in the deck, top 5 at 0 swipes next to the top 5 now. Both columns rank
+    the same rooms, so the moves are what the swipes changed."""
+    ranking = matching.ranking_before_after(audience.user_id)
     tags = dict(zip(top.contrast or (), (" (A)", " (B)")))
 
-    def table(rows: list[matching.RankRow]) -> str:
+    def table(rows: tuple[matching.RankRow, ...], moves: bool) -> str:
         if not rows:
-            return "No eligible rooms."
-        lines = ["| # | Room | Match |", "|---|---|---|"]
-        lines += [f"| {i} | {ui.md(r.neighborhood)}{tags.get(r.listing_id, '')} | {r.match_pct}% |"
-                  for i, r in enumerate(rows, start=1)]
+            return "No rooms left in the deck."
+        head = "| # | Room | Match |" + (" Move |" if moves else "")
+        lines = [head, "|---|---|---|" + ("---|" if moves else "")]
+        lines += [f"| {r.rank} | {ui.md(r.neighborhood)}{tags.get(r.listing_id, '')} | {r.match_pct}% |"
+                  + (f" {move_text(r)} |" if moves else "") for r in rows]
         return "\n".join(lines)
 
     left, right = st.columns(2)
-    left.markdown("**At 0 swipes**\n\n" + table(before))
-    right.markdown(f"**Now, after {audience.n_swipes} swipe{'' if audience.n_swipes == 1 else 's'}**\n\n" + table(now))
+    left.markdown("**At 0 swipes**\n\n" + table(ranking.before, False))
+    right.markdown(f"**Now, after {audience.n_swipes} swipe{'' if audience.n_swipes == 1 else 's'}**\n\n"
+                   + table(ranking.now, True))
+    n = ranking.left_out
+    st.caption(f"Both columns rank the rooms still in the deck. {n} room{'' if n == 1 else 's'} already "
+               f"swiped {'is' if n == 1 else 'are'} left out.")
 
 
 # --- Demo clock -------------------------------------------------------------------------------
@@ -155,11 +175,14 @@ def demo_clock(top: queries.TopBar, staff_id: int | None) -> None:
     for col, to, label, at in ((move_in, "move_in", "Jump to move-in", deal.move_in if deal else None),
                                (move_out, "move_out", "Jump to move-out", deal.move_out if deal else None)):
         passed = at is not None and at <= top.now
+        waiting = to == "move_out" and deal is not None and not deal.moved_in  # step 8 follow-up C
         text = f"{label} ({at:%b %d})" if at else label
-        if col.button(text, key=f"adm_{to}", disabled=deal is None or passed, use_container_width=True):
+        if col.button(text, key=f"adm_{to}", disabled=deal is None or passed or waiting, use_container_width=True):
             ui.act(services.jump_clock(deal.match_id, to, actor_id=staff_id))
         if passed:
             col.caption(f"Already past ({at:%b %d, %Y %H:%M}).")
+        elif waiting:
+            col.caption(f"{services.MOVE_OUT_BEFORE_MOVE_IN[0]} {services.MOVE_OUT_BEFORE_MOVE_IN[1]}")
     if deal is None:
         st.caption("Jump to move-in and move-out need a deal with an agreement: one appears once a landlord "
                    "approves a subletter.")
@@ -227,3 +250,115 @@ def staff_review(staff_id: int | None) -> None:
         with st.expander(f"Resolved ({len(done)})"):
             for item in done:
                 st.caption(f"{item.kind_label} · item {item.id} · {item.status_label} · {ui.md(item.context)}")
+
+
+# --- Add listing helper (F10, section 14.5) ---------------------------------------------------
+
+
+def add_listing(staff_id: int | None) -> None:
+    room = cast.ADD_LISTING_ROOM
+    name = cast.sublessor(room.sublessor).name
+    st.subheader("Add listing")
+    owner = queries.user_by_persona(room.sublessor)
+    added = owner is not None and bool(queries.listings_of(owner))
+    label = (f"Add listing: {name}'s {room.neighborhood} room ({ui.money(room.rent)}, "
+             f"{room.start:%b %d} to {room.end:%b %d})")
+    if st.button(label, key="adm_add_listing", disabled=added, use_container_width=True):
+        ui.act(services.add_demo_listing(staff_id))
+    if added:
+        st.caption(f"{name}'s room is already listed. Load a scenario to start over.")
+    else:
+        st.caption(f"{name} signs up and lists the room, and {cast.landlord(room.landlord).company} approves it, "
+                   "so it goes live and every waitlisted subletter it fits gets an alert (F10).")
+
+
+# --- Dashboard (section 14.5, R-LOG-01) -------------------------------------------------------
+
+
+def _rows_table(rows: tuple[queries.DashboardRow, ...]) -> str:
+    lines = ["| | Counts | Preset setup | This run | Total |", "|---|---|---:|---:|---:|"]
+    lines += [f"| {ui.md(r.label)} | {r.unit} | {r.setup} | {r.run} | **{r.total}** |" for r in rows]
+    return "\n".join(lines)
+
+
+def dashboard_panel() -> None:
+    @st.fragment(run_every=config.LIVE_REFRESH)
+    def panel() -> None:
+        d = queries.dashboard()
+        st.subheader("Dashboard")
+        st.caption(f"Computed only from events (R-LOG-01). It counts everything since the background population "
+                   f"loaded: the preset's own setup ({ui.count(d.setup_events, 'event')}) and this run "
+                   f"({ui.count(d.run_events, 'event')} since the scenario loaded). Refreshes every 2 seconds.")
+        filled, days = st.columns(2)
+        filled.metric("Listings filled before move-out", f"{d.filled_before_move_out} of {d.live_listings}",
+                      help="Listings whose agreement was signed on or before the day the sublessor moves out "
+                           "(the listing's start date), of every listing live in this scenario.")
+        days.metric("Median days from listing to signed agreement",
+                    "none signed yet" if d.median_days_to_signed is None else f"{d.median_days_to_signed:.1f}",
+                    help="From the listing's creation (rooms in the starting population: from the load) to the "
+                         "signed agreement, on the demo clock.")
+        if d.median_days_to_signed is not None:
+            st.caption(f"{d.signed_listings} listing{'' if d.signed_listings == 1 else 's'} with a signed "
+                       "agreement. Days are on the demo clock: a run with no clock jumps reads 0.0.")
+        st.markdown("**Funnel**\n\n" + _rows_table(d.funnel))
+        st.caption("Each step counts its own unit: students, listings, people who swiped, or deals.")
+        st.markdown("**Drop-off reasons**\n\n" + _rows_table(d.dropoffs))
+
+    panel()
+
+
+# --- Model card (sections 12.5 and 14.5) ------------------------------------------------------
+
+
+def model_card_page() -> None:
+    card = queries.model_card()
+    st.subheader("Model card")
+    if card is None:
+        st.error("The model card is missing or unreadable (models/model_card.json).")
+        st.info("Next: retrain the models (python -m ml.train), then reload this page.")
+        return
+    rows = card.rows
+    ui.markup(f'<div class="chips">{ui.chips(["Data source: " + card.data_source], "badge")}</div>')
+    st.caption(ui.md(card.data_note))
+    st.markdown(f"Training data: **{rows['subletters']}** synthetic subletters, **{rows['listings']}** rooms, "
+                f"**{rows['subletter_swipes']:,}** subletter swipes and **{rows['household_swipes']:,}** household "
+                f"swipes ({rows['mutual_likes']:,} mutual likes). Held-out test: {card.evaluation['users']} "
+                f"subletters, {card.evaluation['cards']} cards.")
+
+    st.markdown("**How each method ranks held-out subletters' cards**")
+    table = ["| Method | ROC AUC | Precision@5 |", "|---|---:|---:|"]
+    table += [f"| {ui.md(r.label)} | {'' if r.roc_auc is None else f'{r.roc_auc:.3f}'} | "
+              f"{r.precision:.3f} ± {r.precision_se:.3f} |" for r in card.comparison]
+    st.markdown("\n".join(table))
+
+    st.markdown("**Learning curve: precision@5 after k swipes of history**")
+    curve = pd.DataFrame([{"k": p.k, "Method": p.method, "Precision@5": p.mean} for p in card.curve])
+    wide = curve.pivot(index="k", columns="Method", values="Precision@5")[list(queries.CURVE_METHODS.values())]
+    st.line_chart(wide, x_label="Swipes of history (k)", y_label="Precision@5")
+    st.info(card.curve_line)
+    with st.expander("Curve numbers (mean ± se over held-out subletters)"):
+        ks = sorted({p.k for p in card.curve})
+        lines = ["| Method | " + " | ".join(f"k = {k}" for k in ks) + " |", "|---|" + "---:|" * len(ks)]
+        for method in queries.CURVE_METHODS.values():
+            cells = {p.k: f"{p.mean:.3f} ± {p.se:.3f}" for p in card.curve if p.method == method}
+            lines.append(f"| {method} | " + " | ".join(cells[k] for k in ks) + " |")
+        st.markdown("\n".join(lines))
+
+    st.markdown("**Top factors** (LightGBM feature importance)")
+    for col, (title, factors) in zip(st.columns(2), card.top_factors.items()):
+        col.markdown(f"*{ui.md(title)}*")
+        col.bar_chart(pd.DataFrame({"Factor": [f for f, _ in factors], "Importance": [v for _, v in factors]}),
+                      x="Factor", y="Importance", horizontal=True, sort="-Importance")
+
+    notes = queries.data_notes()
+    redated = ", ".join(f"{n} in {period}" for period, n in notes.dates_set.items())
+    st.markdown("**Notes from the data card**")
+    st.markdown(
+        f"- The demo pool has **{notes.pool_rooms} rooms**: {notes.real_rooms} real scraped rooms and "
+        f"**{notes.synthetic_rooms} synthetic rooms**, added so every live-form answer has rooms to show.\n"
+        f"- Dates set for the demo, not the poster's own: {sum(notes.dates_set.values())} real rooms ({redated}). "
+        "Almost no scraped room has real dates in fall 2027.\n"
+        f"- Real room facts come from the frozen snapshot (SHA-256 `{card.snapshot_sha256[:12]}…`); sublessors, "
+        "households and swipes are generated.")
+    for limitation in card.limitations:
+        st.caption(ui.md(limitation))

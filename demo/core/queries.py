@@ -9,7 +9,10 @@ text at all (no address, URL, title, description or post ID), so nothing here ca
 """
 
 import csv
+import json
+import statistics
 from dataclasses import dataclass
+from typing import Any
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 
@@ -931,6 +934,7 @@ class DealOption:
     label: str
     move_in: datetime
     move_out: datetime
+    moved_in: bool  # move-in confirmed: Jump to move-out needs it (step 8 follow-up C)
 
 
 def clock_deals() -> list[DealOption]:
@@ -949,5 +953,242 @@ def clock_deals() -> list[DealOption]:
                 m.id, f"{sub.display_name} in {lessor.display_name}'s room ({l.neighborhood}) · "
                       f"{STATUS_LABELS.get(m.status, m.status)}",
                 datetime.combine(agreement.start_date, config.CLOCK_JUMP_TIME),
-                datetime.combine(agreement.end_date, config.CLOCK_JUMP_TIME)))
+                datetime.combine(agreement.end_date, config.CLOCK_JUMP_TIME),
+                m.status == MatchStatus.MOVED_IN.value))
         return out
+
+
+def demo_control_signature() -> tuple:
+    """Changes when another window creates or verifies the audience profile, swipes with it, or
+    moves a deal the clock can jump to: the admin's Demo Control redraws then (step 9)."""
+    return audience_status(), tuple((d.match_id, d.label, d.moved_in) for d in clock_deals())
+
+
+# --- Dashboard (section 14.5, R-LOG-01: computed only from events) ----------------------------
+#
+# What counts (step 9 decision): every event after `population_loaded`. The background
+# population is the starting state; the preset's own setup (the cast it signs up, the listings it
+# submits, the deals it builds) counts, because presets are built through services as if people
+# had done those things; leaving it out would show more listings live than people signed up. The
+# events after `scenario_loaded` are the run itself, shown in their own column (L13).
+
+
+@dataclass(frozen=True)
+class DashboardRow:
+    label: str
+    unit: str
+    setup: int  # from the preset's setup (after the population, up to scenario_loaded)
+    run: int  # since the scenario loaded
+
+    @property
+    def total(self) -> int:
+        return self.setup + self.run
+
+
+@dataclass(frozen=True)
+class Dashboard:
+    scenario: str | None
+    funnel: tuple[DashboardRow, ...]
+    dropoffs: tuple[DashboardRow, ...]
+    filled_before_move_out: int  # listings whose agreement was signed on or before their start date
+    signed_listings: int  # listings with a signed agreement
+    live_listings: int  # live at the population load, plus every listing approved since
+    median_days_to_signed: float | None  # listed (created, or the population load) -> signed
+    setup_events: int
+    run_events: int
+
+
+STUDENT_ROLES = {Role.SUBLESSOR.value, Role.SUBLETTER.value}
+SWIPE_KINDS = {EventKind.SWIPE_LIKED.value, EventKind.SWIPE_PASSED.value}
+
+
+def _counted_events(s: Session) -> tuple[list[Event], Event | None, int | None]:
+    """(events after the population load, that load's event, the scenario_loaded event's id)."""
+    population = s.exec(select(Event).where(Event.kind == EventKind.POPULATION_LOADED.value)
+                        .order_by(Event.id.desc())).first()
+    start = population.id if population is not None else 0
+    rows = list(s.exec(select(Event).where(Event.id > start).order_by(Event.id)))
+    loaded = next((e.id for e in reversed(rows) if e.kind == EventKind.SCENARIO_LOADED.value), None)
+    return rows, population, loaded
+
+
+def _pair(e: Event) -> tuple[Any, Any]:
+    p = e.payload or {}
+    return p.get("listing_id"), p.get("subletter_id")
+
+
+def dashboard() -> Dashboard:
+    """The admin dashboard, from events only (R-LOG-01)."""
+    with db.session_scope() as s:
+        rows, population, loaded = _counted_events(s)
+        scenario = db.get_setting(s, SettingKey.SCENARIO)
+
+    def in_run(e: Event) -> bool:
+        return loaded is not None and e.id > loaded
+
+    def split(found: list[Event], key=lambda e: e.id) -> tuple[int, int]:
+        """Distinct keys, each counted where it first appears (setup or run)."""
+        first: dict[Any, Event] = {}
+        for e in found:
+            first.setdefault(key(e), e)
+        run = sum(1 for e in first.values() if in_run(e))
+        return len(first) - run, run
+
+    def of(*kinds: str) -> list[Event]:
+        wanted = {str(k) for k in kinds}
+        return [e for e in rows if e.kind in wanted]
+
+    def row(label: str, unit: str, counts: tuple[int, int]) -> DashboardRow:
+        return DashboardRow(label, unit, *counts)
+
+    signed_up = [e for e in of(EventKind.USER_SIGNED_UP) if (e.payload or {}).get("role") in STUDENT_ROLES]
+    students = {e.ref_id for e in signed_up}
+    verified = [e for e in of(EventKind.VERIFICATION_PASSED) if e.ref_id in students]
+    swiped = [e for e in rows if e.kind in SWIPE_KINDS]
+    by_ref = lambda e: e.ref_id  # noqa: E731
+    funnel = (
+        row("Signed up", "students", split(signed_up, by_ref)),
+        row("Verified (school email)", "students", split(verified, by_ref)),
+        row("Listing live", "listings", split(of(EventKind.LISTING_APPROVED), by_ref)),
+        row("Swiped", "people", split(swiped, lambda e: e.actor_id)),
+        row("Matched", "deals", split(of(EventKind.MATCH_CREATED), by_ref)),
+        row("Proposed", "deals", split(of(EventKind.SUBLET_PROPOSED), by_ref)),
+        row("Landlord approved", "deals", split(of(EventKind.LANDLORD_APPROVED_SUBLETTER), by_ref)),
+        row("Signed", "deals", split(of(EventKind.AGREEMENT_SIGNED), by_ref)),
+    )
+
+    matched_pairs = {_pair(e) for e in of(EventKind.MATCH_CREATED)}
+    one_sided = [e for e in of(EventKind.SWIPE_LIKED) if _pair(e) not in matched_pairs]
+    dropoffs = (
+        row("Failed school-email checks", "checks", split(of(EventKind.VERIFICATION_FAILED))),
+        row("Accounts locked (3 failed checks)", "students", split(of(EventKind.ACCOUNT_LOCKED), by_ref)),
+        row("Landlord rejected a listing", "listings", split(of(EventKind.LISTING_REJECTED))),
+        row("Landlord rejected a subletter", "deals", split(of(EventKind.LANDLORD_REJECTED_SUBLETTER))),
+        row(f"Landlord didn't answer in {config.LANDLORD_TIMEOUT_HOURS} h", "requests",
+            split(of(EventKind.LANDLORD_APPROVAL_EXPIRED, EventKind.LISTING_APPROVAL_EXPIRED))),
+        row("Roommate rejections", "deals", split(of(EventKind.ROOMMATE_REJECTED))),
+        row("One-sided likes (no match yet)", "pairs", split(one_sided, _pair)),
+    )
+
+    signed: dict[int, Event] = {}
+    for e in of(EventKind.AGREEMENT_SIGNED):
+        listing_id = (e.payload or {}).get("listing_id")
+        if listing_id is not None:
+            signed.setdefault(int(listing_id), e)
+    before_move_out = sum(1 for e in signed.values() if (e.payload or {}).get("listing_start")
+                          and e.at.date() <= date.fromisoformat(e.payload["listing_start"]))
+    created = {e.ref_id: e.at for e in of(EventKind.LISTING_CREATED)}
+    days = []
+    for listing_id, e in signed.items():
+        listed = created.get(listing_id) or (population.at if population is not None else None)
+        if listed is not None:
+            days.append((e.at - listed).total_seconds() / 86400)
+    pool_live = int((population.payload or {}).get("live_listings", 0)) if population is not None else 0
+    approved = {e.ref_id for e in of(EventKind.LISTING_APPROVED)}
+    return Dashboard(
+        scenario=scenario, funnel=funnel, dropoffs=dropoffs, filled_before_move_out=before_move_out,
+        signed_listings=len(signed), live_listings=pool_live + len(approved),
+        median_days_to_signed=statistics.median(days) if days else None,
+        setup_events=sum(1 for e in rows if not in_run(e)), run_events=sum(1 for e in rows if in_run(e)))
+
+
+# --- Model card (section 14.5, from models/model_card.json) -----------------------------------
+
+
+@dataclass(frozen=True)
+class ComparisonRow:
+    label: str
+    roc_auc: float | None
+    precision: float
+    precision_se: float
+
+
+@dataclass(frozen=True)
+class CurvePoint:
+    k: int
+    method: str
+    mean: float
+    se: float
+
+
+@dataclass(frozen=True)
+class DataNotes:
+    pool_rooms: int
+    real_rooms: int
+    synthetic_rooms: int
+    dates_set: dict[str, int]  # period label -> real rooms whose dates were set for the demo
+
+
+@dataclass(frozen=True)
+class ModelCardView:
+    data_source: str
+    data_note: str
+    rows: dict[str, Any]
+    evaluation: dict[str, Any]
+    comparison: tuple[ComparisonRow, ...]
+    curve: tuple[CurvePoint, ...]
+    curve_line: str
+    top_factors: dict[str, tuple[tuple[str, float], ...]]  # model title -> (feature label, importance)
+    limitations: tuple[str, ...]
+    snapshot_sha256: str
+
+
+CURVE_METHODS = {"random": "Random order", "content": "Content model", "cf_only": "CF only", "hybrid": "Hybrid"}
+CURVE_LINE_K = 10  # section 12.5: the non-inferiority check is at k = 10
+
+
+def curve_line(card: dict[str, Any], k: int = CURVE_LINE_K) -> str:
+    """One plain line on what the learning curve shows at k swipes, from the card's own numbers.
+    Section 12.5: it reports the curve as it comes out and never claims hybrid ranks better."""
+    curve = card["learning_curve"]
+    i = curve["k"].index(k)
+    hybrid, content = curve["hybrid"][i]["mean"], curve["content"][i]["mean"]
+    diff = curve["hybrid_minus_content"][i]
+    numbers = (f"precision@5 {hybrid:.3f} vs {content:.3f}; paired difference {diff['mean']:+.3f} "
+               f"± {diff['se']:.3f} se")
+    if abs(diff["mean"]) <= config.HYBRID_NONINFERIORITY_SES * diff["se"]:
+        return (f"At {k} swipes the hybrid is within noise of the content model alone ({numbers}). Swipes add "
+                "\"Because you liked…\" reasons and re-order the deck; on our synthetic data they don't make "
+                "the ranking measurably better.")
+    side = "below" if diff["mean"] < 0 else "above"
+    return f"At {k} swipes the hybrid's precision@5 is {side} the content model's by more than noise ({numbers})."
+
+
+def model_card() -> ModelCardView | None:
+    """The shipped model card (section 12.5), or None when the file is missing or unreadable."""
+    try:
+        card = json.loads(config.MODEL_CARD.read_text(encoding="utf-8"))
+        comparison = tuple(ComparisonRow(c["label"], c.get("roc_auc"), c["precision_at_5"]["mean"],
+                                         c["precision_at_5"]["se"]) for c in card["comparison"])
+        curve = card["learning_curve"]
+        points = tuple(CurvePoint(k, label, curve[m][i]["mean"], curve[m][i]["se"])
+                       for m, label in CURVE_METHODS.items() for i, k in enumerate(curve["k"]))
+        top = {}
+        for model, title in config.MODEL_CARD_MODELS.items():
+            ranked = sorted(card["feature_importance"][model].items(), key=lambda kv: -kv[1])
+            top[title] = tuple((config.FEATURE_LABELS.get(f, f), v) for f, v in ranked[:config.MODEL_CARD_TOP_FACTORS])
+        return ModelCardView(
+            data_source=card["data_source"], data_note=card.get("data_note", ""), rows=card["rows"],
+            evaluation=card["evaluation"], comparison=comparison, curve=points, curve_line=curve_line(card),
+            top_factors=top, limitations=tuple(card.get("limitations", ())), snapshot_sha256=card["snapshot_sha256"])
+    except (OSError, ValueError, KeyError, IndexError):
+        return None
+
+
+def _period_of(start: date, end: date) -> config.CoOpPeriod:
+    """The co-op period a room's dates cover best (a re-dated room covers exactly one)."""
+    return max(config.CO_OP_PERIODS, key=lambda p: (min(end, p.end) - max(start, p.start)).days)
+
+
+def data_notes() -> DataNotes:
+    """Notes from the data card (section 12.2), counted from the pool rooms in the database (the
+    same pool as ml/data/listings.csv): real and synthetic rooms, and the real rooms whose dates
+    were set for the demo, per co-op period."""
+    with db.session_scope() as s:
+        pool = list(s.exec(select(Listing).where(Listing.pool_id.is_not(None))))
+    real = [l for l in pool if l.source == "scraped"]
+    dates = {p.label: 0 for p in config.CO_OP_PERIODS}
+    for l in real:
+        if l.dates_adjusted:
+            dates[_period_of(l.start_date, l.end_date).label] += 1
+    return DataNotes(len(pool), len(real), len(pool) - len(real), dates)

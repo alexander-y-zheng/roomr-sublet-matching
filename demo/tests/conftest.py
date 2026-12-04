@@ -66,6 +66,23 @@ def pool(db, generated, monkeypatch):
     return population.load_population(data_dir=data_dir)
 
 
+@pytest.fixture
+def seeded(db, generated, monkeypatch):
+    """A fresh database with the generated pool data in place, ready for a scenario load (AppTest
+    view tests and the checklist). Skips without the frozen snapshot."""
+    data_dir, _ = generated
+    monkeypatch.setattr(config, "ML_DATA_DIR", data_dir)
+    return data_dir
+
+
+@pytest.fixture
+def guard(monkeypatch):
+    """The write guard (tests/windows.py): fails the test if a view writes outside services."""
+    import windows
+
+    yield from windows.guarded(monkeypatch)
+
+
 @pytest.fixture(scope="session")
 def trained(generated, tmp_path_factory):
     """One training run (section 12.3-12.5) on the `generated` data: (models folder, TrainResult).

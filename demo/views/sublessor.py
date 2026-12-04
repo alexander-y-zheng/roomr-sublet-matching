@@ -11,7 +11,7 @@ import streamlit as st
 
 from core import config, matching, queries, services
 from core.matching import SubletterCard
-from core.models import ListingStatus, Role, RoomType
+from core.models import Role, RoomType
 from seed import cast
 from views import components as ui
 
@@ -46,13 +46,13 @@ def render(option: str | None, top: queries.TopBar) -> None:
     if listing.is_live:
         review_panel(me, listing)
         spotlight(me, listing)
-        swipe, likes, deals, mine = st.tabs(["Swipe subletters", "Likes you", "Matches", "My listing"])
+        swipe, likes, deals, mine = ui.tabs(["Swipe subletters", "Likes you", "Matches", "My listing"], "sublessor_live")
         with swipe:
             deck_tab(me, listing)
         with likes:
             likes_tab(me, listing)
     else:
-        deals, mine = st.tabs(["Matches", "My listing"])
+        deals, mine = ui.tabs(["Matches", "My listing"], "sublessor")
     with deals:
         ui.matches_section(me, cast.DEMO_VALUES.chat.get(me.persona_key or "", ""))
     with mine:
@@ -227,16 +227,13 @@ def status_card(listing: queries.ListingView) -> None:
             return
         if now.status != st.session_state.get(key):
             st.rerun(scope="app")
-        good = now.status in (ListingStatus.LIVE.value, ListingStatus.ON_HOLD.value, ListingStatus.FILLED.value)
-        bad = now.status in (ListingStatus.REJECTED.value, ListingStatus.BLOCKED.value, ListingStatus.REMOVED.value)
         with st.container(border=True):
             ui.markup(f"**{ui.esc(now.neighborhood)} · {ui.money(now.rent)}/month** · "
                       f"{ui.esc(ui.dates(now.start_date, now.end_date))}  \n"
-                      f'<span class="chip badge">{ui.esc(now.badge)}</span>'
-                      f'<span class="chip {"ok" if now.landlord_verified else "fail"}">'
-                      f'{ui.esc(now.landlord_company or "No landlord")} · '
-                      f'{"verified" if now.landlord_verified else "not verified"}</span>')
-            (st.success if good else st.error if bad else st.warning)(now.headline)
+                      + ui.chip(now.badge, "badge")
+                      + ui.check_chip(now.landlord_verified, f"{now.landlord_company or 'No landlord'} · "
+                                      + ("verified" if now.landlord_verified else "not verified")))
+            ui.banner(ui.listing_tone(now.status), now.headline)
             if now.next_step:
                 st.caption(f"Next: {now.next_step}")
             if now.can_resend and st.button("Resend", key=f"resend_{now.id}", type="primary"):
@@ -332,7 +329,7 @@ def deck_tab(me: queries.UserView, listing: queries.ListingView) -> None:
         return
     by_id = {c.user_id: c for c in deck.cards}
     card = by_id[ui.pinned(f"_card_l_{listing.id}", [c.user_id for c in deck.cards])]
-    st.caption(f"{len(deck.cards)} subletters in your deck")
+    st.caption(ui.count(len(deck.cards), "subletter") + " in your deck")
     ui.subletter_card(card)
     choice = ui.subletter_swipe_form(card, f"deck_{listing.id}")
     if choice is not None:
