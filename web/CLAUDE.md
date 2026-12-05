@@ -1156,3 +1156,21 @@ reads this after the run.
 - 2026-12-04 · spec · Aggregated listings are display-only and unverified. Planned social sources
   are listed but never shown with listings, and Meta platforms are described as partnership or
   paste-a-link, not scraping. (team)
+- 2026-12-04 · S0 · npm pins: React 18.3.1 (section 4.2 says React 18; npm's latest is 19),
+  TypeScript 5.9.3 (typescript-eslint 8 and openapi-typescript 7 don't support TypeScript 7), and
+  jsdom 29.1.1 (jsdom 30+ needs Node >= 22.22.2; this machine has 22.14.0). Every pre-approved npm
+  package is installed and pinned now, so later sections don't re-resolve versions.
+- 2026-12-04 · S0 · `@types/node` is not pre-approved, so the Node-side helpers
+  (`web/client/scripts/*.mjs`: the e2e server launcher and `gen:types`) are plain JavaScript and
+  the TypeScript configs use no Node APIs. The scripts are linted with Node globals.
+- 2026-12-04 · S0 · Playwright's `webServer` (`scripts/e2e-server.mjs`) builds the client, then
+  runs `web/api/run.py --port 8123 --db <temp>/roomr-e2e-8123.db --scenario LIVE`: port 8123 keeps
+  e2e away from a running demo on 8000, and its own database file never touches `demo/demo.db`.
+  `run.py` gained `--port`, `--db` (sets `DEMO_DB_PATH`) and `--scenario` (loads a preset through
+  `services.load_scenario` before serving); S1's API loader will let specs reload presets.
+- 2026-12-04 · S0 · `gen:types` reads the OpenAPI schema from `server.create_app()` in-process
+  through the venv's Python, so no server has to run to regenerate `types.gen.ts`.
+- 2026-12-04 · S0 · A URL with no or an unknown `?role=` shows a small window picker (links to the
+  four windows) under the top bar, instead of a blank page.
+- 2026-12-04 · S0 · Kept `httpx` for the TestClient although Starlette now warns that it prefers
+  `httpx2`: `httpx` is the pre-approved package and the tests pass; the warning is harmless.
