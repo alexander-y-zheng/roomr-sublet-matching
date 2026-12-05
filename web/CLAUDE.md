@@ -771,6 +771,13 @@ Every section ends with **all** of these green. Run them; never assume.
   are for the team.
 - **Scope:** stay inside the current section. If you notice a bug outside it, note it in
   `PROGRESS.md` (Notes column) and the Decisions log. Fix it only if it blocks your section.
+- **Foreground only (headless sessions).**
+  - A `claude -p` session ends the moment you end your turn, and its background tasks are killed.
+    S0's first session lost a test run and two reviewers this way (2026-12-04).
+  - Never use `run_in_background` on Bash or Agent calls, and never end a turn to wait for one.
+    Run tests in the foreground (timeout up to 600000 ms; split a longer suite into parts) and
+    reviewers in the foreground. Two reviewers go in one message, so they run in parallel and you
+    still wait for both.
 - **Environment:**
   - Windows. Use PowerShell or Git Bash syntax correctly (no `&&` in PowerShell 5.1).
   - Long-running servers (uvicorn, vite) must run in the background or under Playwright's
@@ -1113,7 +1120,11 @@ expects from you:
 - It runs `claude -p` with a prompt that names the section, with permission prompts skipped and a
   high turn limit, and logs to `web/logs/`.
 - After the session it pulls `main` and checks that the row is `DONE`. If it isn't, and there's
-  no BLOCKED file, it retries the section once (a resume) before stopping.
+  no BLOCKED file, it starts a new session that resumes the section. It keeps doing that while
+  sessions make progress (new commits or working-tree changes). It stops after 2 sessions in a
+  row with no progress, or 8 sessions for one section.
+- When a session ends on the usage limit, it waits for the reset and resumes; that doesn't count
+  as an attempt.
 - **Your final line must be exactly `SECTION <ID>: DONE` or `SECTION <ID>: BLOCKED`.**
 
 ---

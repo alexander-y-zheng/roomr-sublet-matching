@@ -90,7 +90,14 @@ Task: section $id ($($Section.Title)) of the Roomr React refactor. Mode: $mode.
 3. Do not start any other section. Do not ask questions: decide, and log decisions in
    web/CLAUDE.md section 14.
 4. Use the stuck rule (section 10.6) if you cannot finish cleanly.
-5. Your final line must be exactly SECTION ${id}: DONE or SECTION ${id}: BLOCKED
+5. FOREGROUND ONLY. This headless session ends the moment you end your turn, and anything still
+   running in the background is killed. Never set run_in_background on a Bash or Agent call, and
+   never end your turn to wait for a test run, a server or a subagent. Run test suites in the
+   foreground with a timeout of up to 600000 ms; if a suite takes longer, run it in parts (for
+   example one test file at a time). Run each reviewer subagent in the foreground; for two
+   reviewers, put both Agent calls in the same message. End your turn only when the section
+   is DONE or BLOCKED.
+6. Your final line must be exactly SECTION ${id}: DONE or SECTION ${id}: BLOCKED
    (and for S10, print ALL_SECTIONS_DONE on the line before it).
 "@
 
@@ -149,8 +156,21 @@ function Test-SectionBranch([string]$Id) {
     return [bool]$found
 }
 
+function Get-RepoMark {
+    # Changes whenever a session commits anything (any branch) or changes the working tree.
+    $commits = git rev-list --all --count
+    $tree = (git status --porcelain | Out-String).GetHashCode()
+    return "$commits/$tree"
+}
+
 $script:ResetAt = $null
 $script:RateLimitWaits = 0
+$script:CurrentId = ""
+$script:Attempts = 0
+$script:Stalls = 0
+# Per section: give up after this many sessions in a row that changed nothing, or this many in all.
+$MaxStalls = 2
+$MaxAttempts = 8
 
 Write-Step "Runner started. Deadline for Tier 2: $DeadlineAt. StopAfter: '$StopAfter'."
 
@@ -182,9 +202,17 @@ while ($true) {
         exit 0
     }
 
+    if ($script:CurrentId -ne $next.Id) {
+        $script:CurrentId = $next.Id
+        $script:Attempts = 0
+        $script:Stalls = 0
+    }
     $resume = ($next.Status -eq "IN_PROGRESS") -or (Test-SectionBranch $next.Id)
+    $markBefore = Get-RepoMark
+    $script:Attempts += 1
     $result = Invoke-Section $next $resume
-    if ($result -eq "RATE_LIMITED") { Wait-ForReset; continue }
+    if ($result -eq "RATE_LIMITED") { $script:Attempts -= 1; Wait-ForReset; continue }
+    $markAfter = Get-RepoMark
     Sync-Main
     $after = (Get-Sections | Where-Object { $_.Id -eq $next.Id }).Status
 
@@ -193,15 +221,13 @@ while ($true) {
         exit 2
     }
     if ($after -ne "DONE") {
-        Write-Step "$($next.Id) did not reach DONE on main (status: $after, result: $result). Retrying once as a resume."
-        $result = Invoke-Section $next $true
-        if ($result -eq "RATE_LIMITED") { Wait-ForReset; continue }
-        Sync-Main
-        $after = (Get-Sections | Where-Object { $_.Id -eq $next.Id }).Status
-        if ($after -ne "DONE") {
-            Write-Step "$($next.Id) still not DONE after a retry (status: $after, result: $result). Stopping; see web/logs."
+        if ($markAfter -ne $markBefore) { $script:Stalls = 0 } else { $script:Stalls += 1 }
+        if ($script:Stalls -ge $MaxStalls -or $script:Attempts -ge $MaxAttempts) {
+            Write-Step "$($next.Id) not DONE after $($script:Attempts) sessions ($($script:Stalls) in a row with no progress; status: $after, result: $result). Stopping; see web/logs."
             exit 3
         }
+        Write-Step "$($next.Id) not DONE yet (status: $after, result: $result, progress made: $($script:Stalls -eq 0)). Resuming (session $($script:Attempts + 1) of at most $MaxAttempts)."
+        continue
     }
     Write-Step "$($next.Id) DONE."
 
