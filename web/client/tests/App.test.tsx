@@ -1,0 +1,71 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import type { TopBar } from "../src/api/client";
+import { NO_SCENARIO } from "../src/design/TopBar";
+
+const LIVE: TopBar = {
+  scenario: "LIVE",
+  now: "2026-12-08T09:00:00",
+  mode_label: "Ranked by: hybrid model",
+  generation: "abc",
+  suggestions: { sublessor: null, subletter: "new_audience", landlord: "user:3" },
+  contrast: null,
+  audience_user_id: null,
+  contrast_pick: null,
+};
+
+function renderApp(search: string) {
+  window.history.replaceState(null, "", `/${search}`);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>,
+  );
+}
+
+function mockHealth(body: TopBar | null) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    if (body === null) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+}
+
+describe("S0 top bar from /api/health", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("shows the scenario, demo clock and ranking mode", async () => {
+    const fetchMock = mockHealth(LIVE);
+    renderApp("?role=admin");
+    expect(await screen.findByTestId("scenario")).toHaveTextContent("LIVE");
+    expect(screen.getByText("Tue, Dec 8, 9:00 AM")).toBeInTheDocument();
+    expect(screen.getByText("Ranked by: hybrid model")).toBeInTheDocument();
+    expect(screen.getByText("Roomr")).toBeInTheDocument();
+    expect(screen.getByText("Demo Control")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/health", expect.anything());
+  });
+
+  it("says no scenario is loaded while none is recorded", async () => {
+    mockHealth({ ...LIVE, scenario: null });
+    renderApp("?role=subletter");
+    expect(await screen.findByText(NO_SCENARIO)).toBeInTheDocument();
+    expect(screen.queryByTestId("scenario")).not.toBeInTheDocument();
+  });
+
+  it("tells the driver when the server can't be reached", async () => {
+    mockHealth(null);
+    renderApp("?role=landlord");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the Roomr server.");
+  });
+
+  it("offers the four windows when the URL names no role", () => {
+    mockHealth(LIVE);
+    renderApp("");
+    for (const name of ["Subletter", "Sublessor", "Landlord", "Demo Control"]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: "Landlord" })).toHaveAttribute("href", "/?role=landlord");
+  });
+});
