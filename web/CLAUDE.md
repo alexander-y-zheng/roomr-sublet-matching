@@ -1185,3 +1185,9 @@ reads this after the run.
   four windows) under the top bar, instead of a blank page.
 - 2026-12-04 · S0 · Kept `httpx` for the TestClient although Starlette now warns that it prefers
   `httpx2`: `httpx` is the pre-approved package and the tests pass; the warning is harmless.
+- 2026-12-04 · S0 · The client's server-error text depends on the status: a network failure says
+  "Can't reach the Roomr server", an HTTP error says "Something went wrong on our side (status
+  N)", matching section 4.1's global-handler wording. (Review round 2.)
+- 2026-12-04 · S0 · `/api/health` does not yet report a database file built by an older schema
+  (`services.ensure_database()` refusal; the server logs it). S1 owns the API's error shapes and
+  should surface it in the top bar with its next step (R-UX-01) before S2 bumps the fingerprint.

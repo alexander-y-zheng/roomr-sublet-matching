@@ -37,8 +37,31 @@ section 11. Each entry is written by the unattended session that built the secti
     `e2e/s0-bootstrap.spec.ts`.
   - `web/TRACE.md` (this file), `web/PROGRESS.md`, `web/CLAUDE.md` section 14 (decisions).
 - Rule or threshold changes: none.
-- Tests run and results (layer: passed/failed counts): see the final run under "Review rounds".
-- Review rounds: see below.
+- Tests run and results (layer: passed/failed counts), final run after the last code change:
+  - Python core + Streamlit (`demo/tests`): 591 passed, 3 xfailed (the accepted coverage cells),
+    0 failed (run in two parts: everything but views/checklist 489 + 3 xfailed; views + checklist 102).
+  - API (`web/api/tests`): 10 passed.
+  - Client static: `tsc --noEmit` clean; eslint 0 warnings.
+  - Client unit (vitest): 9 passed.
+  - End to end (Playwright): 3 passed (admin top bar shows `LIVE`; the three role windows at
+    640 px; the window picker). Screenshots in `web/client/test-results/screens/S0/`.
+- Review rounds:
+  - Round 1 (code + visual reviewer): 1 blocker / 0 major / 13 minor. Fixed: FastAPI's `/docs` and
+    `/redoc` pages load CDN scripts and fonts (blocker; now off, with a test); quick minors: raw
+    docstring in `run.py`, telemetry export off, a missing file under `dist/` is a 404 instead of
+    `index.html` (test), starlette and pydantic pinned, darker `--link` token, role pill at 1rem
+    and outlined, sticky top bar, bordered picker links, tests find the scenario by label.
+    Rejected: none. (The session that ran round 1 ended before logging it; its counts and fixes
+    come from that session's log and commit 02693c6.)
+  - Round 2 (fresh code + visual reviewer): 0 blocker / 0 major / 9 minor (5 code, 4 visual):
+    clean, so the loop ended. Fixed anyway (quick): the top bar's error text now depends on the
+    HTTP status (vitest for a 500); odd paths (backslash, drive colon, UNC, `..`) are refused
+    before resolving (API test); opentelemetry-api, pydantic_core, anyio, h11 and click pinned;
+    top-bar facts at 1rem; this round log. Deferred to S1/S4 (PR body): health doesn't report an
+    out-of-date database file (`ensure_database` refusal) to the client; the 640 px top bar will
+    wrap to a third row with long scenario keys once S4 adds Acting as and the bell; terracotta is
+    large-text only and the sky focus ring on surface-2 is at 3.0:1; picker buttons are
+    driver-sized, not stage-sized.
 - What broke and how it was fixed:
   - `jsdom@31` needs Node >= 22.22.2; this machine has Node 22.14.0. Pinned `jsdom@29.1.1`
     (Node ^22.13).
