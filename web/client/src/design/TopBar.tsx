@@ -32,7 +32,7 @@ export function TopBar({ role, data, error }: Props) {
         <dl className="topbar__facts" aria-label="Demo status">
           <div className="topbar__fact">
             <dt>Scenario</dt>
-            <dd data-testid="scenario">{data.scenario}</dd>
+            <dd>{data.scenario}</dd>
           </div>
           <div className="topbar__fact">
             <dt>Demo clock</dt>

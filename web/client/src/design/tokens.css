@@ -14,8 +14,11 @@
   --brick: #c8443a;
   --sky: #5b8db8;
 
-  /* Text on a coral fill: ink passes WCAG AA (about 6:1); white does not (about 2.9:1). */
+  /* Text on a coral fill: ink passes WCAG AA (about 5.2:1); white does not (about 2.9:1). */
   --on-coral: var(--ink);
+  /* Body links: terracotta is only 4.2:1 on --bg, so links use a darker shade (5.5:1 on --bg,
+     5.0:1 on --surface-2). Terracotta stays for large text such as the wordmark. */
+  --link: #a9452f;
 
   --radius-card: 24px;
   --radius-pill: 999px;
@@ -53,7 +56,7 @@ h3 {
 }
 
 a {
-  color: var(--terracotta);
+  color: var(--link);
 }
 
 :focus-visible {

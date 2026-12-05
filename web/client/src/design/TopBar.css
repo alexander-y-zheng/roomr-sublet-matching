@@ -1,4 +1,7 @@
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -25,13 +28,15 @@
   letter-spacing: -0.01em;
 }
 
+/* Which window this is: read from the back row, so 1rem; outlined, not coral, so it never looks
+   like a primary action. */
 .topbar__role {
-  padding: 0.2rem 0.75rem;
+  padding: 0.15rem 0.8rem;
+  border: 2px solid var(--ink);
   border-radius: var(--radius-pill);
-  background: var(--coral);
-  color: var(--on-coral);
-  font-weight: 600;
-  font-size: 0.875rem;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 1rem;
 }
 
 .topbar__facts {

@@ -1,4 +1,4 @@
-"""Start the Roomr API and the built client (web/CLAUDE.md section 4.1).
+r"""Start the Roomr API and the built client (web/CLAUDE.md section 4.1).
 
     demo\.venv\Scripts\python web\api\run.py                    # http://127.0.0.1:8000/?role=admin
     demo\.venv\Scripts\python web\api\run.py --scenario LIVE    # reset to a preset first

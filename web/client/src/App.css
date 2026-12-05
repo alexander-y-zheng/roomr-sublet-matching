@@ -35,6 +35,7 @@
   display: block;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-pill);
+  border: 1px solid var(--ink-muted);
   background: var(--surface-2);
   color: var(--ink);
   font-weight: 600;

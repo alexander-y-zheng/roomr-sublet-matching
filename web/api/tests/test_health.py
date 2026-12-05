@@ -77,3 +77,23 @@ def test_S0_missing_build_says_how_to_build(tmp_path):
         r = c.get("/?role=admin")
     assert r.status_code == 503
     assert "npm run build" in r.text
+
+
+def test_S0_no_docs_pages_that_need_a_cdn(client):
+    """FastAPI's /docs and /redoc load scripts and fonts from CDNs; the demo is offline (root
+    section 3), so they are off. The schema stays for `npm run gen:types`."""
+    for path in ("/docs", "/redoc", "/docs/oauth2-redirect"):
+        r = client.get(path)
+        assert "cdn.jsdelivr.net" not in r.text and "fonts.googleapis.com" not in r.text
+        assert "swagger" not in r.text.lower() and "redoc" not in r.text.lower()
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200
+    assert "/api/health" in schema.json()["paths"]
+
+
+def test_S0_missing_asset_is_404_not_the_page(client):
+    """An old build's chunk must fail clearly, not come back as index.html with a 200."""
+    for path in ("/assets/index-old.js", "/favicon.ico", "/assets/missing.css"):
+        r = client.get(path)
+        assert r.status_code == 404
+        assert "<div id=root>" not in r.text

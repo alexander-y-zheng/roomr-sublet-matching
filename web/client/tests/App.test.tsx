@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import type { TopBar } from "../src/api/client";
@@ -39,7 +39,8 @@ describe("S0 top bar from /api/health", () => {
   it("shows the scenario, demo clock and ranking mode", async () => {
     const fetchMock = mockHealth(LIVE);
     renderApp("?role=admin");
-    expect(await screen.findByTestId("scenario")).toHaveTextContent("LIVE");
+    const status = await screen.findByLabelText("Demo status");
+    expect(within(status).getByText("LIVE")).toBeInTheDocument();
     expect(screen.getByText("Tue, Dec 8, 9:00 AM")).toBeInTheDocument();
     expect(screen.getByText("Ranked by: hybrid model")).toBeInTheDocument();
     expect(screen.getByText("Roomr")).toBeInTheDocument();
@@ -51,7 +52,7 @@ describe("S0 top bar from /api/health", () => {
     mockHealth({ ...LIVE, scenario: null });
     renderApp("?role=subletter");
     expect(await screen.findByText(NO_SCENARIO)).toBeInTheDocument();
-    expect(screen.queryByTestId("scenario")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Demo status")).not.toBeInTheDocument();
   });
 
   it("tells the driver when the server can't be reached", async () => {

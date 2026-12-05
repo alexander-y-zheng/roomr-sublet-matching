@@ -54,7 +54,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app(client_dist: Path = CLIENT_DIST) -> FastAPI:
-    app = FastAPI(title="Roomr demo API", version="0.1.0", lifespan=lifespan)
+    # No /docs or /redoc: FastAPI's pages load scripts and fonts from CDNs, and the demo runs
+    # offline (root section 3). /openapi.json stays for `npm run gen:types`. Telemetry is off so
+    # no environment variable can make the server export anything (no network calls at runtime).
+    app = FastAPI(title="Roomr demo API", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None,
+                  telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False})
 
     @app.get("/api/health", response_model=TopBarOut, tags=["session"])
     def health() -> TopBarOut:
@@ -68,7 +72,9 @@ def create_app(client_dist: Path = CLIENT_DIST) -> FastAPI:
     @app.get("/{path:path}", include_in_schema=False, response_model=None)
     def client(path: str) -> FileResponse | HTMLResponse:
         """The built client: a file in `dist/` if it exists there, otherwise `index.html` (SPA
-        fallback). A path that resolves outside `dist/` is never served."""
+        fallback). A path that resolves outside `dist/` is never served. A missing file (a path
+        with an extension, such as an old build's `assets/index-<hash>.js`) is a 404, not the
+        page, so a stale window fails clearly instead of parsing HTML as a script."""
         root = client_dist.resolve()
         index = root / "index.html"
         if not index.is_file():
@@ -77,6 +83,8 @@ def create_app(client_dist: Path = CLIENT_DIST) -> FastAPI:
             candidate = (root / path).resolve()
             if candidate.is_relative_to(root) and candidate.is_file():
                 return FileResponse(candidate)
+            if "." in path.rsplit("/", 1)[-1]:
+                raise HTTPException(status_code=404, detail="File not found")
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     return app
