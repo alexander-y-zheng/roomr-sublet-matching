@@ -26,10 +26,10 @@ function renderApp(search: string) {
   );
 }
 
-function mockHealth(body: TopBar | null) {
+function mockHealth(body: TopBar | null, status = 200) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
     if (body === null) throw new TypeError("Failed to fetch");
-    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   });
 }
 
@@ -59,6 +59,14 @@ describe("S0 top bar from /api/health", () => {
     mockHealth(null);
     renderApp("?role=landlord");
     expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the Roomr server.");
+  });
+
+  it("says the server answered with an error when it is running but fails", async () => {
+    mockHealth(LIVE, 500);
+    renderApp("?role=landlord");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong on our side (status 500).");
+    expect(alert).not.toHaveTextContent("Can't reach");
   });
 
   it("offers the four windows when the URL names no role", () => {

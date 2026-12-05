@@ -8,7 +8,8 @@ export const NO_SCENARIO = "No scenario is loaded yet, or one is loading right n
 interface Props {
   role: Role | null;
   data: TopBarData | undefined;
-  error: boolean;
+  /** Set when /api/health failed: `status` is null when the server couldn't be reached at all. */
+  error: { status: number | null } | null;
 }
 
 /** The slim bar on every window (web/CLAUDE.md sections 5.2 and 6.1): the Roomr wordmark, the
@@ -22,7 +23,9 @@ export function TopBar({ role, data, error }: Props) {
       </div>
       {error ? (
         <p className="topbar__error" role="alert">
-          Can&apos;t reach the Roomr server. Check that it is running, then reload the window.
+          {error.status === null
+            ? "Can't reach the Roomr server. Check that it is running, then reload the window."
+            : `Something went wrong on our side (status ${error.status}). Try again, or reload the window.`}
         </p>
       ) : !data ? (
         <p className="topbar__notice">Loading…</p>

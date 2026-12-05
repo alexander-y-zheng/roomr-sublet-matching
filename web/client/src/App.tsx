@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "./api/client";
+import { api, ApiError } from "./api/client";
 import { TopBar } from "./design/TopBar";
 import { ROLE_LABELS, ROLES, roleFromSearch } from "./role";
 import "./App.css";
@@ -10,7 +10,11 @@ export function App() {
 
   return (
     <div className="app">
-      <TopBar role={role} data={health.data} error={health.isError} />
+      <TopBar
+        role={role}
+        data={health.data}
+        error={health.isError ? { status: health.error instanceof ApiError ? health.error.status : null } : null}
+      />
       <main className="app__main">
         <section className="app__card">
           {role ? (

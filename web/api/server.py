@@ -80,6 +80,10 @@ def create_app(client_dist: Path = CLIENT_DIST) -> FastAPI:
         if not index.is_file():
             return HTMLResponse(NO_CLIENT_PAGE, status_code=503)
         if path:
+            # Reject odd paths before resolving: a backslash, drive colon or `..` never names a
+            # built file, and resolving a UNC path on Windows could start a network lookup.
+            if "\\" in path or ":" in path or ".." in path.split("/") or path.startswith("/"):
+                raise HTTPException(status_code=404, detail="File not found")
             candidate = (root / path).resolve()
             if candidate.is_relative_to(root) and candidate.is_file():
                 return FileResponse(candidate)

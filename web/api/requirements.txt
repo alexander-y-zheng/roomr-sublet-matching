@@ -8,3 +8,8 @@ httpx==0.29.0             # FastAPI TestClient in web/api/tests
 # Installed with fastapi; pinned so a teammate's fresh install matches the tested versions.
 starlette==1.10.0
 pydantic==2.14.4
+pydantic_core==2.50.5
+opentelemetry-api==1.46.1  # fastapi imports opentelemetry._logs, deprecated in 1.46
+anyio==4.16.0
+h11==0.16.0
+click==8.5.1

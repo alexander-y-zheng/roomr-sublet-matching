@@ -62,6 +62,15 @@ def test_S0_never_serves_files_outside_dist(client):
         assert "outside dist" not in r.text
 
 
+def test_S0_odd_paths_are_refused_before_resolving(client):
+    """Backslashes, drive colons, UNC and `..` paths are a 404 without touching the filesystem."""
+    for path in ("/%5C%5Chost%5Cshare%5Cx", "/C:/Windows/win.ini", "/assets%5C..%5Csecret.txt",
+                 "/..%2Fsecret.txt", "/%2e%2e/secret.txt"):
+        r = client.get(path)
+        assert r.status_code == 404, path
+        assert "outside dist" not in r.text
+
+
 def test_S0_unknown_api_route_is_404_not_the_client(client):
     r = client.get("/api/nope")
     assert r.status_code == 404
