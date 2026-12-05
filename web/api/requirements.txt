@@ -1,0 +1,7 @@
+# API-only dependencies for the React refactor (web/CLAUDE.md section 4.4), installed into
+# demo/.venv on top of demo/requirements.txt. Pinned on first install (2026-12-04, Python 3.13).
+#   demo\.venv\Scripts\python -m pip install -r web\api\requirements.txt
+fastapi==0.165.1          # routes, OpenAPI schema for the generated TypeScript types
+uvicorn==0.55.0           # the server (one worker, 127.0.0.1 only)
+python-multipart==0.0.34  # ownership-document and lease uploads (S2)
+httpx==0.29.0             # FastAPI TestClient in web/api/tests
