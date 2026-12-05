@@ -48,11 +48,24 @@ function Write-Step([string]$Text) {
 }
 
 function Get-Sections {
+    # Until S0 merges, main has no web/PROGRESS.md: read the board from the S0 branch instead.
+    if (Test-Path $ProgressFile) {
+        $lines = Get-Content $ProgressFile -Encoding UTF8
+    } else {
+        $s0 = git branch --list "web/s0-*" | Select-Object -First 1
+        if (-not $s0) { $s0 = git branch -r --list "origin/web/s0-*" | Select-Object -First 1 }
+        $lines = @()
+        if ($s0) { $lines = git show ("{0}:web/PROGRESS.md" -f $s0.Trim().TrimStart('*').Trim()) }
+    }
     $rows = @()
-    foreach ($line in Get-Content $ProgressFile -Encoding UTF8) {
+    foreach ($line in $lines) {
         if ($line -match '^\|\s*(S\d+)\s*\|\s*(\d)\s*\|\s*([^|]+?)\s*\|\s*(\w+)\s*\|') {
             $rows += [pscustomobject]@{ Id = $Matches[1]; Tier = [int]$Matches[2]; Title = $Matches[3]; Status = $Matches[4] }
         }
+    }
+    if ($rows.Count -eq 0) {
+        Write-Step "Could not read any sections from web/PROGRESS.md (on main or the S0 branch). Stopping."
+        exit 1
     }
     return $rows
 }
@@ -65,6 +78,11 @@ function Sync-Main {
         Write-Step "Working tree has uncommitted changes; leaving them for the agent to resume."
         return
     }
+    git fetch -q origin 2>$null | Out-Null
+    # Until S0 (which adds web/ and its .gitignore entries) is merged, stay on the S0 branch:
+    # switching to main would strand web/'s ignored build files as untracked noise.
+    git cat-file -e origin/main:web/PROGRESS.md 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
     git checkout main 2>$null | Out-Null
     git pull --ff-only 2>$null | Out-Null
 }
