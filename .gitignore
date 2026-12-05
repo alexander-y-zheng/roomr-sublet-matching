@@ -57,3 +57,10 @@ demo/ml/data/
 
 # Streamlit secrets (config.toml theme IS committed)
 demo/.streamlit/secrets.toml
+
+# --- React refactor (web/CLAUDE.md section 2) ---
+web/logs/
+web/api/uploads/
+web/client/node_modules/
+web/client/test-results/
+web/client/playwright-report/

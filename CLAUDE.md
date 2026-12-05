@@ -1,5 +1,10 @@
 # CLAUDE.md: VGP Sublet Matching Demo
 
+> **React refactor (December 2026).** Work under `web/` follows `web/CLAUDE.md`. For that work
+> only, it overrides sections 3 (no custom JavaScript), 5 (dependencies), 14 (the Streamlit UI),
+> 18 (stop for review), 19 (ask first), 20 (trace file) and 22 (product name: Roomr). Everything
+> else here still applies. The Streamlit app in `demo/` stays as the demo-day backup.
+
 This file is the build spec for the demo app in `demo/`. Read it in full before writing code.
 It summarizes the team's spec sheet (`VGP_Spec_Sheet_Template_v2.docx`). When this file and
 the spec sheet disagree, follow this file and tell the team which spec section needs updating.
