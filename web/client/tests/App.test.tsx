@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import type { TopBar } from "../src/api/client";
+import type { Health, TopBar } from "../src/api/client";
 import { NO_SCENARIO } from "../src/design/TopBar";
 
 const LIVE: TopBar = {
@@ -26,7 +26,11 @@ function renderApp(search: string) {
   );
 }
 
-function mockHealth(body: TopBar | null, status = 200) {
+function health(top: TopBar): Health {
+  return { ok: true, message: "Ready.", next_step: "", models_problem: null, top };
+}
+
+function mockHealth(body: Health | null, status = 200) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
     if (body === null) throw new TypeError("Failed to fetch");
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -37,7 +41,7 @@ describe("S0 top bar from /api/health", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
   it("shows the scenario, demo clock and ranking mode", async () => {
-    const fetchMock = mockHealth(LIVE);
+    const fetchMock = mockHealth(health(LIVE));
     renderApp("?role=admin");
     const status = await screen.findByLabelText("Demo status");
     expect(within(status).getByText("LIVE")).toBeInTheDocument();
@@ -49,7 +53,7 @@ describe("S0 top bar from /api/health", () => {
   });
 
   it("says no scenario is loaded while none is recorded", async () => {
-    mockHealth({ ...LIVE, scenario: null });
+    mockHealth(health({ ...LIVE, scenario: null }));
     renderApp("?role=subletter");
     expect(await screen.findByText(NO_SCENARIO)).toBeInTheDocument();
     expect(screen.queryByLabelText("Demo status")).not.toBeInTheDocument();
@@ -62,15 +66,30 @@ describe("S0 top bar from /api/health", () => {
   });
 
   it("says the server answered with an error when it is running but fails", async () => {
-    mockHealth(LIVE, 500);
+    mockHealth(health(LIVE), 500);
     renderApp("?role=landlord");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Something went wrong on our side (status 500).");
     expect(alert).not.toHaveTextContent("Can't reach");
   });
 
+  it("S1 shows an unusable database with the command that rebuilds it", async () => {
+    mockHealth({
+      ok: false,
+      message: "This database was built by an older version of the app.",
+      next_step: "Rebuild it: python -m seed.reset --scenario LIVE",
+      models_problem: null,
+      top: null,
+    });
+    renderApp("?role=sublessor");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This database was built by an older version of the app.");
+    expect(alert).toHaveTextContent("Rebuild it: python -m seed.reset --scenario LIVE");
+    expect(screen.queryByLabelText("Demo status")).not.toBeInTheDocument();
+  });
+
   it("offers the four windows when the URL names no role", () => {
-    mockHealth(LIVE);
+    mockHealth(health(LIVE));
     renderApp("");
     for (const name of ["Subletter", "Sublessor", "Landlord", "Demo Control"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();

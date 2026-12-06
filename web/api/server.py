@@ -1,8 +1,13 @@
 """FastAPI app for the Roomr React client (web/CLAUDE.md section 4.1).
 
-Routes only read through `core/queries.py` and write through `core/services.py` (root CLAUDE.md
-section 19). The server also serves the built client (`web/client/dist/`) at `/`, with an SPA
-fallback so `/?role=...` and any client path load `index.html`.
+Routes only read through `core/queries.py` (and the pure deck reads in `core/matching.py`, as the
+Streamlit views do) and write through `core/services.py`, one service per POST (root CLAUDE.md
+section 19). Every POST answers `{ok, message, next_step, data}` with HTTP 200, a refusal
+included (R-UX-01); 4xx is only for a malformed request or an id that names nothing; a Python
+exception becomes a 500 with the same shape and a plain message, never a bare error.
+
+The server also serves the built client (`web/client/dist/`) at `/`, with an SPA fallback so
+`/?role=...` and any client path load `index.html`.
 
 `demo/` must be on `sys.path` (the core imports as top-level `core`, `seed`, `ml`): `run.py` does
 that for the server, and `web/api/pytest.ini` does it for the tests.
@@ -13,11 +18,17 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from core import db, matching, queries, services
-from schemas import TopBarOut
+from core import db, matching, services
+from live import HEARTBEAT_SECONDS, Broadcaster
+from live import router as live_router
+from routes import admin, landlord, matches, session, sublessor, subletter
+from routes.common import ApiNotFound
+from schemas import ErrorOut
 
 log = logging.getLogger("roomr.api")
 
@@ -28,6 +39,9 @@ NO_CLIENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><
 <body style="font-family: system-ui, sans-serif; background: #FBF6EF; color: #2B2320; padding: 2rem">
 <h1>Roomr</h1><p>The client isn't built yet. From <code>web/client</code>, run
 <code>npm run build</code>, then reload this page.</p></body></html>"""
+
+SERVER_ERROR = ("Something went wrong on our side.", "Try again, or reload the window.")
+MALFORMED = ("The request was malformed.", "Reload the window and try again.")
 
 
 def startup() -> None:
@@ -47,23 +61,52 @@ def startup() -> None:
         log.exception("Model preload failed; ranking falls back to the rule score.")
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    startup()
-    yield
+def _error(status: int, message: str, next_step: str = "", detail: object = None) -> JSONResponse:
+    return JSONResponse(ErrorOut(message=message, next_step=next_step, detail=detail).model_dump(mode="json"),
+                        status_code=status)
 
 
-def create_app(client_dist: Path = CLIENT_DIST) -> FastAPI:
+def add_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(ApiNotFound)
+    async def not_found(_request: Request, exc: ApiNotFound) -> JSONResponse:
+        return _error(404, exc.message, exc.next_step)
+
+    @app.exception_handler(RequestValidationError)
+    async def malformed(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        detail = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()]
+        return _error(422, *MALFORMED, detail=detail)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        message = exc.detail if isinstance(exc.detail, str) else "That request can't be answered."
+        return _error(exc.status_code, message, "Check the address, or reload the window.")
+
+    @app.exception_handler(Exception)
+    async def server_error(request: Request, exc: Exception) -> JSONResponse:
+        log.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+        return _error(500, *SERVER_ERROR)
+
+
+def create_app(client_dist: Path = CLIENT_DIST, *, heartbeat_seconds: float = HEARTBEAT_SECONDS) -> FastAPI:
+    broadcaster = Broadcaster()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        startup()
+        yield
+        await broadcaster.stop()
+
     # No /docs or /redoc: FastAPI's pages load scripts and fonts from CDNs, and the demo runs
     # offline (root section 3). /openapi.json stays for `npm run gen:types`. Telemetry is off so
     # no environment variable can make the server export anything (no network calls at runtime).
-    app = FastAPI(title="Roomr demo API", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None,
+    app = FastAPI(title="Roomr demo API", version="0.2.0", lifespan=lifespan, docs_url=None, redoc_url=None,
                   telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False})
-
-    @app.get("/api/health", response_model=TopBarOut, tags=["session"])
-    def health() -> TopBarOut:
-        """The top bar every window shows (section 6.1): scenario, demo clock, ranking mode."""
-        return TopBarOut.from_core(queries.top_bar())
+    app.state.broadcaster = broadcaster
+    app.state.heartbeat_seconds = heartbeat_seconds
+    add_error_handlers(app)
+    for router in (session.router, live_router, subletter.router, sublessor.router, matches.router,
+                   landlord.router, admin.router):
+        app.include_router(router)
 
     @app.get("/api/{rest:path}", include_in_schema=False)
     def api_not_found(rest: str) -> None:

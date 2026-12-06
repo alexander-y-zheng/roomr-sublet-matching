@@ -51,7 +51,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from server import app
 
-    uvicorn.run(app, host=HOST, port=args.port, workers=1, log_level="info")
+    # One worker (services take SQLite's write lock); open live streams get 2 s to close on Ctrl+C.
+    uvicorn.run(app, host=HOST, port=args.port, workers=1, log_level="info", timeout_graceful_shutdown=2)
     return 0
 
 
