@@ -5,7 +5,7 @@ import { Badge } from "../../design/Badge";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
 import { formatDate, plural } from "../../format";
-import { CHART } from "./charts";
+import { CHART, useChartScale } from "./charts";
 
 function RowsTable({ rows, caption }: { rows: DashboardRow[]; caption: string }) {
   return (
@@ -47,16 +47,17 @@ function RowsTable({ rows, caption }: { rows: DashboardRow[]; caption: string })
 
 /** The funnel as horizontal bars: the preset's setup and this run stacked, one bar per step. */
 function FunnelChart({ rows }: { rows: DashboardRow[] }) {
+  const scale = useChartScale();
   const data = rows.map((r) => ({ label: r.label, "Preset setup": r.setup, "This run": r.run }));
   return (
     <figure className="chart chart--funnel" aria-label="Funnel chart">
-      <ResponsiveContainer width="100%" height={rows.length * 34 + 56}>
+      <ResponsiveContainer width="100%" height={rows.length * scale.px(34) + scale.px(56)}>
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }} barCategoryGap={6}>
           <CartesianGrid horizontal={false} stroke={CHART.grid} />
-          <XAxis type="number" allowDecimals={false} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
-          <YAxis type="category" dataKey="label" width={190} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
+          <XAxis type="number" allowDecimals={false} tick={{ fill: CHART.axis, fontSize: scale.font }} stroke={CHART.grid} />
+          <YAxis type="category" dataKey="label" width={scale.px(190)} tick={{ fill: CHART.axis, fontSize: scale.font }} stroke={CHART.grid} />
           <Tooltip cursor={{ fill: "rgba(43,35,32,0.05)" }} />
-          <Legend wrapperStyle={{ fontSize: 14 }} />
+          <Legend wrapperStyle={{ fontSize: scale.font }} />
           <Bar dataKey="Preset setup" stackId="n" fill={CHART.setup} stroke="#fff" strokeWidth={2} isAnimationActive={false} />
           <Bar dataKey="This run" stackId="n" fill={CHART.run} stroke="#fff" strokeWidth={2} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>

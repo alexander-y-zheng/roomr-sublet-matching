@@ -87,7 +87,8 @@ export function StaffReview({ items, actor }: { items: StaffItem[]; actor: numbe
       {open.length === 0 ? (
         <Card>
           <EmptyState title="Nothing to review" icon={<ShieldCheck />}>
-            Flagged listings, chat messages, like notes and ownership reviews appear here within about 2 seconds.
+            All clear. Flagged listings, chat messages, like notes and ownership reviews appear here within about 2
+            seconds.
           </EmptyState>
         </Card>
       ) : (

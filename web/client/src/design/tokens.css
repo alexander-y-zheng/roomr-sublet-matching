@@ -16,8 +16,9 @@
 
   /* Text on a coral fill: ink passes WCAG AA (about 5.2:1); white does not (about 2.9:1). */
   --on-coral: var(--ink);
-  /* Hover on a coral button: lighter, so ink text keeps its contrast (white on terracotta is 4.46:1). */
-  --coral-hover: #ee8a74;
+  /* Hover on a coral button: a shade darker, so it reads as "ready" rather than faded or disabled
+     (S9; the lighter shade looked disabled after a click), and ink text keeps AA (4.75:1). */
+  --coral-hover: #e46a50;
   /* Body links: terracotta is only 4.2:1 on --bg, so links use a darker shade (5.5:1 on --bg,
      5.0:1 on --surface-2). Terracotta stays for large text such as the wordmark. */
   --link: #a9452f;
@@ -35,6 +36,10 @@
   --sky-tint: #e1ecf6;
   /* Text on a brick fill (the danger button): white passes (4.8:1). */
   --on-brick: #ffffff;
+
+  /* The keyboard focus ring (S9): sky's darker shade, at least 5:1 against every page and card
+     ground, so it shows from the back row (sky itself is 3.0:1 on --surface-2). */
+  --focus: #36668f;
 
   --radius-card: 24px;
   --radius-pill: 999px;
@@ -82,8 +87,32 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* "Skip to main content" (S9): the first stop for the Tab key, shown only while focused. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 650;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+}
+
+main:focus {
+  outline: none; /* the skip link's target; focus moves on to its first control with Tab */
 }
 
 @media (prefers-reduced-motion: reduce) {

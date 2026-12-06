@@ -63,6 +63,13 @@ describe("S4 design tokens (web/CLAUDE.md 5.1)", () => {
     });
   }
 
+  // The focus ring (S9) is a non-text indicator: at least 3:1 against every ground it sits on.
+  for (const bg of ["bg", "surface", "surface-2"]) {
+    it(`--focus on --${bg} is at least 3:1 (focus ring)`, () => {
+      expect(contrast(v("focus"), v(bg))).toBeGreaterThanOrEqual(3);
+    });
+  }
+
   it("white fails on coral, which is why the coral button text is ink", () => {
     expect(contrast("#ffffff", v("coral"))).toBeLessThan(4.5);
   });

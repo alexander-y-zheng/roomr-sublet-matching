@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Send, TrainFront } from "lucide-react";
+import { CalendarDays, MapPin, Send, TrainFront } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError, keys, type ApiResult, type ExternalMatch } from "../../api/client";
 import { Badge, RealFactsBadge, SourceBadge, UnverifiedExternalBadge } from "../../design/Badge";
@@ -154,8 +154,10 @@ export function AroundBoston({ userId }: { userId: number }) {
         join.
       </p>
       {data.entries.length === 0 ? (
-        <EmptyState title="Nothing elsewhere fits yet">
-          {data.has_request ? "No room found elsewhere fits your dates and budget." : "Tell us your dates and budget first."}
+        <EmptyState title="Nothing elsewhere fits yet" icon={<MapPin />}>
+          {data.has_request
+            ? "No room found elsewhere fits your dates and budget right now. A wider budget finds more."
+            : "Tell us your dates and budget first, and we'll look around Boston for you."}
         </EmptyState>
       ) : (
         <div className="around__list">

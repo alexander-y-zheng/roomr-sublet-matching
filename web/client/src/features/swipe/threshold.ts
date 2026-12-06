@@ -47,6 +47,14 @@ export function rankMoves(before: readonly number[], after: readonly number[], s
   return moves;
 }
 
+/** Cards new to the deck since the last read (S9: a room that just went live, a profile that just
+ * signed up), so Up next can mark them "New". Nothing is new on the first read. */
+export function arrivals(before: readonly number[] | null, after: readonly number[]): Set<number> {
+  if (before === null) return new Set();
+  const was = new Set(before);
+  return new Set(after.filter((id) => !was.has(id)));
+}
+
 /** The photo a deck card opens on (S11): its `photo_start`, or the next photo when that one is the
  * photo the card just swiped opened on, so two cards in a row never look alike. */
 export function openingPhoto(srcs: readonly string[], start: number, lastShown: string | null): number {

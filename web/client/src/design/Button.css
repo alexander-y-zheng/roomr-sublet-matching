@@ -73,9 +73,6 @@
   color: var(--on-coral);
 }
 
-.btn--primary:hover:not(:disabled) {
-  background: var(--coral-hover);
-}
 
 .btn--secondary {
   background: var(--surface);
@@ -83,24 +80,32 @@
   color: var(--ink);
 }
 
-.btn--secondary:hover:not(:disabled) {
-  background: var(--surface-2);
-}
 
 .btn--ghost {
   background: transparent;
   color: var(--ink);
 }
 
-.btn--ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-}
 
 .btn--danger {
   background: var(--brick);
   color: var(--on-brick);
 }
 
-.btn--danger:hover:not(:disabled) {
-  background: var(--brick-ink);
+/* Hover only where there is a hovering pointer, so a tap on a touch screen never leaves a button
+   looking different afterwards (S9). The coral hover is a shade darker and lifted. */
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) {
+    background: var(--coral-hover);
+    box-shadow: 0 4px 12px rgba(196, 85, 59, 0.3);
+  }
+
+  .btn--secondary:hover:not(:disabled),
+  .btn--ghost:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+
+  .btn--danger:hover:not(:disabled) {
+    background: var(--brick-ink);
+  }
 }

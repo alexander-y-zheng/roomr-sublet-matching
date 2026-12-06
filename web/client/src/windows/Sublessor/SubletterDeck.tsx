@@ -13,8 +13,9 @@ import { SubletterCard } from "../../features/people/SubletterCard";
 import { DragCard, failure, type Motion } from "../../features/swipe/DragCard";
 import { MATCH_KIND } from "../../features/swipe/SwipeDeck";
 import { SwipeButtons, type PassReason } from "../../features/swipe/SwipeButtons";
-import { rankMoves, type SwipeDirection } from "../../features/swipe/threshold";
-import { UpNext } from "../../features/swipe/UpNext";
+import { arrivals, rankMoves, type SwipeDirection } from "../../features/swipe/threshold";
+import { UpNext, UpNextStrip } from "../../features/swipe/UpNext";
+import { useSwipeAnnouncer } from "../../features/swipe/announce";
 import "../../features/swipe/SwipeDeck.css";
 
 const MOVES_SHOWN_MS = 3000; // how long ▲ / ▼ stay on a moved Up next row
@@ -55,6 +56,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
   const [refusal, setRefusal] = useState<{ message: string; next_step: string } | null>(null);
   const [order, setOrder] = useState<{ ids: number[]; at: number } | null>(null);
   const [moves, setMoves] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set());
 
   const data = deck.data;
   const cards = (data?.cards ?? []).filter((c) => !gone.has(c.user_id));
@@ -73,15 +75,24 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
     if (order) {
       const moved = rankMoves(order.ids, ids, gone);
       if (moved.size > 0) setMoves(moved);
+      const added = arrivals(order.ids, ids);
+      if (added.size > 0) setFresh(added);
     }
     setOrder({ ids, at: deck.dataUpdatedAt });
   }
+  // A scenario load drops the cached deck: the next read starts a new order, so nothing in it is "New".
+  if (!data && order) setOrder(null);
 
   useEffect(() => {
     if (moves.size === 0) return;
     const timer = window.setTimeout(() => setMoves(new Map()), MOVES_SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [moves]);
+  useEffect(() => {
+    if (fresh.size === 0) return;
+    const timer = window.setTimeout(() => setFresh(new Set()), MOVES_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [fresh]);
 
   // Keep today's top pick fixed for the demo day (root 11.4: per household; S1: the client posts it).
   const posted = useRef<string | null>(null);
@@ -102,6 +113,13 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
       .catch(forget);
   }, [data, listingId, deck.dataUpdatedAt]);
 
+  const speech = useSwipeAnnouncer(
+    top?.user_id ?? null,
+    waiting,
+    top ? `${top.first_name}${top.school ? `, ${top.school}` : ""}, ${top.match_pct}% match` : null,
+    "No more subletters in your deck right now.",
+  );
+
   const commit = async (dir: SwipeDirection, reason: string | null = null) => {
     if (!top || busy) return;
     const card = top;
@@ -116,6 +134,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
     if (liked) holdBack(MATCH_KIND);
     const restore = (why: { message: string; next_step: string }) => {
       if (liked) releaseHoldBack(MATCH_KIND);
+      speech.cancel();
       setMotionState({ dir, back: true, reduce });
       setGone((g) => {
         const next = new Set(g);
@@ -139,6 +158,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
         return;
       }
       const matchId = typeof result.data?.match_id === "number" ? result.data.match_id : null;
+      speech.said(`${liked ? "Liked" : "Passed on"} ${card.first_name}.${result.data?.matched ? ` It's a match with ${card.first_name}!` : ""}`);
       if (result.data?.matched && matchId !== null) {
         holdBack(MATCH_KIND); // the overlay is the news here; the bell still lists it
         onMatch({ matchId, other: card.first_name, place });
@@ -183,6 +203,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
   if (!data) return <p aria-busy="true">Loading your deck…</p>;
 
   const rest = cards.filter((c) => c.user_id !== top?.user_id);
+  const queue = rest.map((c) => ({ id: c.user_id, title: c.first_name, detail: c.school ?? "", spoken: c.school ?? "school not given", pct: c.match_pct }));
   return (
     <div className="deck">
       <p className="deck__count">
@@ -190,11 +211,12 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
       </p>
       {top === null && !waiting ? (
         <EmptyState title="No subletters to swipe right now" icon={<Users />}>
-          {data.empty_message ?? "New profiles show up here as students sign up and fit your room's dates."}
+          {data.empty_message ?? "You've seen everyone for now. New profiles show up here as students sign up and fit your room's dates."}
         </EmptyState>
       ) : (
         <div className="split">
           <div className="deck__main">
+            <UpNextStrip items={queue} moves={moves} arrivals={fresh} />
             <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
               <AnimatePresence initial={false} custom={motionState}>
                 {top && (
@@ -225,8 +247,9 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
           </div>
           <UpNext
             stacked
-            items={rest.map((c) => ({ id: c.user_id, title: c.first_name, detail: c.school ?? "", spoken: c.school ?? "school not given", pct: c.match_pct }))}
+            items={queue}
             moves={moves}
+            arrivals={fresh}
             emptyText="No more subletters after this one."
           />
         </div>

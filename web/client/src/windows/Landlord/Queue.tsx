@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, Check, Clock3, FileText, Quote, UserCheck, X } from "lucide-react";
+import { CalendarDays, Check, ClipboardCheck, Clock3, FileText, Quote, UserCheck, X } from "lucide-react";
 import { useId, useState } from "react";
 import { api, ApiError, keys, type ApiResult, type QueueItem as Item, type TrustChain as Chain } from "../../api/client";
 import { Avatar } from "../../design/Avatar";
@@ -266,9 +266,9 @@ export function Queue({ items, landlordUserId, reasons, verified }: Props) {
         Approval queue ({items.length})
       </h2>
       {items.length === 0 ? (
-        <EmptyState title="No requests waiting">
+        <EmptyState title="No requests waiting" icon={<ClipboardCheck />}>
           {verified
-            ? "New listings and subletters to approve appear here within about 2 seconds."
+            ? "You're all caught up. New listings and subletters to approve appear here within about 2 seconds."
             : "Listings under this account come here once ownership is verified."}
         </EmptyState>
       ) : (
