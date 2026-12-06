@@ -23,10 +23,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from core import db, matching, services
+from core import aggregation, db, matching, services
 from live import HEARTBEAT_SECONDS, Broadcaster
 from live import router as live_router
-from routes import admin, landlord, matches, session, sublessor, subletter
+from routes import admin, landlord, market, matches, session, sublessor, subletter
 from routes.common import ApiNotFound
 from schemas import ErrorOut, ResultOut
 
@@ -59,6 +59,10 @@ def startup() -> None:
             log.warning("Models: %s", models.problem)
     except Exception:  # noqa: BLE001 - a failed preload must not stop the server (R-ML-01)
         log.exception("Model preload failed; ranking falls back to the rule score.")
+    try:
+        aggregation.all_entries()  # Around Boston's rooms and price checks: about 1 s, once per process
+    except Exception:  # noqa: BLE001 - without the snapshot or pool, the market routes answer 404
+        log.warning("Around Boston is unavailable: the frozen snapshot or the generated pool is missing.")
 
 
 class RefuseWritesWhileLoading:
@@ -124,7 +128,7 @@ def create_app(client_dist: Path = CLIENT_DIST, *, heartbeat_seconds: float = HE
     app.add_middleware(RefuseWritesWhileLoading)
     add_error_handlers(app)
     for router in (session.router, live_router, subletter.router, sublessor.router, matches.router,
-                   landlord.router, admin.router):
+                   landlord.router, admin.router, market.router):
         app.include_router(router)
 
     @app.get("/api/{rest:path}", include_in_schema=False)
