@@ -36,7 +36,7 @@ function CurveChart({ card }: { card: ModelCardData }) {
   return (
     <figure className="chart" aria-label="Learning curve chart: precision@5 of subletter likes after k swipes of history">
       <ResponsiveContainer width="100%" height={scale.px(300)}>
-        <LineChart data={rows} margin={{ top: 8, right: 20, bottom: 20, left: 0 }}>
+        <LineChart data={rows} margin={{ top: 8, right: 20, bottom: 20, left: scale.px(48) - 48 }}>
           <CartesianGrid vertical={false} stroke={CHART.grid} />
           <XAxis
             dataKey="k"

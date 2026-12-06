@@ -9,6 +9,9 @@ type Listener = (change: Change) => void;
 // loader.
 const KEPT_ON_RESET = new Set<unknown>(["health", "form-options", "photo-credits", "demo-values", "model-card", "market-coverage", "data-notes"]);
 
+/** How long a live refresh waits for reads already on their way (S9). */
+export const REFRESH_WAIT_MS = 300;
+
 const LiveContext = createContext<Set<Listener> | null>(null);
 
 export function signatureOf(change: Change): string {
@@ -31,6 +34,31 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
   const queryClient = useQueryClient();
   const [listeners] = useState(() => new Set<Listener>());
   useEffect(() => {
+    // A change refreshes every cached read (S9): reads already on their way are not cancelled and
+    // restarted. Often one is this window's own read right after its action (a swipe's deck read):
+    // restarting it held the next card back by a whole read, and a burst of other reads beside it
+    // slowed it down on the one-process server. So the refresh waits until those reads land (at most
+    // REFRESH_WAIT_MS), then refetches everything, them included (they may predate the change).
+    // Changes that arrive while a refresh waits are covered by it.
+    let waiting = false;
+    const refreshSoon = () => {
+      if (waiting) return;
+      const before = queryClient.getQueryCache().findAll({ fetchStatus: "fetching" });
+      const until = Date.now() + REFRESH_WAIT_MS;
+      waiting = true;
+      const tick = () => {
+        const slow = before.some((q) => q.state.fetchStatus === "fetching");
+        if (slow && Date.now() < until) {
+          window.setTimeout(tick, 20);
+          return;
+        }
+        waiting = false;
+        // A read that began after the change arrived already has it, so it is left to finish; a read
+        // from before it that is still out after the wait is restarted, as it may lack the change.
+        void queryClient.invalidateQueries(undefined, { cancelRefetch: slow });
+      };
+      tick();
+    };
     let last: string | null = null;
     let resetGeneration: string | null = null;
     let generation: string | null | undefined; // undefined until the first change
@@ -57,10 +85,11 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
         void queryClient.resetQueries({ predicate: (q) => !KEPT_ON_RESET.has(q.queryKey[0]) });
         void queryClient.invalidateQueries({ predicate: (q) => KEPT_ON_RESET.has(q.queryKey[0]) });
       } else {
-        void queryClient.invalidateQueries();
+        refreshSoon();
       }
     }, deps);
   }, [queryClient, deps, listeners]);
+
   return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;
 }
 

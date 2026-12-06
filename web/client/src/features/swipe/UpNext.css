@@ -173,10 +173,14 @@
   font-weight: 700;
 }
 
+/* One line of whole chips: a chip that doesn't fit wraps onto a second line, which is clipped, so a
+   name is shown in full or not at all (a long single name still ends in an ellipsis). */
 .upstrip__list {
   display: flex;
-  gap: 0.35rem;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
   min-width: 0;
+  max-height: 1.95rem;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -188,6 +192,7 @@
   align-items: center;
   gap: 0.3rem;
   min-width: 0;
+  max-width: 100%;
   flex: 0 1 auto;
   padding: 0.2rem 0.6rem;
   border-radius: var(--radius-pill);

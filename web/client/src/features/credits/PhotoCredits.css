@@ -33,7 +33,7 @@
 }
 
 .credits__item:target {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--focus);
 }
 
 .credits__thumb-wrap {

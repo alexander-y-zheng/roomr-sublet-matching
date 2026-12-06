@@ -19,7 +19,7 @@
 }
 
 .popover:focus-visible {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--focus);
 }
 
 .popover--start {

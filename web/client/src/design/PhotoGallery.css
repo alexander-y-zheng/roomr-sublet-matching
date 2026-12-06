@@ -83,8 +83,10 @@
   right: 0;
 }
 
+/* On a photo the ring sits inside, with a white band under it, so it shows on dark and light photos. */
 .gallery__half:focus-visible {
-  outline-offset: -4px;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 6px var(--surface);
 }
 
 /* Always visible (R-IMG-01): the photo is illustrative, never the room. */

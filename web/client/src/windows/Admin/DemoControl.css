@@ -350,7 +350,7 @@
 }
 
 .toggle input:focus-visible + .toggle__track {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
