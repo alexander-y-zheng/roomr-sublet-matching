@@ -442,6 +442,41 @@ describe("S6 held review (L10, F9)", () => {
     expect(isHeldBack(MATCH_KIND)).toBe(true);
   });
 
+  it("a recorded swipe drops the profile from the cached deck and Likes you and marks the spotlight at once", async () => {
+    fakeApi({ "/api/listings/5/swipes": ok("Liked.", { matched: false }) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const quinn = person(42, { first_name: "Quinn" });
+    client.setQueryData(["spotlight", 5], { card: quinn, rank: 1, of: 2, eligible: true, message: "Ranked #1 of 2", household_liked: null });
+    client.setQueryData(["household-deck", 5], householdDeck([quinn, person(2)]));
+    client.setQueryData(["listing-likes", 5], [quinn]);
+    // Hold the refetches back, so what the window shows next is the cache this panel wrote.
+    const invalidate = vi.spyOn(client, "invalidateQueries").mockResolvedValue();
+    const onDone = vi.fn();
+    render(
+      <QueryClientProvider client={client}>
+        <MotionConfig reducedMotion="always">
+          <ToastProvider>
+            <ReviewPanel
+              reviewing={{ card: quinn, from: "spotlight" }}
+              listingId={5}
+              sublessorId={9}
+              place="Mission Hill"
+              reasons={[]}
+              onDone={onDone}
+              onMatch={vi.fn()}
+            />
+          </ToastProvider>
+        </MotionConfig>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "♥ Like" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(client.getQueryData<{ household_liked: boolean | null }>(["spotlight", 5])?.household_liked).toBe(true);
+    expect(client.getQueryData<Deck>(["household-deck", 5])?.cards.map((c) => c.user_id)).toEqual([2]);
+    expect(client.getQueryData<SubletterCard[]>(["listing-likes", 5])).toEqual([]);
+    invalidate.mockRestore();
+  });
+
   it("F9 a pass makes no match; a refusal keeps the card and says what to do", async () => {
     const sent: Record<string, unknown>[] = [];
     let refuse = true;

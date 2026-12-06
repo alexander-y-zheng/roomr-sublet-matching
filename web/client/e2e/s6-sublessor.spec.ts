@@ -181,6 +181,9 @@ test("L10 A likes first, then the audience likes back from Likes you: the overla
   await spotlight(sublessor).getByRole("button", { name: "Swipe on this profile" }).click();
   await sublessor.getByRole("region", { name: "Reviewing Quinn" }).getByRole("button", { name: "♥ Like" }).click();
   await expect(spotlight(sublessor).getByText("You liked this profile.")).toBeVisible();
+  // The deck below moved past Quinn: a swiped profile is never offered again.
+  await expect(deckCard(sublessor)).toBeVisible();
+  await expect(deckCard(sublessor)).not.toHaveAttribute("data-user-id", String(quinn));
   await expect(sublessor.getByRole("dialog", { name: "It's a match!" })).toHaveCount(0);
   await expect(anyCard(sublessor)).toHaveCount(1); // the deck's card on top, nothing fading
   await sublessor.screenshot({ path: `${SHOTS}/l10b-liked-first-640.png`, fullPage: true });
@@ -246,7 +249,10 @@ test("F7 a roommate rejects: the match is cancelled, Leo is back in his deck and
   await expect(toasts(page).getByText("Priya declined. The match is cancelled.")).toBeVisible();
   // Leo's window follows within 2 s, with no reload, and his Swipe tab has rooms again.
   const at = Date.now();
-  await expect(leoWindow.getByText("The household declined this sublet. Keep swiping: your deck has other rooms.")).toBeVisible({ timeout: 2_000 });
+  // On Leo's deal card (the toast says it too, outside the card).
+  await expect(leoWindow.getByRole("article", { name: /^Deal with Maya/ }).getByText(/The household declined this sublet\. Keep swiping/)).toBeVisible({
+    timeout: 2_000,
+  });
   expect(Date.now() - at).toBeLessThanOrEqual(2_000);
   await leoWindow.getByRole("tab", { name: /Swipe/ }).click();
   await expect(deckCard(leoWindow)).toBeVisible();

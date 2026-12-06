@@ -172,7 +172,7 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
                 place={listing.neighborhood}
                 reasons={reasons}
                 onMatch={onMatch}
-                paused={news !== null || held !== null}
+                paused={news !== null}
               />
             )
           }
@@ -227,7 +227,8 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
 export function SublessorWindow() {
   const session = useSession();
   const health = useQuery({ queryKey: keys.health, queryFn: api.health });
-  const [checks, setChecks] = useState<Record<number, ApiResult>>({});
+  // The last school check per account, keyed by the reset generation too: a scenario load reuses ids.
+  const [checks, setChecks] = useState<Record<string, ApiResult>>({});
   const queryClient = useQueryClient();
   const userId = session?.userId ?? null;
   const user = useQuery({ queryKey: keys.user(userId ?? 0), queryFn: () => api.user(userId ?? 0), enabled: userId !== null });
@@ -236,11 +237,11 @@ export function SublessorWindow() {
 
   const signedUp = useCallback(
     (id: number, check: ApiResult) => {
-      setChecks((c) => ({ ...c, [id]: check }));
+      setChecks((c) => ({ ...c, [`${generation}:${id}`]: check }));
       void queryClient.invalidateQueries({ queryKey: keys.user(id) });
       session?.setPersona(`user:${id}`);
     },
-    [queryClient, session],
+    [queryClient, session, generation],
   );
 
   if (!session) return null;
@@ -258,8 +259,8 @@ export function SublessorWindow() {
         key={`${generation}:${u.id}`}
         user={u}
         retryEmail={(u.persona_key ? demo.data?.retry_email[u.persona_key] : undefined) || u.email}
-        last={checks[u.id] ?? null}
-        onChecked={(result) => setChecks((c) => ({ ...c, [u.id]: result }))}
+        last={checks[`${generation}:${u.id}`] ?? null}
+        onChecked={(result) => setChecks((c) => ({ ...c, [`${generation}:${u.id}`]: result }))}
       />
     );
   } else if (ready) {

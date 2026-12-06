@@ -139,9 +139,13 @@
 }
 
 .deal__hint {
-  flex: 1 1 14rem;
   margin: 0;
   color: var(--ink-muted);
+}
+
+/* Beside a button only: in the agreement's column a 14rem basis would be a 14rem-tall gap. */
+.deal__next .deal__hint {
+  flex: 1 1 14rem;
 }
 
 /* A roommate's simulated answer: the chip, then Approve / Reject while it waits (R-ROOM-01). */

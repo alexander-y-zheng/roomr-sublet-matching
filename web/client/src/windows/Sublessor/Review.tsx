@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { api, ApiError, keys, type ApiResult, type SubletterCard as Card } from "../../api/client";
+import { api, ApiError, keys, type ApiResult, type Spotlight, type SubletterCard as Card, type SubletterDeck } from "../../api/client";
 import { Button } from "../../design/Button";
 import { Refusal } from "../../design/Refusal";
 import { useToast } from "../../design/Toast";
@@ -57,6 +57,15 @@ export function ReviewPanel({ reviewing, listingId, sublessorId, place, reasons,
         setRefusal(result);
         return;
       }
+      // The swipe is recorded: drop this profile from the cached deck and Likes you and mark the
+      // spotlight, so nothing offers it again while the refetch is on its way.
+      queryClient.setQueryData<Spotlight | null>(keys.spotlight(listingId), (s) =>
+        s && s.card?.user_id === card.user_id ? { ...s, household_liked: liked } : s,
+      );
+      queryClient.setQueryData<SubletterDeck>(keys.householdDeck(listingId), (d) =>
+        d ? { ...d, cards: d.cards.filter((c) => c.user_id !== card.user_id) } : d,
+      );
+      queryClient.setQueryData<Card[]>(keys.listingLikes(listingId), (l) => l?.filter((c) => c.user_id !== card.user_id));
       onDone();
       const matchId = typeof result.data?.match_id === "number" ? result.data.match_id : null;
       if (result.data?.matched && matchId !== null) {

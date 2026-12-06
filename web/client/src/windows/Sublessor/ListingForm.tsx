@@ -203,19 +203,20 @@ export function ListingForm({ userId, personaKey, onCreated, onCancel }: Props) 
       void queryClient.invalidateQueries({ queryKey: keys.personas("sublessor") }); // "Acting as" names the room
       if (typeof listingId === "number") {
         // The listing exists, whatever its status (a flagged one waits for staff, a blocked one for
-        // its landlord's verification): its status card says what happens next.
+        // its landlord's verification): its status card says what happens next. Submit stays busy
+        // until the window swaps the form for that card, so a second click can't list it twice.
         push({ title: result.message, body: result.next_step || undefined, tone: result.ok ? "sage" : "amber", kind: "result" });
         onCreated(listingId);
-      } else {
-        setRefusal(result);
+        return;
       }
+      setRefusal(result);
+      setBusy(false);
     } catch (error) {
       setRefusal({
         ok: false,
         message: error instanceof ApiError ? error.message : "Something went wrong on our side.",
         next_step: error instanceof ApiError && error.nextStep ? error.nextStep : "Try again, or reload the window.",
       });
-    } finally {
       setBusy(false);
     }
   };

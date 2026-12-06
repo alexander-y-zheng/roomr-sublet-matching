@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { Badge } from "../../design/Badge";
 import { useReduceMotion } from "../../design/motion";
 import "./UpNext.css";
 
@@ -34,9 +35,12 @@ export function UpNext({ items, moves, stacked = false, emptyText = "No more roo
   const reduce = useReduceMotion();
   return (
     <section className="upnext" aria-labelledby="upnext-title">
-      <h2 id="upnext-title" className="upnext__title">
-        Up next
-      </h2>
+      <div className="upnext__head">
+        <h2 id="upnext-title" className="upnext__title">
+          Up next
+        </h2>
+        <Badge tone="neutral">All synthetic</Badge>
+      </div>
       {items.length === 0 ? (
         <p className="upnext__empty">{emptyText}</p>
       ) : (

@@ -5,8 +5,17 @@
   box-shadow: var(--shadow-card);
 }
 
-.upnext__title {
+.upnext__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
   margin: 0 0 0.5rem;
+}
+
+.upnext__title {
+  margin: 0;
   font-size: 1.25rem;
 }
 
