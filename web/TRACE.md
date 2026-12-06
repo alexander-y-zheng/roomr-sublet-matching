@@ -503,3 +503,28 @@ section 11. Each entry is written by the unattended session that built the secti
     B5 may add R-IMG-01.
 - Steering (team writes this):
 - Verification (team writes this):
+
+---
+
+### 2026-12-06 10:00 · S4: Client foundation
+- Prompt (summary): unattended run of section S4 (Client foundation), start mode. Follow
+  `web/CLAUDE.md` section 10 for S4 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Design system (`web/client/src/design/`): tokens (darker text shades of the status colors so
+    every text pair passes WCAG AA, tested from `tokens.css`), `Button`, `Badge` (+ Synthetic,
+    Simulated check, Verified, Unverified · not on Roomr, Real listing, source and status badges),
+    `Chip`, `Card`, `Toast` (provider, stack top-right, 5 s), `Refusal`, `TrustChain` (popover,
+    light-up, pulse), `Timeline`, `EmptyState`, `Tabs` (open tab kept in the URL), `TopBar`
+    (Acting as, bell, Presenter zoom), `PhotoGallery` + `RoomArt`, `Avatar` (initials art),
+    `Footer` (Photo credits) and the notification bell. Each with vitest tests.
+  - Shell: URL state (`role`, `as`, `tab`, `zoom`, `page`), `SessionProvider` (personas, the
+    suggested persona and the marker it follows, R-PRIV-01: private reads for the acting persona
+    only), `LiveProvider` (one stream per browser from S1, cache invalidation, change listeners),
+    notification toasts for the acting persona, the A/B buttons in the sublessor window, the Photo
+    credits page, a minimal scenario loader in the admin window (the S4 e2e needs one; S8 builds
+    the rest of Demo Control), placeholder bodies for the role windows, `MotionConfig` for reduced
+    motion, the 640 px layout.
+  - E2E (`e2e/s4-shell.spec.ts`): four contexts, the admin loads a preset, the other three show
+    the new scenario and persona within 2 s; a pinned persona survives a reload and follows the
+    next load; a notification toast within 2 s; Presenter zoom; screenshots at 640 and 1280 px.
+
