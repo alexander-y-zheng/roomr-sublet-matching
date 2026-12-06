@@ -712,6 +712,8 @@ class AddListingOut(BaseModel):
     landlord_company: str
     neighborhood: str
     rent: int
+    start_date: date
+    end_date: date
 
 
 class DashboardRowOut(Out):

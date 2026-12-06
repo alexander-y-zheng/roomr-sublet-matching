@@ -7,7 +7,7 @@ type Listener = (change: Change) => void;
 // Reads a reset keeps (refetched, not dropped): the top bar, the forms' fixed choices and their demo
 // values hold no persona data, and dropping them would blank every window's bar and Demo Control's
 // loader.
-const KEPT_ON_RESET = new Set<unknown>(["health", "form-options", "photo-credits", "demo-values"]);
+const KEPT_ON_RESET = new Set<unknown>(["health", "form-options", "photo-credits", "demo-values", "model-card", "market-coverage", "data-notes"]);
 
 const LiveContext = createContext<Set<Listener> | null>(null);
 

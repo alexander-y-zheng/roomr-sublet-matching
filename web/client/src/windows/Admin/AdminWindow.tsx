@@ -4,12 +4,20 @@ import { api, ApiError, keys, type ApiResult } from "../../api/client";
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
+import { Tabs } from "../../design/Tabs";
 import { useToast } from "../../design/Toast";
 import { useSession } from "../../session/SessionProvider";
+import { DashboardTab } from "./Dashboard";
+import { DemoClock } from "./DemoClock";
+import { LiveControls } from "./LiveControls";
+import { ModelCardTab } from "./ModelCard";
+import { StaffReview } from "./StaffReview";
+import { AddListing, Switches } from "./Switches";
 import "./AdminWindow.css";
+import "./DemoControl.css";
 
-/** **Load scenario** → **Yes, erase and load** (web/CLAUDE.md 6.5, root 14.5). S4 builds the loader
- * because its end-to-end test loads a preset from this window; the rest of Demo Control is S8. */
+/** **Load scenario** → **Yes, erase and load** (web/CLAUDE.md 6.5, root 14.5): a select with each
+ * preset's description, then a confirm step, because a load erases the database. */
 export function ScenarioLoader() {
   const session = useSession();
   const { push } = useToast();
@@ -43,8 +51,10 @@ export function ScenarioLoader() {
   });
 
   return (
-    <Card className="loader" aria-labelledby="loader-title">
-      <h2 id="loader-title">Scenario loader</h2>
+    <Card className="loader admin__card" aria-labelledby="loader-title">
+      <h2 id="loader-title" className="admin__heading">
+        Scenario loader
+      </h2>
       <label className="loader__field">
         <span>Scenario</span>
         <select
@@ -87,16 +97,71 @@ export function ScenarioLoader() {
   );
 }
 
-export function AdminWindow({ scenarioReady }: { scenarioReady: boolean }) {
+function DemoControl({ actor }: { actor: number | null }) {
+  const health = useQuery({ queryKey: keys.health, queryFn: api.health });
+  const top = health.data?.top;
   return (
-    <div className="admin">
+    <div className="admin admin--control">
       <ScenarioLoader />
-      {scenarioReady && (
-        <Card>
-          <h2>More controls</h2>
-          <p>Live controls, the demo clock, switches, staff review, the dashboard and the model card are being rebuilt in React.</p>
-        </Card>
+      {top && (
+        <>
+          <LiveControls key={`live:${top.generation}`} actor={actor} contrast={top.contrast ?? null} />
+          <DemoClock key={`clock:${top.generation}`} actor={actor} now={top.now} />
+          <Switches actor={actor} modeLabel={top.mode_label} />
+          <AddListing actor={actor} />
+        </>
       )}
     </div>
+  );
+}
+
+function StaffTab({ actor }: { actor: number | null }) {
+  const queue = useQuery({ queryKey: keys.staffQueue, queryFn: api.staffQueue });
+  if (queue.isError) return <Refusal message="Couldn't load the staff review queue." nextStep="Reload the window." />;
+  if (!queue.data) return <Card aria-busy="true">Loading…</Card>;
+  return <StaffReview items={queue.data} actor={actor} />;
+}
+
+const TABS = [
+  { key: "control", label: "Demo Control" },
+  { key: "review", label: "Staff review" },
+  { key: "dashboard", label: "Dashboard" },
+  { key: "model", label: "Model card" },
+];
+
+/**
+ * The admin window, Demo Control (web/CLAUDE.md 6.5, root 14.5): the scenario loader, live controls
+ * (contrast pair, ranking before/after), the demo clock, the switches and Add listing; the staff
+ * review queue; the dashboard (events only, R-LOG-01) with Market coverage; and the model card. Every
+ * control is one service call acting as the staff persona; what it changes reaches the other
+ * windows through the live stream within about 2 s, and this window follows theirs the same way.
+ */
+export function AdminWindow({ scenarioReady }: { scenarioReady: boolean }) {
+  const session = useSession();
+  const actor = session?.userId ?? null;
+  const queue = useQuery({ queryKey: keys.staffQueue, queryFn: api.staffQueue, enabled: scenarioReady });
+  const open = queue.data?.filter((i) => i.open).length ?? 0;
+  if (!scenarioReady) {
+    return (
+      <div className="admin">
+        <ScenarioLoader />
+      </div>
+    );
+  }
+  const tabs = TABS.map((t) => (t.key === "review" ? { ...t, count: open } : t));
+  return (
+    <Tabs tabs={tabs} label="Admin">
+      {(active) =>
+        active === "review" ? (
+          <StaffTab actor={actor} />
+        ) : active === "dashboard" ? (
+          <DashboardTab />
+        ) : active === "model" ? (
+          <ModelCardTab />
+        ) : (
+          <DemoControl actor={actor} />
+        )
+      }
+    </Tabs>
   );
 }

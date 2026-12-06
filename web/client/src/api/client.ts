@@ -41,6 +41,19 @@ export type LandlordAccount = Schemas["LandlordAccountOut"];
 export type OwnershipDocument = Schemas["OwnershipDocumentOut"];
 export type QueueItem = Schemas["QueueItemOut"];
 export type Unit = Schemas["UnitOut"];
+export type AudienceStatus = Schemas["AudienceStatusOut"];
+export type ContrastSummary = Schemas["ContrastSummaryOut"];
+export type Ranking = Schemas["RankingOut"];
+export type RankRow = Schemas["RankRowOut"];
+export type DealOption = Schemas["DealOptionOut"];
+export type Switches = Schemas["SwitchesOut"];
+export type AddListing = Schemas["AddListingOut"];
+export type StaffItem = Schemas["StaffItemOut"];
+export type Dashboard = Schemas["DashboardOut"];
+export type DashboardRow = Schemas["DashboardRowOut"];
+export type MarketCoverage = Schemas["MarketCoverageOut"];
+export type ModelCard = Schemas["ModelCardOut"];
+export type DataNotes = Schemas["DataNotesOut"];
 export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
@@ -152,6 +165,31 @@ export const api = {
   landlordDecide: (approvalId: number, kind: "listing" | "subletter", landlordUserId: number, approve: boolean, reason: string | null = null) =>
     postJson(`/api/landlord-approvals/${approvalId}/${kind}`, { landlord_user_id: landlordUserId, approve, reason }),
 
+  // Admin window, Demo Control (web/CLAUDE.md 6.5). Every POST acts as the staff persona when the
+  // window has one (`actor`), and is one service call; refusals resolve.
+  audience: () => getJson<AudienceStatus | null>("/api/admin/audience"),
+  contrast: () => getJson<ContrastSummary | null>("/api/admin/contrast"),
+  pickContrast: (subletterId: number, actor: number | null) =>
+    postJson("/api/admin/contrast-pair", { subletter_id: subletterId, actor_id: actor }),
+  ranking: (userId: number) => getJson<Ranking>(`/api/admin/ranking?user_id=${userId}`),
+  clockDeals: () => getJson<DealOption[]>("/api/admin/clock-deals"),
+  advanceClock: (days: number, hours: number, actor: number | null) =>
+    postJson("/api/admin/clock/advance", { days, hours, actor_id: actor }),
+  jumpClock: (matchId: number, to: "move_in" | "move_out", actor: number | null) =>
+    postJson("/api/admin/clock/jump", { match_id: matchId, to, actor_id: actor }),
+  switches: () => getJson<Switches>("/api/admin/switches"),
+  setModelMode: (mode: string, actor: number | null) => postJson("/api/admin/model-mode", { mode, actor_id: actor }),
+  setForceFail: (on: boolean, actor: number | null) => postJson("/api/admin/force-fail", { on, actor_id: actor }),
+  addListingStatus: () => getJson<AddListing>("/api/admin/add-listing"),
+  addListing: (actor: number | null) => postJson("/api/admin/add-listing", { actor_id: actor }),
+  staffQueue: () => getJson<StaffItem[]>("/api/admin/staff-queue"),
+  staffDecide: (itemId: number, action: "clear" | "confirm-fraud" | "approve-ownership" | "reject-ownership", actor: number | null) =>
+    postJson(`/api/staff-items/${itemId}/${action}`, { actor_id: actor }),
+  dashboard: () => getJson<Dashboard>("/api/admin/dashboard"),
+  marketCoverage: () => getJson<MarketCoverage>("/api/market/coverage"),
+  modelCard: () => getJson<ModelCard>("/api/admin/model-card"),
+  dataNotes: () => getJson<DataNotes>("/api/admin/data-notes"),
+
   // Matches and the deal steps both student windows share.
   listing: (id: number) => getJson<Listing>(`/api/listings/${id}`),
   matches: (userId: number) => getJson<Match[]>(`/api/users/${userId}/matches`),
@@ -190,4 +228,15 @@ export const keys = {
   landlordAccount: (userId: number) => ["landlord-account", userId] as const,
   landlordQueue: (userId: number) => ["landlord-queue", userId] as const,
   landlordUnits: (userId: number) => ["landlord-units", userId] as const,
+  audience: ["admin", "audience"] as const,
+  contrast: ["admin", "contrast"] as const,
+  ranking: (userId: number) => ["admin", "ranking", userId] as const,
+  clockDeals: ["admin", "clock-deals"] as const,
+  switches: ["admin", "switches"] as const,
+  addListing: ["admin", "add-listing"] as const,
+  staffQueue: ["admin", "staff-queue"] as const,
+  dashboard: ["admin", "dashboard"] as const,
+  marketCoverage: ["market-coverage"] as const,
+  modelCard: ["model-card"] as const,
+  dataNotes: ["data-notes"] as const,
 };
