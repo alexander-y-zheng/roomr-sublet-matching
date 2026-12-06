@@ -305,11 +305,12 @@ describe("S8 switches and Add listing (F10, F11)", () => {
       },
     });
     wrap(<AddListing actor={5} />);
-    const button = await screen.findByRole("button", { name: "Add listing: Elena's West Medford room ($700, Jan 4 to Jun 26, 2027)" });
+    const button = await screen.findByRole("button", { name: "Add listing" });
+    expect(screen.getByText("Elena's West Medford room · $700 · Jan 4 to Jun 26, 2027")).toBeInTheDocument();
     expect(screen.getByText(/Harbor Gate Rentals approves it, so it goes live and every waitlisted subletter it fits gets an alert/)).toBeInTheDocument();
     await userEvent.click(button);
     expect(await within(toasts()).findByText("Elena's room is live.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Add listing: Elena's/ })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add listing" })).toBeDisabled());
     expect(screen.getByText("Elena's room is already listed. Load a scenario to start over.")).toBeInTheDocument();
   });
 });
@@ -434,7 +435,7 @@ describe("S8 dashboard (L13, R-LOG-01) and Market coverage (R-AGG-01)", () => {
     expect(screen.getByText(/the preset's own setup \(35 events\) and this run \(12 events since the scenario loaded\)/)).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Funnel chart" })).toBeInTheDocument();
     const funnel = screen.getByRole("table", { name: "Funnel" });
-    expect(within(funnel).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Step", "Counts", "Preset setup", "This run", "Total"]);
+    expect(within(funnel).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Step", "Counted in", "Preset setup", "This run", "Total"]);
     expect(within(funnel).getAllByRole("row")).toHaveLength(9);
     const signed = within(funnel).getByRole("row", { name: /^Signed students/ });
     expect(within(signed).getAllByRole("cell").map((c) => c.textContent)).toEqual(["students", "7", "1", "8"]);
@@ -450,7 +451,7 @@ describe("S8 dashboard (L13, R-LOG-01) and Market coverage (R-AGG-01)", () => {
     expect(screen.getByText("17 portal cross-posts and 6 Craigslist reposts")).toBeInTheDocument();
     expect(screen.getByText("Scams caught by the price check")).toBeInTheDocument();
     expect(screen.getByText("21")).toBeInTheDocument();
-    expect(screen.getByText("197 scraped rooms now on Roomr · 222 in Around Boston (unverified)")).toBeInTheDocument();
+    expect(screen.getByText("197 on Roomr (the pool's scraped rooms, reposts merged) · 222 in Around Boston (unverified)")).toBeInTheDocument();
     expect(screen.getByText("2 this run · 0 in the preset's setup")).toBeInTheDocument();
     const sources = screen.getByRole("table", { name: "Sources" });
     expect(within(within(sources).getByRole("row", { name: /^Craigslist Boston/ })).getByText("Live")).toBeInTheDocument();
@@ -515,7 +516,7 @@ describe("S8 model card (L13, root 12.5)", () => {
     expect(within(numbers).getByRole("row", { name: /^CF only 0\.341 ± 0\.040 0\.445 ± 0\.040$/ })).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Top factors: Model A: does the subletter like the room?" })).toHaveTextContent("Commute minutes: 29.6% of split gain");
     expect(await screen.findByText(/20 synthetic rooms/)).toBeInTheDocument();
-    expect(screen.getByText(/66 in Jul 6 to Dec 18, 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/Jan 4 to Jun 26, 2027: 0; Jul 6 to Dec 18, 2027: 66/)).toBeInTheDocument();
     expect(screen.getByText("Synthetic data: the metrics show the models recover the generator's preferences.")).toBeInTheDocument();
   });
 

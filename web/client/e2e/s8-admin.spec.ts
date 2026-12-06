@@ -296,7 +296,8 @@ test("F10 Add listing puts Elena's room live and Taylor gets the waitlist alert 
   const admin = await open(browser, "admin");
   const subletter = await open(browser, "subletter");
   await expect(subletter.getByRole("heading", { name: "No rooms match yet." })).toBeVisible();
-  const add = admin.getByRole("button", { name: /^Add listing: Elena's West Medford room \(\$700, / });
+  const add = admin.getByRole("button", { name: "Add listing", exact: true });
+  await expect(admin.getByText(/^Elena's West Medford room · \$700 · /)).toBeVisible();
   await expect(add).toBeEnabled();
   await add.click();
   const at = Date.now();

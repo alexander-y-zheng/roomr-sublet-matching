@@ -76,10 +76,13 @@ export function AddListing({ actor }: { actor: number | null }) {
       <h2 id="add-title" className="admin__heading">
         Add listing
       </h2>
-      <Button variant="secondary" disabled={s.added} busy={add.busy} onClick={() => add.run(undefined)} className="admin__wide">
-        Add listing: {s.sublessor_name}'s {s.neighborhood} room ({formatMoney(s.rent)}, {formatDateRange(s.start_date, s.end_date)})
+      <p className="admin__line">
+        {s.sublessor_name}'s {s.neighborhood} room · {formatMoney(s.rent)} · {formatDateRange(s.start_date, s.end_date)}
+      </p>
+      <Button variant="secondary" disabled={s.added} busy={add.busy} onClick={() => add.run(undefined)} aria-describedby="add-room">
+        Add listing
       </Button>
-      <p className="admin__caption">
+      <p className="admin__caption" id="add-room">
         {s.added
           ? `${s.sublessor_name}'s room is already listed. Load a scenario to start over.`
           : `${s.sublessor_name} signs up and lists the room, and ${s.landlord_company} approves it, so it goes live and every waitlisted subletter it fits gets an alert (F10).`}

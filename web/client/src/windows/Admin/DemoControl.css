@@ -2,9 +2,17 @@
    tab of its own at full width; it still works at 640 px (5.2). Sizes are in rem, so Presenter zoom
    scales them. */
 
+/* Two independent columns at full width (review round 2): a tall Live controls card never pushes
+   the clock down; below about 62 rem they stack, the loader and live controls first. */
 .admin--control {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   align-items: start;
+}
+
+.admin__column {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
 }
 
 .admin__card {
@@ -59,12 +67,6 @@
   gap: 0.5rem;
 }
 
-.admin__wide {
-  white-space: normal;
-  text-align: left;
-  height: auto;
-}
-
 .admin__field {
   display: flex;
   flex-direction: column;
@@ -113,6 +115,10 @@
 
 .admin__table tbody th {
   font-weight: 600;
+}
+
+.admin__table .nowrap {
+  white-space: nowrap;
 }
 
 .admin__table .num {
@@ -252,8 +258,8 @@
 
 .ranking__move {
   grid-column: 2 / 4;
-  font-size: 0.85rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 750;
 }
 
 .ranking__move--up {

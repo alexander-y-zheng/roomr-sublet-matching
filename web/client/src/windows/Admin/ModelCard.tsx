@@ -92,7 +92,7 @@ function FactorsChart({ title, factors }: { title: string; factors: { label: str
           />
           <YAxis type="category" dataKey="label" width={150} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
           <Tooltip formatter={(v) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : String(v))} cursor={{ fill: "rgba(43,35,32,0.05)" }} />
-          <Bar dataKey="importance" name="Share of split gain" fill={CHART.content} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+          <Bar dataKey="importance" name="Share of split gain" fill={CHART.factors} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
       <ol className="sr-only">
@@ -118,7 +118,7 @@ function Notes({ notes, sha }: { notes: DataNotes; sha: string }) {
           <strong>{notes.synthetic_rooms} synthetic rooms</strong>, added so every live-form answer has rooms to show.
         </li>
         <li>
-          Dates set for the demo, not the poster's own: {total} real rooms ({redated.map(([p, k]) => `${k} in ${p}`).join(", ")}).
+          Dates set for the demo, not the poster's own: {total} real rooms ({redated.map(([p, k]) => `${p}: ${k}`).join("; ")}).
           Almost no scraped room has real dates in fall 2027.
         </li>
         <li>

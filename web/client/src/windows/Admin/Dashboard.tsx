@@ -15,7 +15,7 @@ function RowsTable({ rows, caption }: { rows: DashboardRow[]; caption: string })
         <thead>
           <tr>
             <th scope="col">Step</th>
-            <th scope="col">Counts</th>
+            <th scope="col">Counted in</th>
             <th scope="col" className="num">
               Preset setup
             </th>
@@ -101,7 +101,7 @@ export function MarketCoverageCard({ coverage, invites }: { coverage: MarketCove
         <Metric
           label="Active rooms"
           value={c.active_entries.toLocaleString("en-US")}
-          help={`${c.on_roomr} scraped rooms now on Roomr · ${c.around_boston} in Around Boston (unverified)`}
+          help={`${c.on_roomr} on Roomr (the pool's scraped rooms, reposts merged) · ${c.around_boston} in Around Boston (unverified)`}
         />
         <Metric
           label="Invites sent to posters"
@@ -139,7 +139,7 @@ export function MarketCoverageCard({ coverage, invites }: { coverage: MarketCove
                 <td>{s.status === "live" ? <Badge tone="sage">Live</Badge> : <Badge tone="neutral">Planned</Badge>}</td>
                 <td className="num">{s.rows ?? "—"}</td>
                 <td className="num">{s.active_rows ?? "—"}</td>
-                <td>{s.last_crawl ? formatDate(s.last_crawl) : "—"}</td>
+                <td className="nowrap">{s.last_crawl ? formatDate(s.last_crawl) : "—"}</td>
               </tr>
             ))}
           </tbody>

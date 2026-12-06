@@ -102,14 +102,16 @@ function DemoControl({ actor, ready }: { actor: number | null; ready: boolean })
   const top = health.data?.top;
   return (
     <div className="admin admin--control">
-      <ScenarioLoader />
+      <div className="admin__column">
+        <ScenarioLoader />
+        {ready && top && <LiveControls key={`live:${top.generation}`} actor={actor} contrast={top.contrast ?? null} />}
+      </div>
       {ready && top && (
-        <>
-          <LiveControls key={`live:${top.generation}`} actor={actor} contrast={top.contrast ?? null} />
+        <div className="admin__column">
           <DemoClock key={`clock:${top.generation}`} actor={actor} now={top.now} />
-          <Switches actor={actor} modeLabel={top.mode_label} />
-          <AddListing actor={actor} />
-        </>
+          <Switches key={`switches:${top.generation}`} actor={actor} modeLabel={top.mode_label} />
+          <AddListing key={`add:${top.generation}`} actor={actor} />
+        </div>
       )}
     </div>
   );
