@@ -694,3 +694,104 @@ section 11. Each entry is written by the unattended session that built the secti
   - The Pass reason tray costs a second click per pass on stage; the ← key and a drag skip it.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 · S6: Sublessor window
+- Prompt (summary): unattended run of section S6 (web/CLAUDE.md 6.3 and 11): the sublessor window in
+  full (sign-up, listing form with the suggested price and the lease, household, status card with the
+  trust chain, the audience spotlight with A/B, Swipe subletters, Likes you, matches -> propose ->
+  roommates -> sign -> room checked -> outcome), with its e2e lines (L8, L9, L10 both orders, L11,
+  F7, F8 Jordan's refusal, F9, M1's sublessor steps) and chat both ways across two contexts within 2 s;
+  follow section 10 (branch, plan, build, review loop, PR, merge, logs).
+- Plan:
+  - Client only; the S1 endpoints cover every query and service the window needs (listings, the
+    listing form's landlords and price suggestion, the household deck, Likes you, the spotlight,
+    swipes, resend, propose, roommate decisions, sign, room checked, outcome). No core change
+    planned (round 3 added one: the status card's text for a room in a deal).
+  - `src/windows/Sublessor/`: `SublessorWindow` (routes the persona: a cast sign-up, the school-email
+    retry, no listing yet -> the listing form, then the status card, the spotlight, a held review area
+    and **Swipe subletters · Likes you · Matches**), `SignUpForm`, `ListingForm` (facts, dates, rent
+    with the suggested price, lease on file + lease end, household answers, roommates, landlord,
+    **Fill demo values**, **Submit listing**), `StatusCard` (photos, status, headline and next step,
+    **Resend**, the three-step `TrustChain`, the listing's details), `Spotlight` (L8-L9, **Swipe on
+    this profile**), `ReviewPanel` (the held card with ♥ Like / ✕ Pass), `SubletterDeck` (drag,
+    buttons, keys, Up next, top pick), `LikesYou`, a listing picker for a sublessor with several rooms.
+  - Shared pieces: `features/people/SubletterCard` (initials art, first name, school, dates, the six
+    answers, note, match %, reasons / watch-outs, student step); `features/swipe/DragCard` and a
+    generic `UpNext` (extracted from S5's deck); `features/deals/MatchBanner` + `useMatchNews` (the
+    banner for a match made in the other window, extracted from the subletter window);
+    `features/deals/Matches` (moved from the subletter window; both windows use it); `DealCard` gains
+    the sublessor's actions (**Propose sublet**, one **Approve** / **Reject** per roommate, **Sign**,
+    **Room checked**, the outcome) and side-aware wording; shared form / list CSS in
+    `windows/shared.css`.
+  - Tests: vitest `tests/sublessor.test.tsx` for the new components; Playwright
+    `e2e/s6-sublessor.spec.ts` for the checklist lines, cross-window timing (the status card after a
+    landlord decision, chat both ways, the L10 banners), M1's sublessor steps, screenshots to
+    `test-results/screens/S6/`.
+  - Changed during review: one core change after all (round 3): `core/queries.py` gives a room in a
+    deal the deal's own headline and next step (see below).
+- What was built or changed (files): the files above; `src/api/client.ts` (sublessor calls and keys),
+  `src/features/swipe/SwipeDeck.{tsx,css}` (grid-cell overlay instead of AnimatePresence popLayout),
+  `src/features/swipe/DragCard.tsx` (inert while leaving), `src/features/swipe/UpNext.{tsx,css}`
+  (stacked rows for people, an "All synthetic" badge), `src/features/deals/{DealCard,Matches,MatchBanner}`,
+  `src/design/{Toast,Badge}.css`, `src/windows/{VerifyPanel.tsx,shared.css}`,
+  `src/windows/Subletter/SubletterWindow.tsx` (match news seeded from a fresh read),
+  `tests/sublessor.test.tsx` (22 tests), `e2e/s6-sublessor.spec.ts` (10 tests), `demo/core/queries.py`
+  (`_deal_status`), `demo/tests/test_seed.py` (`test_S6_status_card_follows_the_deal`). Decisions in
+  web/CLAUDE.md 14.
+- Rule or threshold changes: none. A room on hold or filled now says the deal's own stage on its
+  status card (Streamlit backup too); no rule changed.
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`): 623 passed, 3 xfailed (the accepted
+    coverage cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 246 passed, 1 skipped, 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 151 passed in 10 files.
+  - End to end (Playwright, all specs): 35 passed (10 of them S6's); the S6 spec also passed 3 and 2
+    times in a row (`--repeat-each`) and its deck test 12 times in a row.
+- Review rounds:
+  - Round 1: code 0 / 1 / 8; visual 0 / 5 / 11. Fixed: the audience spotlight started below the fold at
+    640 px (now above a compact live status card, with an e2e check that the rank and match % are in
+    the first 1000 px); Up next names overlapped long school names at 1280 px (stacked rows for people);
+    a held review left the deck's own Pass / Like bar on screen (the Swipe tab waits with a note); the
+    match banner was off screen (sticky under the top bar; e2e `toBeInViewport`); toasts buried the card
+    at 640 px (the two newest only, narrower); Likes you and Matches rows had no Synthetic badge.
+    Minors fixed: Acting as refreshes after a listing and a sublessor's school check, "once it's live"
+    only for a pending listing, match news seeded from a fresh read, L10 timing from the click, the
+    lease upload as a styled button, roommate buttons at the default size, a screenshot after the fade.
+    Rejected: "On hold" / "Held" should be amber (S4 decided green, web 14); the Top pick chip is
+    brick (it is coral, `--coral`). Deferred: the `listing` URL parameter across loads, the top bar's
+    four lines at 640 px (S4's shell), Simulated check badges beside the school badge.
+  - Round 2: code 1 / 0 / 6; visual 0 / 1 / 9. Fixed: the F7 e2e locator matched both the deal card and
+    the toast (strict mode, 2 of 5 runs); after a swipe from the spotlight the cached deck could still
+    show that profile (the review now writes the spotlight, deck and Likes you caches at once; a unit
+    test holds the refetch back to prove it); the agreement's 14rem-tall empty hint; Submit listing stays
+    busy until the card replaces the form; deck keys pause only under the overlay; school checks keyed
+    by generation; Up next "All synthetic". Deferred: the spotlight profile is also the deck's top card
+    (the spec pins it above the deck), the gap above Up next at 640 px.
+  - Round 3: code 0 / 0 / 6; visual 0 / 1 / 10. Fixed: the status card's next step was a fixed string
+    per listing status ("Sign the agreement" after both signed and paid; "Check the room" after the room
+    was checked): `core/queries.py` now follows the deal's stage (Python test + M1 e2e); badges keep the
+    body font inside headings; a spotlight load error shows a refusal; the match-news comment. Deferred:
+    price-suggestion requests per keystroke, the cancelled card's pill, "You liked this profile." after a
+    match.
+  - Round 4: code 0 / 0 / 4; visual 0 / 0 / 12: clean. Fixed after: the status card follows the deal
+    holding the room, not a newer match still waiting (test extended with Jordan's match); the 640 px
+    deck screenshot waits for the next card. Deferred: see the PR's list.
+- What broke and how it was fixed:
+  - The resumed session's F7 e2e expected Maya's room back in Leo's deck; a room he swiped never
+    returns to his deck (root 11.1). The test now checks his deck has rooms, his window shows the
+    household's decline within 2 s, and the room is live with a household deck again.
+  - The deck test failed about half the time: AnimatePresence's popLayout measured the leaving card at
+    the 1280 px width, so a resize mid-exit scrolled sideways, and the test read the swipe count from
+    the API before the POST returned and matched a count the leaving card alone satisfied. The decks
+    now overlay the leaving card in the stack's grid cell (DragCard marks it inert); the test waits for
+    the card that isn't leaving and polls the API. 12 runs in a row passed after.
+  - Text-mode Python edits on Windows wrote CRLF line endings into four files; they were normalized
+    to LF before the next commit.
+- Open questions for the team:
+  - The spotlight profile is also the top card of A's deck in LIVE_BACKUP (the same person twice on
+    screen). The spec pins the spotlight above the deck; hiding it from the deck would change root 11.4.
+  - At 640 px B's own deck (L9's second half) is about one screen below the spotlight; the driver
+    scrolls once.
+- Steering (team writes this):
+- Verification (team writes this):

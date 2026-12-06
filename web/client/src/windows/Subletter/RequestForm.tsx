@@ -5,7 +5,7 @@ import { api, ApiError, keys, type ApiResult, type FormOptions, type RequestBody
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
-import { Field, FURNISHED_LABELS, HabitFields, Segmented } from "./fields";
+import { Field, FURNISHED_LABELS, HabitFields, Segmented } from "../fields";
 
 export interface RequestDraft {
   start_date: string;

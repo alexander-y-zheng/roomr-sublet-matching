@@ -6,7 +6,7 @@ import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
 import { useToast } from "../../design/Toast";
-import { Field } from "./fields";
+import { Field } from "../fields";
 import { demoRequest, requestDefaults, RequestFields, saveRequest, type RequestDraft } from "./RequestForm";
 
 interface Props {

@@ -310,9 +310,41 @@ def _latest_document(s: Session, landlord_id: int | None) -> OwnershipDocument |
                   .order_by(OwnershipDocument.id.desc())).first()
 
 
-def _listing_status(listing: Listing, landlord: Landlord | None, approval: Approval | None) -> tuple[str, str]:
+def _deal_status(s: Session, listing: Listing) -> tuple[str, str] | None:
+    """A room in a deal (on hold or filled): the headline and next step follow the deal's own stage,
+    so the card never asks for a step that is already done (R-UX-01; web S6 review round 3)."""
+    # The deal that holds the room (R-HOLD-01: one per listing), not a newer match still waiting.
+    match = s.exec(select(Match).where(Match.listing_id == listing.id, Match.status.in_(ADVANCED_DEAL_STATUSES))
+                   .order_by(Match.id.desc())).first()
+    if match is None:
+        return None
+    subletter = s.get(User, match.subletter_id)
+    name = subletter.display_name if subletter else "your subletter"
+    agreement = s.get(Agreement, match.id)
+    stage = match.status
+    if stage == MatchStatus.LANDLORD_APPROVED.value:
+        if agreement is not None and agreement.signed_by_sublessor_at is not None:
+            return (f"On hold for {name}. You signed the agreement.", f"Waiting for {name} to sign.")
+        return (f"On hold for {name}, approved by your landlord.", "Sign the agreement in Matches.")
+    if stage == MatchStatus.SIGNED.value:
+        return (f"On hold for {name}. The agreement is signed.",
+                f"Waiting for {name} to pay the first month and deposit (simulated).")
+    if stage == MatchStatus.PAID.value:
+        return (f"On hold for {name}. The first month and deposit are held on Roomr.",
+                f"Waiting for {name} to confirm move-in.")
+    if stage == MatchStatus.MOVED_IN.value:
+        return (f"Filled: {name} has moved in.", "Check the room at move-out in Matches.")
+    if stage == MatchStatus.COMPLETED.value:
+        return (f"Sublet completed: the deposit went back to {name}.", "")
+    return None
+
+
+def _listing_status(listing: Listing, landlord: Landlord | None, approval: Approval | None,
+                    deal: tuple[str, str] | None = None) -> tuple[str, str]:
     company = landlord.company if landlord else "your landlord"
     status = listing.status
+    if deal is not None and status in (ListingStatus.ON_HOLD.value, ListingStatus.FILLED.value):
+        return deal
     if status == ListingStatus.PENDING_LANDLORD.value:
         return (f"Waiting for {company} to approve your listing.",
                 f"We remind them after {config.LANDLORD_REMINDER_HOURS} hours; it expires after "
@@ -333,7 +365,8 @@ def _listing_view(s: Session, l: Listing) -> ListingView:
     landlord = s.get(Landlord, l.landlord_id) if l.landlord_id else None
     approval = s.exec(select(Approval).where(Approval.listing_id == l.id).order_by(Approval.id.desc())).first()
     household = s.get(Household, l.id)
-    headline, step = _listing_status(l, landlord, approval)
+    deal = _deal_status(s, l) if l.status in (ListingStatus.ON_HOLD.value, ListingStatus.FILLED.value) else None
+    headline, step = _listing_status(l, landlord, approval, deal)
     ref = l.price_reference or {}
     rejected = approval.reason if approval is not None and approval.decision == ApprovalDecision.REJECTED.value else None
     chain = trust.listing_chain(l, landlord, _latest_document(s, l.landlord_id), s.get(User, l.sublessor_id), rejected)

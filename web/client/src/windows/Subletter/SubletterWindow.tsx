@@ -1,24 +1,24 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence } from "framer-motion";
 import { useCallback, useState } from "react";
+import { MatchBanner, useMatchNews } from "../../features/deals/MatchBanner";
 import { api, keys, type ApiResult, type ListingDeck } from "../../api/client";
-import { PartyPopper } from "lucide-react";
-import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Tabs } from "../../design/Tabs";
 import { AroundBoston } from "../../features/market/AroundBoston";
 import { MatchOverlay } from "../../features/swipe/MatchOverlay";
-import { SwipeDeck, type MatchNews } from "../../features/swipe/SwipeDeck";
+import { SwipeDeck } from "../../features/swipe/SwipeDeck";
 import { useSession } from "../../session/SessionProvider";
 import { setParams } from "../../session/url";
 import { PersonaCard } from "../PersonaCard";
 import { AudienceForm } from "./AudienceForm";
 import { LikesYou } from "./LikesYou";
-import { Matches, MATCH_PARAM } from "./Matches";
+import { Matches, MATCH_PARAM } from "../../features/deals/Matches";
 import { NoMatch } from "./NoMatch";
 import { RequestForm } from "./RequestForm";
 import { SignUpForm } from "./SignUpForm";
-import { VerifyPanel } from "./VerifyPanel";
+import { VerifyPanel } from "../VerifyPanel";
+import "../shared.css";
 import "./Subletter.css";
 
 export const TABS = [
@@ -37,30 +37,11 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
   const matches = useQuery({ queryKey: keys.matches(userId), queryFn: () => api.matches(userId) });
   const around = useQuery({ queryKey: keys.aroundBoston(userId), queryFn: () => api.aroundBoston(userId) });
   const queryClient = useQueryClient();
-  const [news, setNews] = useState<MatchNews | null>(null);
   const user = useQuery({ queryKey: keys.user(userId), queryFn: () => api.user(userId) });
 
   // A match made in another window (the household liked back) gets a banner here; one made in this
   // window gets the overlay instead (root step 7 decision 4, web 5.3).
-  const [seenMatches, setSeenMatches] = useState<ReadonlySet<number> | null>(null);
-  const [ownMatches, setOwnMatches] = useState<ReadonlySet<number>>(() => new Set());
-  const [banner, setBanner] = useState<MatchNews | null>(null);
-  const list = matches.data;
-  if (list && seenMatches === null) setSeenMatches(new Set(list.map((m) => m.id)));
-  if (list && seenMatches !== null) {
-    const fresh = list.filter((m) => !seenMatches.has(m.id) && !ownMatches.has(m.id));
-    if (fresh.length > 0) {
-      setSeenMatches(new Set([...seenMatches, ...fresh.map((m) => m.id)]));
-      const made = fresh.find((m) => m.status !== "cancelled" && m.id !== news?.matchId);
-      if (made) setBanner({ matchId: made.id, other: made.other_name, place: made.neighborhood });
-    }
-  }
-
-  const onMatch = useCallback((m: MatchNews) => {
-    setNews(m);
-    setOwnMatches((own) => new Set([...own, m.matchId]));
-    setBanner((b) => (b?.matchId === m.matchId ? null : b));
-  }, []);
+  const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.isFetchedAfterMount ? matches.data : undefined);
   const reasons = options.data?.pass_reasons ?? [];
   const toAround = useCallback(() => setParams({ tab: "around" }), []);
   const empty = useCallback(
@@ -88,27 +69,14 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
   return (
     <>
       {banner && (
-        <div className="match-banner" role="status">
-          <PartyPopper aria-hidden="true" />
-          <p className="match-banner__text">
-            <strong>It&apos;s a match!</strong> {banner.other} liked you back for the room in {banner.place}. Chat is open in
-            Matches.
-          </p>
-          <div className="match-banner__actions">
-            <Button
-              size="sm"
-              onClick={() => {
-                setParams({ tab: "matches", [MATCH_PARAM]: String(banner.matchId) });
-                setBanner(null);
-              }}
-            >
-              Open chat
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setBanner(null)}>
-              OK
-            </Button>
-          </div>
-        </div>
+        <MatchBanner
+          text={`${banner.other} liked you back for the room in ${banner.place}.`}
+          onOpenChat={() => {
+            setParams({ tab: "matches", [MATCH_PARAM]: String(banner.matchId) });
+            closeBanner();
+          }}
+          onClose={closeBanner}
+        />
       )}
       <Tabs tabs={tabs} label="Subletter">
         {(active) =>
@@ -139,9 +107,9 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
             place={news.place}
             onOpenChat={() => {
               setParams({ tab: "matches", [MATCH_PARAM]: String(news.matchId) });
-              setNews(null);
+              closeNews();
             }}
-            onKeepSwiping={() => setNews(null)}
+            onKeepSwiping={closeNews}
           />
         )}
       </AnimatePresence>

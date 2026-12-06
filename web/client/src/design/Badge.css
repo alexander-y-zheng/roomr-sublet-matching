@@ -6,6 +6,7 @@
   padding: 0.15rem 0.65rem;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
+  font-family: var(--font-body); /* the same inside a Fraunces heading */
   font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.4;

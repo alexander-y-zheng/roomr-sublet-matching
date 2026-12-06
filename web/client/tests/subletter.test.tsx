@@ -24,7 +24,7 @@ import {
 import { formatDateRange, formatMoney, plural } from "../src/format";
 import { AudienceForm } from "../src/windows/Subletter/AudienceForm";
 import { NoMatch, WAITLISTED } from "../src/windows/Subletter/NoMatch";
-import { failedCheckText } from "../src/windows/Subletter/VerifyPanel";
+import { failedCheckText } from "../src/windows/VerifyPanel";
 import { fakeApi } from "./fakeApi";
 
 vi.mock("canvas-confetti", () => ({ default: vi.fn() }));

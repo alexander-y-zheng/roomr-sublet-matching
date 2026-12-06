@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import { api, keys } from "../../api/client";
-import { StatusBadge } from "../../design/Badge";
+import { StatusBadge, SyntheticBadge } from "../../design/Badge";
 import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
-import { Chat } from "../../features/chat/Chat";
-import { DealCard } from "../../features/deals/DealCard";
+import { Chat } from "../chat/Chat";
+import { DealCard } from "./DealCard";
 import { setParams, useSearchParam } from "../../session/url";
 
 export const MATCH_PARAM = "match"; // the open match, kept in the URL so a reload keeps it
@@ -53,7 +53,10 @@ export function Matches({ userId, personaKey }: Props) {
                 <span className="matches__who">
                   {m.other_name} · {m.neighborhood}
                 </span>
-                <StatusBadge status={m.status} label={m.status_label} />
+                <span className="matches__badges">
+                  <SyntheticBadge />
+                  <StatusBadge status={m.status} label={m.status_label} />
+                </span>
               </button>
             </li>
           ))}
