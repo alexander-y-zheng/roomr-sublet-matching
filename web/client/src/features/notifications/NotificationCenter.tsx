@@ -6,6 +6,7 @@ import { useLiveChange } from "../../api/LiveProvider";
 import { PopoverPanel, useDismiss } from "../../design/Popover";
 import { useToast } from "../../design/Toast";
 import { formatDemoClock } from "../../format";
+import { isHeldBack } from "./holdBack";
 import "../../design/Popover.css";
 import "./NotificationCenter.css";
 
@@ -35,12 +36,16 @@ export function NotificationCenter({ userId }: { userId: number }) {
     (list: Note[]) => {
       const fresh = [...list].reverse().filter((n) => pending.current.has(n.id) && !shown.current.has(n.id));
       if (fresh.length === 0) return;
+      const news: Note[] = [];
       for (const note of fresh) {
         pending.current.delete(note.id);
         shown.current.add(note.id);
+        // The window already shows this news itself (the match overlay, S5): no toast, not new.
+        if (isHeldBack(note.kind)) continue;
+        news.push(note);
         push({ title: note.text, kind: "notification", tone: "sky" });
       }
-      setUnread((u) => new Set([...u, ...fresh.map((n) => n.id)]));
+      setUnread((u) => (news.length > 0 ? new Set([...u, ...news.map((n) => n.id)]) : u));
     },
     [push],
   );

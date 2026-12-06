@@ -1,5 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import "./Button.css";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -15,10 +15,13 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 /** Pill buttons (web/CLAUDE.md 5.2): primary (coral, Like and main actions), secondary, ghost and
  * danger (brick). Text colors pass WCAG AA on each fill (ink on coral, white on brick). */
-export function Button({ variant = "primary", size = "md", icon, busy = false, className, children, disabled, type, ...rest }: Props) {
+export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
+  { variant = "primary", size = "md", icon, busy = false, className, children, disabled, type, ...rest },
+  ref,
+) {
   const classes = ["btn", `btn--${variant}`, `btn--${size}`, busy ? "btn--busy" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <button type={type ?? "button"} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button ref={ref} type={type ?? "button"} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy ? (
         <span className="btn__icon btn__spinner" aria-hidden="true">
           <LoaderCircle />
@@ -33,4 +36,4 @@ export function Button({ variant = "primary", size = "md", icon, busy = false, c
       {children}
     </button>
   );
-}
+});

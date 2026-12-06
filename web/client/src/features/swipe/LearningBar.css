@@ -1,0 +1,48 @@
+.learning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.learning__count {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--sky-ink);
+}
+
+.learning__count svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.learning__track {
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--sky-tint);
+  overflow: hidden;
+}
+
+.learning__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+}
+
+.learning__weight,
+.learning__mode {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.learning__mode {
+  font-weight: 650;
+  color: var(--ink);
+}
