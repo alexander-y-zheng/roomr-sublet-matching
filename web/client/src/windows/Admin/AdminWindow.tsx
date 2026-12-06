@@ -97,13 +97,13 @@ export function ScenarioLoader() {
   );
 }
 
-function DemoControl({ actor }: { actor: number | null }) {
+function DemoControl({ actor, ready }: { actor: number | null; ready: boolean }) {
   const health = useQuery({ queryKey: keys.health, queryFn: api.health });
   const top = health.data?.top;
   return (
     <div className="admin admin--control">
       <ScenarioLoader />
-      {top && (
+      {ready && top && (
         <>
           <LiveControls key={`live:${top.generation}`} actor={actor} contrast={top.contrast ?? null} />
           <DemoClock key={`clock:${top.generation}`} actor={actor} now={top.now} />
@@ -140,14 +140,9 @@ export function AdminWindow({ scenarioReady }: { scenarioReady: boolean }) {
   const session = useSession();
   const actor = session?.userId ?? null;
   const queue = useQuery({ queryKey: keys.staffQueue, queryFn: api.staffQueue, enabled: scenarioReady });
+  // The loader keeps its place in the tree whether or not a scenario is recorded, so a load that
+  // finishes (or a first health read) never remounts it mid-confirm.
   const open = queue.data?.filter((i) => i.open).length ?? 0;
-  if (!scenarioReady) {
-    return (
-      <div className="admin">
-        <ScenarioLoader />
-      </div>
-    );
-  }
   const tabs = TABS.map((t) => (t.key === "review" ? { ...t, count: open } : t));
   return (
     <Tabs tabs={tabs} label="Admin">
@@ -159,7 +154,7 @@ export function AdminWindow({ scenarioReady }: { scenarioReady: boolean }) {
         ) : active === "model" ? (
           <ModelCardTab />
         ) : (
-          <DemoControl actor={actor} />
+          <DemoControl actor={actor} ready={scenarioReady} />
         )
       }
     </Tabs>
