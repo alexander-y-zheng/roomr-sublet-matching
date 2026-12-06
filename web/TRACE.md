@@ -270,3 +270,28 @@ section 11. Each entry is written by the unattended session that built the secti
     records as a fictional stand-in), B8 and Part C (F12, and F6 now says why Quick Keys fails).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 03:08 · S3: Aggregation backend
+- Prompt (summary): unattended run of section S3 (Aggregation backend), start mode. Follow
+  `web/CLAUDE.md` section 10 for S3 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Core (`demo/core/`): `aggregation.py` (pure reads, web 3.3): `external_listings()` (usable
+    active snapshot rows with a monthly price for what is offered, minus the Roomr pool; portal
+    cross-posts already merged by `source_hosts`, data-teammate links in `possible_duplicate_of`
+    and identical Craigslist reposts collapsed into one entry listing every source; generated
+    description, price check, opaque `ext-` key; cached per process), `external_fit` (the rule
+    score's date, price and commute parts re-weighted to sum to 1), `external_for` (hard filters
+    that need no household or landlord, price-flagged entries last), `around_boston` (the tab's
+    count and headline), `market_coverage()` (totals per origin and source, the sources registry,
+    live and planned). `config.py` (the registry, labels, `source_hosts` and `origin` read from the
+    snapshot), `events.py` (`external_invite_sent`), `services.py` (`invite_external_poster`,
+    idempotent per subletter and entry; `describe_listing` without a roommate line when the
+    household is unknown), `queries.py` (the dashboard counts the invites).
+  - API (`web/api/`): `routes/market.py` with `GET /api/subletters/{user_id}/around-boston`,
+    `POST /api/subletters/{user_id}/external-invites`, `GET /api/market/coverage`; schemas and
+    their mirrors; the dashboard's invite row; regenerated TS types.
+  - Tests: `demo/tests/test_aggregation.py` (RT_AGG_01-03, the S3 acceptance cell, coverage totals);
+    API route cases (happy + refusal) and a scan of every Around Boston / coverage response for
+    the R-DATA-01 column names, `http` and the scraped values.
+  - Docs: root `CLAUDE.md` (R-AGG-01, an aggregation section, L5b, tests, layout, snapshot
+    columns, decisions).
