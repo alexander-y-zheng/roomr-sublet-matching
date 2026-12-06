@@ -295,3 +295,61 @@ section 11. Each entry is written by the unattended session that built the secti
     the R-DATA-01 column names, `http` and the scraped values.
   - Docs: root `CLAUDE.md` (R-AGG-01, an aggregation section, L5b, tests, layout, snapshot
     columns, decisions).
+- What was built or changed (files):
+  - `demo/core/aggregation.py` (new): `ExternalListing` (internal), `ExternalCard`, `ExternalMatch`,
+    `AroundBoston`, `SourceInfo`, `MarketCoverage`; `build_entries` / `merge_groups` (pure),
+    `all_entries` / `external_listings` / `find_external` (cached per process and pool file),
+    `fit_of` / `external_fit` / `passes_hard_filters` / `external_for` / `around_boston`,
+    `coverage_of` / `market_coverage`.
+  - `demo/core/config.py`: snapshot columns `origin`, `source_hosts`; `SNAPSHOT_DATE`; the sources
+    registry (live and planned) and the Around Boston labels. `events.py`: `external_invite_sent`.
+    `services.py`: `invite_external_poster`; `describe_listing(n_roommates=None)` makes no roommate
+    claim. `queries.py`: `Dashboard.market` (invites sent).
+  - `web/api/routes/market.py` (new): `GET /api/subletters/{user_id}/around-boston`,
+    `POST /api/subletters/{user_id}/external-invites`, `GET /api/market/coverage`; `schemas.py`
+    (five new response models in `MIRRORS`, `ExternalInviteIn`, `DashboardOut.market`); `server.py`
+    (router, entries warmed at startup); `web/client/src/api/types.gen.ts` regenerated.
+  - Tests: `demo/tests/test_aggregation.py` (new, 11 tests), `web/api/tests/test_market.py` (new,
+    2 tests), six route cases in `web/api/tests/test_routes.py` and a dashboard assertion.
+  - Docs: root `CLAUDE.md` (section 3 and R-DATA-02 carve-out for Around Boston rooms, R-AGG-01,
+    section 13.3, L5b, section 17 tests, layout, snapshot columns, section 22),
+    `web/CLAUDE.md` (section 0 note, decisions), `web/PROGRESS.md` (notes for S4, S5, S8).
+- Rule or threshold changes: new rule R-AGG-01 (root section 9) and section 13.3. No threshold
+  changed; the fit reuses `RULE_WEIGHTS`' date, price and commute weights, re-weighted to sum to 1.
+- Tests run and results (layer: passed/failed counts), final run after the last code change:
+  - Python core + Streamlit (`demo/tests`, in two parts): 518 passed + 3 xfailed (the accepted
+    random-habit cells), and 104 passed (`test_checklist.py`, `test_views.py`); 0 failed.
+  - API (`web/api/tests`): 209 passed, 1 skipped (pre-existing), 0 failed.
+  - Client static: `tsc --noEmit` and eslint (zero warnings) clean.
+  - Client unit (vitest): 18 passed.
+  - End to end (Playwright): 6 passed.
+  - Numbers from the snapshot: 983 rows (Craigslist 330, portals 191, Internet Archive 462); 520
+    active, 448 usable, 425 priced for what is offered; 23 duplicates merged (17 portal cross-posts,
+    6 Craigslist reposts); 419 rooms, 197 on Roomr, 222 in Around Boston, 21 of them flagged as
+    possible scams (the pool generator's 20 scam-priced candidates among them). The default LIVE
+    audience (Quinn) sees 44 rooms elsewhere, 9 flagged; F10's Taylor sees 3, all flagged.
+- Review rounds:
+  - Round 1: 0 blocker / 0 major / 8 minor (clean). Fixed: a merged repost was its own comparable
+    (now every merged row is left out of the comparables); the headline and the no-match text
+    counted possible scams as fits (the headline now says how many are flagged, the end-of-deck and
+    F10 text count only rooms that pass the price check); the invite raised a server error without
+    the snapshot or pool (now a refusal with the next step); the coverage test now checks every
+    source's row count against the snapshot; the hard-constraint text (root 3, R-DATA-02, web 0)
+    now names the Around Boston exception; the "no ZIP" decision now says the price reference text
+    may still name a ZIP area, as on every listing; this TRACE entry completed. Noted, not fixed
+    here: three Craigslist repost pairs are both in the Roomr pool (the same room twice in the
+    decks); the pool is not regenerated (web section 1), so it is in PROGRESS and the decisions.
+- What broke and how it was fixed: a dataclass field named `commute` shadowed the `commute` module
+  inside the class body (renamed `trip`); a test expected the singular "link hidden" on an entry
+  from several portals ("links hidden"); one long test run was started without a foreground timeout
+  and finished in the background before the next step (no result lost).
+- Open questions for the team:
+  - Is it right to keep **Ask them to join Roomr** on a room flagged as a possible scam? (Kept:
+    joining means passing Roomr's checks; easy to hide in S5 if the team prefers.)
+  - Three pool rooms are Craigslist reposts of another pool room. Regenerate the pool with reposts
+    merged after the demo?
+  - Spec sheet sections that need the same change: B5 (R-AGG-01; R-DATA-02's Around Boston
+    exception), B2 (scraped sources as a supply story: real room facts, unverified, display-only),
+    B8 and Part C (L5b).
+- Steering (team writes this):
+- Verification (team writes this):
