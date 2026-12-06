@@ -167,3 +167,34 @@ section 11. Each entry is written by the unattended session that built the secti
     need sessions.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 02:07 · S2: Trust chain backend
+- Prompt (summary): unattended run of section S2 (Trust chain backend), start mode. Follow
+  `web/CLAUDE.md` section 10 for S2 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Core (`demo/core/`): `models.py` (`ownership_document` table; `landlord.verified_via`,
+    `verified_at`; `listing.lease_on_file`, `lease_end`, `tenant_confirmed_at`; staff item kind
+    `ownership_review` with statuses `approved` / `rejected`); `config.py` (property records path,
+    uploads folder, document kinds, upload limits, the simulated-check caption, the new reject
+    reason, F12); `verification.py` (`check_landlord_ownership`, pure, every row of web 3.1's table;
+    `ownership_file_problem`); `trust.py` (the three-step chain, pure); `services.py`
+    (`submit_ownership_document`, `approve_ownership_review`, `reject_ownership_review`, the lease
+    rule in `create_listing`, `tenant_confirmed_at` on listing approval, uploads cleared on a
+    scenario load); `queries.py` (landlord account with its evidence, trust chains on listing views
+    and queue items, ownership reviews in the staff queue); `matching.py` (trust chain on room cards).
+  - Data and seeds: `demo/assets/property_records.csv` (12 fictional parcels); `seed/cast.py`
+    (ownership facts per landlord, Beacon Row Realty and its sublessor, lease facts, F12 demo
+    values); `seed/scenarios.py` (landlords verified through their documents, F12 preset);
+    `seed/population.py` (pool rooms: lease on file, lease end, tenant confirmed at load).
+  - Streamlit backup: the listing form gets the lease fields; the landlord window already shows
+    the account reason; ownership reviews get Approve / Reject in the staff queue.
+  - API (`web/api/`): `POST /api/landlords/{user_id}/ownership` (multipart upload, type sniffing,
+    5 MB limit, stored under `uploads/`, never served), `POST /api/staff-items/{id}/approve-ownership`
+    and `/reject-ownership`, the lease fields on the listing form, trust chains and evidence in the
+    responses, form options and demo values for F12; regenerated TS types.
+  - Samples: `web/client/public/samples/deed_SAMPLE.svg`, `management_agreement_SAMPLE.svg`,
+    `lease_SAMPLE.svg` (watermarked, fictional, matching the demo values).
+  - Tests: `demo/tests/test_trust.py` (RT_OWN_01-03, RT_TEN_01-02), F12 and F6 checks in
+    `test_seed.py`; API route cases for the new endpoints and upload tests (type and size limits,
+    never served back).
+  - Docs: root `CLAUDE.md` (rules, schema, checks, cast, presets, checklist, tests).
