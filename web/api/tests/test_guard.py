@@ -57,6 +57,27 @@ def _url(path: str, ids: dict[str, object]) -> str | None:
     return f"{url}?{query}" if query else url
 
 
+# The Photo credits page must link each photo's license and source page (CC BY / BY-SA
+# attribution, R-IMG-01). Those links are not scraped data: they may be exactly the reviewed
+# manifest's own links and nothing else (S11; the scan below still covers every other GET).
+CREDIT_PATHS = {"/api/photo-credits"}
+
+
+def _credit_links(body: object) -> set[str]:
+    """Every string in the response that contains a link (a whole field value)."""
+    if isinstance(body, dict):
+        return {link for v in body.values() for link in _credit_links(v)}
+    if isinstance(body, list):
+        return {link for v in body for link in _credit_links(v)}
+    return {body} if isinstance(body, str) and re.search(r"https?://", body) else set()
+
+
+def _manifest_links() -> set[str]:
+    import photos
+
+    return {link for p in photos.photo_set().all for link in (p.license_url, p.source_url)}
+
+
 def _keys(value: object) -> set[str]:
     if isinstance(value, dict):
         return set(value) | {k for v in value.values() for k in _keys(v)}
@@ -82,6 +103,10 @@ def test_S1_get_routes_never_write(name, client, preset):
             assert r.status_code == 200, (url, r.text)
             called += 1
             body = r.json()
+            if path in CREDIT_PATHS:  # attribution links: only the reviewed manifest's own
+                assert _credit_links(body) <= _manifest_links(), url
+                assert not (_keys(body) & (SCRAPED_KEYS - {"title"})), url  # a photo's title, not a post's
+                continue
             assert not (_keys(body) & SCRAPED_KEYS), url
             assert not re.search(r"https?://", json.dumps(body)), url
         assert client.get("/api/users/999999").status_code == 404

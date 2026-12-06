@@ -1,0 +1,2611 @@
+{
+ "bedroom/2020-max-hess-house-21-guest-bedroom.jpg": {
+  "accept": false,
+  "reason": "historic house museum / luxury room"
+ },
+ "bedroom/2020-max-hess-house-22-1-guest-bedroom.jpg": {
+  "accept": false,
+  "reason": "historic house museum / luxury room"
+ },
+ "bedroom/2020-max-hess-house-22-guest-bedroom.jpg": {
+  "accept": false,
+  "reason": "historic house museum / luxury room"
+ },
+ "bedroom/apartment-bedroom-window-after-replacement.jpg": {
+  "accept": false,
+  "reason": "not a bedroom (exterior wall); readable text"
+ },
+ "bedroom/apartment-bedroom-window-before-replacement.jpg": {
+  "accept": false,
+  "reason": "not a bedroom (exterior wall); readable text"
+ },
+ "bedroom/bed-in-the-small-bedroom-hardy-s-birthplace-high.jpg": {
+  "accept": false,
+  "reason": "historic house museum"
+ },
+ "bedroom/bedroom-in-apartment-dnipro-ukraine-05-09-19.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items"
+ },
+ "bedroom/bedroom-in-apartment-dnipro-ukraine-15-12-19.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items; dark"
+ },
+ "bedroom/bedroom-in-loft-apt-2.jpg": {
+  "accept": false,
+  "reason": "artwork depicting people"
+ },
+ "bedroom/bedroom-in-roxy-beach-apartment.jpg": {
+  "accept": false,
+  "reason": "hotel-like; palm trees and beach"
+ },
+ "bedroom/bedroom-interior-of-apartment-in-brisbane-2025-0-2.jpg": {
+  "accept": false,
+  "reason": "framed personal photos; mirror"
+ },
+ "bedroom/bedroom-interior-of-apartment-in-brisbane-2025-0.jpg": {
+  "accept": false,
+  "reason": "framed personal photos"
+ },
+ "bedroom/bedroom-with-gray-walls.jpg": {
+  "accept": false,
+  "reason": "artwork depicting people"
+ },
+ "bedroom/brooklyn-apartment-bedroom-floor-duex.jpg": {
+  "accept": false,
+  "reason": "not a bedroom (floor only)"
+ },
+ "bedroom/fit-for-a-princess.jpg": {
+  "accept": false,
+  "reason": "not a room (bedding close-up); label text"
+ },
+ "bedroom/front-small-bedroom.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items; readable text"
+ },
+ "bedroom/goodman-legrand-house-march-2019-17-guest-room.jpg": {
+  "accept": false,
+  "reason": "historic house museum; portrait painting"
+ },
+ "bedroom/keskuse-14-bedroom-during-rewiring.jpg": {
+  "accept": false,
+  "reason": "construction site"
+ },
+ "bedroom/my-alternative-non-technology-desk-space.jpg": {
+  "accept": false,
+  "reason": "not a room (desk close-up)"
+ },
+ "bedroom/new-street-mills-2-bedroom-apartment-development.jpg": {
+  "accept": false,
+  "reason": "building exterior; sign with text and phone number"
+ },
+ "bedroom/our-apartment-bedroom.jpg": {
+  "accept": false,
+  "reason": "low quality; clothes on the bed"
+ },
+ "bedroom/palo-alto-apartment-bedroom.jpg": {
+  "accept": false,
+  "reason": "low quality; dark"
+ },
+ "bedroom/roger-g-pierce-bedroom-interior-south-east-chamb.jpg": {
+  "accept": false,
+  "reason": "historic black-and-white photo"
+ },
+ "bedroom/sauna-room-next-to-a-bedroom-in-a-modern-apartme.jpg": {
+  "accept": false,
+  "reason": "hotel-like (sauna)"
+ },
+ "bedroom/small-bedroom-2.jpg": {
+  "accept": false,
+  "reason": "low quality (carpet corner only)"
+ },
+ "bedroom/small-bedroom-3.jpg": {
+  "accept": false,
+  "reason": "cabin-like attic, not a city apartment"
+ },
+ "bedroom/small-bedroom-4.jpg": {
+  "accept": false,
+  "reason": "construction site"
+ },
+ "bedroom/small-bedroom-study.jpg": {
+  "accept": false,
+  "reason": "low quality (blank wall)"
+ },
+ "bedroom/small-bedroom.jpg": {
+  "accept": false,
+  "reason": "cabin-like; plastic-covered mattress"
+ },
+ "bedroom/south-west-bedroom-george-stephen-house-09.jpg": {
+  "accept": false,
+  "reason": "historic mansion detail, not a bedroom"
+ },
+ "bedroom/south-west-bedroom-george-stephen-house-12.jpg": {
+  "accept": false,
+  "reason": "historic mansion dining room"
+ },
+ "bedroom/spare-bedroom-2.jpg": {
+  "accept": false,
+  "reason": "brand logo on boxes"
+ },
+ "bedroom/spare-bedroom-4.jpg": {
+  "accept": false,
+  "reason": "cluttered; boxes with text"
+ },
+ "bedroom/spare-bedroom-old-house.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items"
+ },
+ "bedroom/spare-bedroom-sept-2004.jpg": {
+  "accept": false,
+  "reason": "date stamp text; cluttered"
+ },
+ "bedroom/spare-bedroom.jpg": {
+  "accept": false,
+  "reason": "dark; mirror reflects artwork with people"
+ },
+ "bedroom/sunnyside-home-of-washington-irving-mime-02.jpg": {
+  "accept": false,
+  "reason": "people"
+ },
+ "bedroom/the-spare-bedroom.jpg": {
+  "accept": false,
+  "reason": "hotel-like; readable text on the door"
+ },
+ "bedroom/westport-house-upper-level-guest-bedroom-geograp.jpg": {
+  "accept": false,
+  "reason": "historic castle room"
+ },
+ "common/apartment-kitchen.jpg": {
+  "accept": false,
+  "reason": "cluttered (tires, boxes); brand packaging"
+ },
+ "common/apartment-living-room-dirty.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items"
+ },
+ "common/apartment-living-room.jpg": {
+  "accept": false,
+  "reason": "dark; framed picture may show a person"
+ },
+ "common/artchapiz2-artchapiz-es-apartment-rental-granada.jpg": {
+  "accept": false,
+  "reason": "brand logo on screen (Netflix); luxury rental"
+ },
+ "common/christmas-room-in-sweden.jpg": {
+  "accept": false,
+  "reason": "holiday decorations; cluttered"
+ },
+ "common/fromm3.jpg": {
+  "accept": false,
+  "reason": "institutional kitchen; readable sign"
+ },
+ "common/kitchen-apartment-efteling-bosrijk-2019.jpg": {
+  "accept": false,
+  "reason": "holiday park; branded packaging"
+ },
+ "common/lvg-house-living-room.jpg": {
+  "accept": false,
+  "reason": "dark, through a window; cabin-like"
+ },
+ "common/new-orleans-french-quarter-apartment-living-room-2.jpg": {
+  "accept": false,
+  "reason": "cluttered; readable sign; panorama crop"
+ },
+ "common/new-orleans-french-quarter-apartment-living-room.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items"
+ },
+ "common/ns-savannah-kitchen-md1.jpg": {
+  "accept": false,
+  "reason": "ship galley, not a home"
+ },
+ "common/ns-savannah-kitchen-md2.jpg": {
+  "accept": false,
+  "reason": "ship galley, not a home"
+ },
+ "common/old-apartment-kitchen.jpg": {
+  "accept": false,
+  "reason": "pictures of people (portraits, photos on the fridge)"
+ },
+ "common/old-apartment-living-room-2.jpg": {
+  "accept": false,
+  "reason": "posters showing people; cluttered"
+ },
+ "common/old-apartment-living-room.jpg": {
+  "accept": false,
+  "reason": "posters showing people; readable text"
+ },
+ "common/open-shelved-compact-black-and-white-kitchen-wit.jpg": {
+  "accept": false,
+  "reason": "readable brand labels"
+ },
+ "common/personal-apartment-of-simone-guillissen-hoa-livi.jpg": {
+  "accept": false,
+  "reason": "architect's house, gallery-like, not a sublet"
+ },
+ "common/tokyo-apartment-kitchen.jpg": {
+  "accept": false,
+  "reason": "readable poster text"
+ },
+ "common/kitchen-interior-of-apartment-in-brisbane-2025-0.jpg": {
+  "accept": false,
+  "reason": "review round 1: calendar and magazine covers show people; personal items",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kitchen,_Interior_of_apartment_in_Brisbane,_2025,_03.jpg"
+ },
+ "common/the-apartment-living-room.jpg": {
+  "accept": false,
+  "reason": "review round 1: clothes piled on furniture; a cat; cluttered",
+  "source_url": "https://www.flickr.com/photos/23715055@N04/5087135121"
+ },
+ "neighborhood/allston-malvern-street-2009-53813997946.jpg": {
+  "accept": false,
+  "reason": "readable license plate"
+ },
+ "neighborhood/allston-malvern-street-and-ashford-street-2009-5.jpg": {
+  "accept": false,
+  "reason": "surplus: Allston already has a better photo"
+ },
+ "neighborhood/allston-north-harvard-street-allston-53226498967.jpg": {
+  "accept": false,
+  "reason": "a pedestrian in the distance"
+ },
+ "neighborhood/back-bay-boston-back-bay-boston-pic-4.jpg": {
+  "accept": false,
+  "reason": "landmark church; store brand"
+ },
+ "neighborhood/back-bay-boston-back-bay-newbury-street-boston-u.jpg": {
+  "accept": false,
+  "reason": "landmark skyline; street sign"
+ },
+ "neighborhood/back-bay-boston-back-bay-newbury-street-brownsto.jpg": {
+  "accept": false,
+  "reason": "signs with readable text and a phone number"
+ },
+ "neighborhood/back-bay-boston-back-bay-newbury-street-photogra.jpg": {
+  "accept": false,
+  "reason": "landmark; possible people at the entrance"
+ },
+ "neighborhood/boston-downtown-boston-downtown-usa.jpg": {
+  "accept": false,
+  "reason": "people; store brands"
+ },
+ "neighborhood/boston-downtown-downtown-covington-louisiana-jun.jpg": {
+  "accept": false,
+  "reason": "wrong place (Louisiana)"
+ },
+ "neighborhood/boston-downtown-planet-fitness-boston-downtown-c.jpg": {
+  "accept": false,
+  "reason": "brand name; street number"
+ },
+ "neighborhood/boston-downtown-street-scene-centered-on-prince.jpg": {
+  "accept": false,
+  "reason": "historic photo; signs; a person"
+ },
+ "neighborhood/brighton-brighton-center-looking-east-down-washi.jpg": {
+  "accept": false,
+  "reason": "license plate and a street number"
+ },
+ "neighborhood/brighton-view-of-brighton-boston-from-st-elizabe-2.jpg": {
+  "accept": false,
+  "reason": "readable billboard text"
+ },
+ "neighborhood/brighton-view-of-brighton-boston-from-st-elizabe.jpg": {
+  "accept": false,
+  "reason": "a person on the sidewalk; readable billboard text"
+ },
+ "neighborhood/brighton-washington-street-brighton-looking-east.jpg": {
+  "accept": false,
+  "reason": "historic photo; signs; people"
+ },
+ "neighborhood/brookline-brooklinema-53lindenstreet.jpg": {
+  "accept": false,
+  "reason": "surplus: Brookline already has a better photo"
+ },
+ "neighborhood/brookline-brooklinema-jameshstandishhouse.jpg": {
+  "accept": false,
+  "reason": "historic landmark house"
+ },
+ "neighborhood/coolidge-corner-intersection-of-harvard-and-beac.jpg": {
+  "accept": false,
+  "reason": "people; store signs"
+ },
+ "neighborhood/coolidge-corner-temple-ohabei-shalom-brookline-m.jpg": {
+  "accept": false,
+  "reason": "people; landmark"
+ },
+ "neighborhood/davis-square-davis-square-looking-south-down-hol.jpg": {
+  "accept": false,
+  "reason": "people"
+ },
+ "neighborhood/east-cambridge-58-charles-street-cambridge-ma-ds.jpg": {
+  "accept": false,
+  "reason": "readable street number"
+ },
+ "neighborhood/east-cambridge-charles-river-bridge-playground-d.jpg": {
+  "accept": false,
+  "reason": "historic photo; people"
+ },
+ "neighborhood/east-cambridge-charles-river-charlesgate-yacht-c.jpg": {
+  "accept": false,
+  "reason": "landmark skyline; not East Cambridge"
+ },
+ "neighborhood/east-cambridge-gasometers-from-charles-station-j.jpg": {
+  "accept": false,
+  "reason": "historic photo; people; brand sign"
+ },
+ "neighborhood/jamaica-plain-galway-house-restaurant-in-jamaica.jpg": {
+  "accept": false,
+  "reason": "store signs and brand names"
+ },
+ "neighborhood/kendall-square-ames-street-and-main-street-inter.jpg": {
+  "accept": false,
+  "reason": "people"
+ },
+ "neighborhood/kendall-square-biscuits-and-gravy.jpg": {
+  "accept": false,
+  "reason": "food, not a street"
+ },
+ "neighborhood/kendall-square-looking-along-main-street-in-kend.jpg": {
+  "accept": false,
+  "reason": "people at the bus stop; license plates"
+ },
+ "neighborhood/melrose-beebe-estate.jpg": {
+  "accept": false,
+  "reason": "readable number over the door"
+ },
+ "neighborhood/mission-hill-2011-massachusetts-6584969753.jpg": {
+  "accept": false,
+  "reason": "landmark church dominates"
+ },
+ "neighborhood/mission-hill-street-view-st-alphonsos.jpg": {
+  "accept": false,
+  "reason": "watermark"
+ },
+ "neighborhood/mission-hill-westland-avenue-at-hemenway-street.jpg": {
+  "accept": false,
+  "reason": "people; store signs"
+ },
+ "neighborhood/packard-s-corner-packards-corner-station-april-2.jpg": {
+  "accept": false,
+  "reason": "a person at the shelter"
+ },
+ "neighborhood/packard-s-corner-packardscorner.jpg": {
+  "accept": false,
+  "reason": "people; billboards and brand signs"
+ },
+ "neighborhood/packard-s-corner-platforms-at-packards-corner-st.jpg": {
+  "accept": false,
+  "reason": "people"
+ },
+ "neighborhood/salem-wakefieldma-38salemstreet.jpg": {
+  "accept": false,
+  "reason": "wrong place (Wakefield); readable address; plate"
+ },
+ "neighborhood/somerville-house-at-25-clyde-st-somerville-ma-co.jpg": {
+  "accept": false,
+  "reason": "sign with the address and a company name"
+ },
+ "neighborhood/west-medford-behold-the-glow-1-158988391.jpg": {
+  "accept": false,
+  "reason": "woods, not houses or streets"
+ },
+ "neighborhood/brookline-house-at-155-reservoir-brookline-ma.jpg": {
+  "accept": false,
+  "reason": "review round 1: a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:House_at_155_Reservoir,_Brookline_MA.jpg"
+ },
+ "neighborhood/mission-hill-calumet-street-mission-hill-ma.jpg": {
+  "accept": false,
+  "reason": "review round 1: the title names a street",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Calumet_Street,_Mission_Hill_MA.jpg"
+ },
+ "neighborhood/packard-s-corner-inbound-shelter-at-packards-cor.jpg": {
+  "accept": false,
+  "reason": "review round 1: readable numbered route sign; a T platform, not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Inbound_shelter_at_Packards_Corner_station,_April_2017.JPG"
+ },
+ "neighborhood/somerville-53-chester-street-somerville-massachu.jpg": {
+  "accept": false,
+  "reason": "review round 1: a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:53_Chester_Street,_Somerville,_Massachusetts.jpg"
+ },
+ "neighborhood/kendall-square-kendall-square-neighborhood-cambr.jpg": {
+  "accept": false,
+  "reason": "review round 1: elevated view of offices and a building site, not homes",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kendall_Square_neighborhood,_Cambridge,_Massachusetts.jpg"
+ },
+ "bedroom/bedroom-white.jpg": {
+  "accept": false,
+  "reason": "not a room (nightstand close-up); money and a phone"
+ },
+ "bedroom/duplex-two-bedroom-apartment-with-terrace-pera.jpg": {
+  "accept": false,
+  "reason": "terrace, not a bedroom"
+ },
+ "bedroom/mroe-spare-bedroom-sept-2004.jpg": {
+  "accept": false,
+  "reason": "date stamp; brand logo; cluttered"
+ },
+ "bedroom/office-work.jpg": {
+  "accept": false,
+  "reason": "brand logos (computer); 'New York' text on a pillow"
+ },
+ "bedroom/south-west-bedroom-george-stephen-house-07.jpg": {
+  "accept": false,
+  "reason": "historic mansion"
+ },
+ "bedroom/stylish-small-bedroom-ideas.jpg": {
+  "accept": false,
+  "reason": "computer rendering, not a photo; luxury"
+ },
+ "common/1732-living-room-couch-1.jpg": {
+  "accept": false,
+  "reason": "dark; a corner only"
+ },
+ "common/kitchen-interior-2.jpg": {
+  "accept": false,
+  "reason": "construction site"
+ },
+ "common/kitchen-interior.jpg": {
+  "accept": false,
+  "reason": "construction site"
+ },
+ "common/living-room-couch.jpg": {
+  "accept": false,
+  "reason": "framed picture may show people; cluttered"
+ },
+ "common/luella-s-southern-kitchen-interior-dsc04617.jpg": {
+  "accept": false,
+  "reason": "restaurant, not a home; a person in the back"
+ },
+ "neighborhood/back-bay-boston-newbury-street-brownstones.jpg": {
+  "accept": false,
+  "reason": "people; store sign"
+ },
+ "neighborhood/back-bay-crowninshield-house-54954550965.jpg": {
+  "accept": false,
+  "reason": "named historic house (landmark); Back Bay has a better photo"
+ },
+ "neighborhood/back-bay-newbury-st-in-boston.jpg": {
+  "accept": false,
+  "reason": "people; taxi branding"
+ },
+ "neighborhood/back-bay-wtb-brownstone-1.jpg": {
+  "accept": false,
+  "reason": "pedestrians in the distance"
+ },
+ "neighborhood/boston-downtown-exit-to-101-arch-street-from-dtx.jpg": {
+  "accept": false,
+  "reason": "underground concourse; a street number and signs"
+ },
+ "neighborhood/boston-downtown-mbta-winter-street-concourse-aug.jpg": {
+  "accept": false,
+  "reason": "underground concourse, not a street"
+ },
+ "neighborhood/boston-downtown-winter-street-concourse-february-2.jpg": {
+  "accept": false,
+  "reason": "underground concourse; people"
+ },
+ "neighborhood/boston-downtown-winter-street-concourse-february.jpg": {
+  "accept": false,
+  "reason": "people"
+ },
+ "neighborhood/brighton-dsc04353-2558919737.jpg": {
+  "accept": false,
+  "reason": "people (portrait)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:DSC04353_(2558919737).jpg"
+ },
+ "neighborhood/brighton-meeting-with-brian-h-hook-01911380.jpg": {
+  "accept": false,
+  "reason": "people (portrait)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Meeting_with_Brian_H._Hook_(01911380).jpg"
+ },
+ "neighborhood/brighton-the-davis-house-brighton.jpg": {
+  "accept": false,
+  "reason": "historic photo; a number written on it"
+ },
+ "neighborhood/brighton-waugh-house-brighton.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house"
+ },
+ "neighborhood/cambridge-gate-house-lloyd-hamrol-view-from-stre.jpg": {
+  "accept": false,
+  "reason": "public artwork (landmark), not houses"
+ },
+ "neighborhood/cambridge-mit-and-cambridge-from-prudential-towe.jpg": {
+  "accept": false,
+  "reason": "aerial landmark view (university)"
+ },
+ "neighborhood/cambridge-mit-view-from-senior-house-in-east-cam-2.jpg": {
+  "accept": false,
+  "reason": "historic photo; license plates"
+ },
+ "neighborhood/cambridge-mit-view-from-senior-house-in-east-cam.jpg": {
+  "accept": false,
+  "reason": "historic photo; a person"
+ },
+ "neighborhood/coolidge-corner-coolidge-corner-traction-power-s.jpg": {
+  "accept": false,
+  "reason": "utility building with signs, not houses"
+ },
+ "neighborhood/coolidge-corner-edward-devotion-school-brookline.jpg": {
+  "accept": false,
+  "reason": "school (landmark)"
+ },
+ "neighborhood/coolidge-corner-streets-in-boston-06.jpg": {
+  "accept": false,
+  "reason": "people; store signs"
+ },
+ "neighborhood/coolidge-corner-temple-ohabei-shalom-brookline-m-2.jpg": {
+  "accept": false,
+  "reason": "religious landmark"
+ },
+ "neighborhood/davis-square-davis-square-looking-north-down-hol.jpg": {
+  "accept": false,
+  "reason": "people; store and street signs"
+ },
+ "neighborhood/davis-square-not-art-somerville-ma.jpg": {
+  "accept": false,
+  "reason": "a wall with text, not a street"
+ },
+ "neighborhood/davis-square-west-somerville-branch-library.jpg": {
+  "accept": false,
+  "reason": "library (landmark) with lettering"
+ },
+ "neighborhood/east-cambridge-cambidge-mit-from-air-postcard.jpg": {
+  "accept": false,
+  "reason": "aerial postcard of a university",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/7839348562"
+ },
+ "neighborhood/east-cambridge-cambridgeport-room-for-sublet-jul.jpg": {
+  "accept": false,
+  "reason": "someone's own sublet listing photo; personal items"
+ },
+ "neighborhood/east-cambridge-harvard-university.jpg": {
+  "accept": false,
+  "reason": "people; university landmark"
+ },
+ "neighborhood/east-cambridge-mit-and-cambridge-from-prudential.jpg": {
+  "accept": false,
+  "reason": "aerial landmark view",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/4726785517"
+ },
+ "neighborhood/fenway-kenmore-remains-of-the-evans-way-footbrid.jpg": {
+  "accept": false,
+  "reason": "a pond, not houses or streets"
+ },
+ "neighborhood/jamaica-plain-benjamin-may-house-jamaica-plain.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house"
+ },
+ "neighborhood/jamaica-plain-georgian-boston-ma-loring-greenoug-2.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark) detail"
+ },
+ "neighborhood/jamaica-plain-georgian-boston-ma-loring-greenoug.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark)"
+ },
+ "neighborhood/jamaica-plain-loring-greenough-house-boston-ma.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Loring-Greenough_House_Boston_MA.jpg"
+ },
+ "neighborhood/melrose-amelia-bloomer-house-seneca-falls-ny.jpg": {
+  "accept": false,
+  "reason": "wrong place (New York)"
+ },
+ "neighborhood/melrose-elizabeth-cady-stanton-house-2012-07-31.jpg": {
+  "accept": false,
+  "reason": "wrong place; street sign"
+ },
+ "neighborhood/melrose-isabella-hooker-house-interior-hartford.jpg": {
+  "accept": false,
+  "reason": "wrong place (Hartford); interior"
+ },
+ "neighborhood/melrose-rebecca-latimer-felton-house-ruins-carte.jpg": {
+  "accept": false,
+  "reason": "wrong place; ruins"
+ },
+ "neighborhood/roxbury-aaron-d-williams-birthplace-roxbury.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house"
+ },
+ "neighborhood/south-end-2011-southend-boston-5576671995.jpg": {
+  "accept": false,
+  "reason": "a person; readable license plates",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2011_SouthEnd_Boston_5576671995.jpg"
+ },
+ "neighborhood/south-end-20180527-02-boston-ma-back-bay.jpg": {
+  "accept": false,
+  "reason": "landmark tower; signs; likely a person at the door"
+ },
+ "neighborhood/south-end-storrow-drive-panorama.jpg": {
+  "accept": false,
+  "reason": "panorama strip; highway, not houses"
+ },
+ "neighborhood/symphony-boston-crosswalk-cropped.jpg": {
+  "accept": false,
+  "reason": "a person; store signs"
+ },
+ "neighborhood/symphony-camden-street-end-of-southwest-corridor.jpg": {
+  "accept": false,
+  "reason": "stairs and a dumpster, not houses"
+ },
+ "neighborhood/symphony-gainsborough-street-16147585360.jpg": {
+  "accept": false,
+  "reason": "historic photo; people"
+ },
+ "neighborhood/symphony-nec-s-jordan-hall-building-evening.jpg": {
+  "accept": false,
+  "reason": "concert hall (landmark); people; bus"
+ },
+ "neighborhood/davis-square-davis-square-january-2009.jpg": {
+  "accept": false,
+  "reason": "review round 1: brand banner; a probable pedestrian; commercial square",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Davis-square-january-2009.jpg"
+ },
+ "bedroom/bed-bedsheets.jpg": {
+  "accept": false,
+  "reason": "dark, low quality"
+ },
+ "bedroom/bed-pillow.jpg": {
+  "accept": false,
+  "reason": "a readable number on the wall decor"
+ },
+ "bedroom/bed-sheet.jpg": {
+  "accept": false,
+  "reason": "not a room (a mug and a clock on a blanket)"
+ },
+ "bedroom/sleeping-bed.jpg": {
+  "accept": false,
+  "reason": "a person's arm"
+ },
+ "bedroom/white-bed.jpg": {
+  "accept": false,
+  "reason": "not a room (a backpack and a magazine)"
+ },
+ "neighborhood/boston-downtown-misc-photos-roll-95938-027-50010.jpg": {
+  "accept": false,
+  "reason": "people; brand names"
+ },
+ "neighborhood/boston-downtown-misc-photos-roll-95938-028-50010.jpg": {
+  "accept": false,
+  "reason": "people; price signs"
+ },
+ "neighborhood/boston-downtown-misc-photos-roll-95938-030-50009.jpg": {
+  "accept": false,
+  "reason": "people; brand names"
+ },
+ "neighborhood/boston-downtown-misc-photos-roll-95938-031-50009.jpg": {
+  "accept": false,
+  "reason": "people; landmark"
+ },
+ "neighborhood/brighton-9-easton-st-brighton.jpg": {
+  "accept": false,
+  "reason": "historic photo; the title is a street address"
+ },
+ "neighborhood/brighton-the-parsons-house-brighton.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house; a number on it"
+ },
+ "neighborhood/cambridge-alicia-harvard-yard-harvard-university.jpg": {
+  "accept": false,
+  "reason": "a person (portrait)"
+ },
+ "neighborhood/cambridge-cambridge-longfellow-house.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark)"
+ },
+ "neighborhood/cambridge-harvard-university.jpg": {
+  "accept": false,
+  "reason": "people; university landmark"
+ },
+ "neighborhood/cambridge-harvard-yard-harvard-university-cambri.jpg": {
+  "accept": false,
+  "reason": "people; university landmark"
+ },
+ "neighborhood/coolidge-corner-coolidge-corner-2.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur"
+ },
+ "neighborhood/coolidge-corner-coolidge-corner-3.jpg": {
+  "accept": false,
+  "reason": "people at the station"
+ },
+ "neighborhood/coolidge-corner-coolidge-corner.jpg": {
+  "accept": false,
+  "reason": "a person at the station; landmark",
+  "source_url": "https://www.flickr.com/photos/57325827@N00/11121242633"
+ },
+ "neighborhood/coolidge-corner-good-vibrations-brookline-ma.jpg": {
+  "accept": false,
+  "reason": "store brands; a street number"
+ },
+ "neighborhood/east-cambridge-2008-03-22-03-23-boston-153-cambr.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark); low resolution"
+ },
+ "neighborhood/east-cambridge-2008-03-22-03-23-boston-164-cambr.jpg": {
+  "accept": false,
+  "reason": "people; university landmark"
+ },
+ "neighborhood/fenway-kenmore-martin-milmore-school-boston-mass.jpg": {
+  "accept": false,
+  "reason": "school (landmark); a sign"
+ },
+ "neighborhood/fenway-kenmore-martin-milmore-school-boston-mass-2.jpg": {
+  "accept": false,
+  "reason": "school (landmark)"
+ },
+ "neighborhood/fenway-kenmore-martin-milmore-school-boston-mass-3.jpg": {
+  "accept": false,
+  "reason": "school (landmark)"
+ },
+ "neighborhood/fenway-kenmore-ramler-park-boston-ma-dsc06986.jpg": {
+  "accept": false,
+  "reason": "a fountain, not houses or streets"
+ },
+ "neighborhood/jamaica-plain-curtis-house-lamartine-street.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2885419042"
+ },
+ "neighborhood/jamaica-plain-jamaica-plain-car-house.jpg": {
+  "accept": false,
+  "reason": "historic photo; handwritten caption"
+ },
+ "neighborhood/jamaica-plain-unplowed-sheridan-with-dsc-tx5.jpg": {
+  "accept": false,
+  "reason": "a person; a readable license plate; camera text"
+ },
+ "neighborhood/symphony-massachusetts-avenue-at-westland-avenue.jpg": {
+  "accept": false,
+  "reason": "historic photo; people; brand names",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Massachusetts_Avenue_at_Westland_Avenue_looking_north_-TP020-_(6082756386).jpg"
+ },
+ "neighborhood/symphony-westland-gate-and-fire-alarm-office-jul.jpg": {
+  "accept": false,
+  "reason": "a person; street signs",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Westland_Gate_and_Fire_Alarm_Office,_July_2021.jpg"
+ },
+ "neighborhood/symphony-westland-gate-july-2021.jpg": {
+  "accept": false,
+  "reason": "people; store sign",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Westland_Gate,_July_2021.jpg"
+ },
+ "neighborhood/symphony-westlandavenueboston.jpg": {
+  "accept": false,
+  "reason": "people; readable license plate; store sign",
+  "source_url": "https://commons.wikimedia.org/wiki/File:WestlandAvenueBoston.jpg"
+ },
+ "neighborhood/melrose-photo-of-230-melrose-2024-wp.jpg": {
+  "accept": false,
+  "reason": "review round 1: wrong place (Newton, not Melrose); house address in the title; a possible person",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Photo_of_230_Melrose_2024_WP.jpg"
+ },
+ "bedroom/a-bed-with-a-blue-bed-cover-and-a-white-blanket.jpg": {
+  "accept": false,
+  "reason": "dim; a framed certificate with text"
+ },
+ "bedroom/a-small-room-with-a-single-bed-pink-blanket-wood.jpg": {
+  "accept": false,
+  "reason": "museum room (labels on the furniture)"
+ },
+ "bedroom/a-traditional-bedroom-featuring-a-wooden-bed-wit.jpg": {
+  "accept": false,
+  "reason": "museum room (labels, portrait)"
+ },
+ "bedroom/apartment-bed.jpg": {
+  "accept": false,
+  "reason": "computer rendering, not a photo; computer logo"
+ },
+ "bedroom/bed-table.jpg": {
+  "accept": false,
+  "reason": "readable wall lettering"
+ },
+ "bedroom/brown-leather.jpg": {
+  "accept": false,
+  "reason": "not a room (clothes and shoes)"
+ },
+ "bedroom/home-house.jpg": {
+  "accept": false,
+  "reason": "not a room (guitar close-up)"
+ },
+ "bedroom/pillow-case.jpg": {
+  "accept": false,
+  "reason": "readable text on the pillow"
+ },
+ "bedroom/room-chairs.jpg": {
+  "accept": false,
+  "reason": "review round 1: Apple logo on the computer",
+  "source_url": "https://stocksnap.io/photo/room-chairs-ANPIK80BTA"
+ },
+ "bedroom/room-inside.jpg": {
+  "accept": false,
+  "reason": "hotel-like lounge"
+ },
+ "bedroom/room-office.jpg": {
+  "accept": false,
+  "reason": "readable poster text"
+ },
+ "bedroom/white-room.jpg": {
+  "accept": false,
+  "reason": "office meeting room; exit sign"
+ },
+ "bedroom/living-room.jpg": {
+  "accept": false,
+  "reason": "office lobby, not a bedroom"
+ },
+ "bedroom/dark-room.jpg": {
+  "accept": false,
+  "reason": "too dark"
+ },
+ "bedroom/dark-room-2.jpg": {
+  "accept": false,
+  "reason": "brand logo (computer)"
+ },
+ "bedroom/dark-room-3.jpg": {
+  "accept": false,
+  "reason": "holiday tree; not a room"
+ },
+ "bedroom/dark-room-4.jpg": {
+  "accept": false,
+  "reason": "too dark; a lamp only"
+ },
+ "bedroom/dark-room-5.jpg": {
+  "accept": false,
+  "reason": "readable typed page"
+ },
+ "bedroom/dark-room-6.jpg": {
+  "accept": false,
+  "reason": "not a room (coffee)"
+ },
+ "bedroom/hand-bed.jpg": {
+  "accept": false,
+  "reason": "a person's arm"
+ },
+ "bedroom/house-architecture.jpg": {
+  "accept": false,
+  "reason": "a possible silhouette behind the blinds"
+ },
+ "bedroom/meeting-room.jpg": {
+  "accept": false,
+  "reason": "restaurant hall, not a home"
+ },
+ "bedroom/stuff-toy.jpg": {
+  "accept": false,
+  "reason": "not a room (toy)"
+ },
+ "bedroom/tablet-computer.jpg": {
+  "accept": false,
+  "reason": "not a room (tablet)"
+ },
+ "bedroom/a-cluster-of-fresh-green-coconuts-resting-on-a-b.jpg": {
+  "accept": false,
+  "reason": "not a room (coconuts)"
+ },
+ "bedroom/clear-flowing-river-with-large-smooth-stones-on.jpg": {
+  "accept": false,
+  "reason": "not a room (river)"
+ },
+ "common/house-interior.jpg": {
+  "accept": false,
+  "reason": "brand packaging (cereal boxes); luxury kitchen"
+ },
+ "neighborhood/boston-downtown-acorn-street-beacon-hill-boston.jpg": {
+  "accept": false,
+  "reason": "landmark street (Acorn Street); Boston Downtown already has a photo"
+ },
+ "neighborhood/boston-downtown-gas-street-lamp.jpg": {
+  "accept": false,
+  "reason": "archive photo of a lamp, not a street"
+ },
+ "neighborhood/boston-downtown-morning-light-beacon-hill-boston.jpg": {
+  "accept": false,
+  "reason": "low quality (320 px); parked cars"
+ },
+ "neighborhood/brighton-ferry-street-corner-bennett-street-ever.jpg": {
+  "accept": false,
+  "reason": "people; street sign; wrong place (Everett); archive print",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/7651827818"
+ },
+ "neighborhood/cambridge-cambridge-henry-vassall-house.jpg": {
+  "accept": false,
+  "reason": "landmark (historic house)"
+ },
+ "neighborhood/cambridge-harvard-square-cambridge-mass.jpg": {
+  "accept": false,
+  "reason": "landmark; old postcard"
+ },
+ "neighborhood/cambridge-ken-harvard-yard-harvard-university-ca.jpg": {
+  "accept": false,
+  "reason": "landmark (Harvard Yard)"
+ },
+ "neighborhood/coolidge-corner-coolidge-corner-4.jpg": {
+  "accept": false,
+  "reason": "brand advertising and signs on the trolley"
+ },
+ "neighborhood/coolidge-corner-edward-devotion-house-harvard-st.jpg": {
+  "accept": false,
+  "reason": "landmark (historic house)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589461259"
+ },
+ "neighborhood/coolidge-corner-goddard-house-325-warren-street.jpg": {
+  "accept": false,
+  "reason": "landmark; address in the title; archive photo",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589469307"
+ },
+ "neighborhood/coolidge-corner-the-old-goddard-house-at-325-war.jpg": {
+  "accept": false,
+  "reason": "landmark; address in the title; archive photo",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2590304790"
+ },
+ "neighborhood/fenway-kenmore-ramler-park-boston-ma-dsc06988.jpg": {
+  "accept": false,
+  "reason": "near-duplicate; Fenway/Kenmore already has a photo"
+ },
+ "neighborhood/fenway-kenmore-ramler-park-boston-ma-dsc06990.jpg": {
+  "accept": false,
+  "reason": "near-duplicate; Fenway/Kenmore already has a photo"
+ },
+ "neighborhood/fenway-kenmore-ramler-park-boston-ma-dsc06991.jpg": {
+  "accept": false,
+  "reason": "near-duplicate; Fenway/Kenmore already has a photo"
+ },
+ "neighborhood/jamaica-plain-51-55-heath-street-jamaica-plain-m.jpg": {
+  "accept": false,
+  "reason": "thin panorama; parked cars; address in the title",
+  "source_url": "https://www.flickr.com/photos/22759219@N03/8915092327"
+ },
+ "neighborhood/jamaica-plain-neighbors-3.jpg": {
+  "accept": false,
+  "reason": "not a street (snow close-up)"
+ },
+ "neighborhood/jamaica-plain-neighbors-4.jpg": {
+  "accept": false,
+  "reason": "not a street (snow close-up)"
+ },
+ "neighborhood/jamaica-plain-workers-at-the-jamaica-plain-post.jpg": {
+  "accept": false,
+  "reason": "people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589593563"
+ },
+ "neighborhood/roxbury-georgian-boston-ma-shirley-eustis-house.jpg": {
+  "accept": false,
+  "reason": "landmark (historic house)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Georgian_-_Boston,_MA_-_Shirley-Eustis_House_(1).jpg"
+ },
+ "neighborhood/south-end-looking-s-from-garden-onto-decatur-pl.jpg": {
+  "accept": false,
+  "reason": "wrong city (Washington DC)",
+  "source_url": "https://www.flickr.com/photos/23165290@N00/10101557016"
+ },
+ "neighborhood/south-end-sunken-garden-02-woodrow-wilson-house.jpg": {
+  "accept": false,
+  "reason": "wrong city (Washington DC)",
+  "source_url": "https://www.flickr.com/photos/23165290@N00/10101570103"
+ },
+ "neighborhood/south-end-sunken-garden-woodrow-wilson-house-was.jpg": {
+  "accept": false,
+  "reason": "wrong city (Washington DC)",
+  "source_url": "https://www.flickr.com/photos/23165290@N00/10101482204"
+ },
+ "neighborhood/symphony-nec-s-jordan-hall-building-daytime.jpg": {
+  "accept": false,
+  "reason": "landmark (concert hall)"
+ },
+ "bedroom/a-cozy-sitting-room-featuring-a-mix-of-upholster.jpg": {
+  "accept": false,
+  "reason": "palace-like sitting room; portraits"
+ },
+ "bedroom/a-small-yellow-toy-jet-is-resting-on-a-red-leath.jpg": {
+  "accept": false,
+  "reason": "not a room (toy)"
+ },
+ "bedroom/antique-filipino-living-room-with-white-walls-te.jpg": {
+  "accept": false,
+  "reason": "antique living room, not a bedroom"
+ },
+ "bedroom/conference-room.jpg": {
+  "accept": false,
+  "reason": "office, not a home"
+ },
+ "bedroom/dark-room-7.jpg": {
+  "accept": false,
+  "reason": "readable banner text; dark"
+ },
+ "bedroom/dark-room-8.jpg": {
+  "accept": false,
+  "reason": "boat deck, not a room"
+ },
+ "bedroom/dark-room-9.jpg": {
+  "accept": false,
+  "reason": "too dark (13 KB), not a bedroom"
+ },
+ "bedroom/interior-of-a-room-that-has-dropcloths-on-the-fl.jpg": {
+  "accept": false,
+  "reason": "room under renovation"
+ },
+ "bedroom/interior-view-of-a-room-with-wooden-paneled-wall.jpg": {
+  "accept": false,
+  "reason": "not a bedroom (paneled hall)"
+ },
+ "bedroom/modern-conference-room-with-a-long-wooden-table.jpg": {
+  "accept": false,
+  "reason": "office, not a home"
+ },
+ "bedroom/playful-doll-room-surprise.jpg": {
+  "accept": false,
+  "reason": "not a room (doll)"
+ },
+ "bedroom/room-collections.jpg": {
+  "accept": false,
+  "reason": "shop window; brand logos on skateboards"
+ },
+ "bedroom/room-lined-with-24-gauge-stainless-steel-for-enh.jpg": {
+  "accept": false,
+  "reason": "industrial room, not a home"
+ },
+ "bedroom/sajek-room-for-rest.jpg": {
+  "accept": false,
+  "reason": "building exterior; car; sign text"
+ },
+ "bedroom/the-orange-interior-a-room-with-orange-wall-and.jpg": {
+  "accept": false,
+  "reason": "not a bedroom (cafe-like interior)"
+ },
+ "bedroom/white-paper-style-hanging-pendant-lamp-glowing-w.jpg": {
+  "accept": false,
+  "reason": "not a room (lamp close-up)"
+ },
+ "bedroom/architecture-building.jpg": {
+  "accept": false,
+  "reason": "building exterior; palm trees"
+ },
+ "bedroom/architecture-building-2.jpg": {
+  "accept": false,
+  "reason": "building exterior, not a room"
+ },
+ "bedroom/architecture-building-3.jpg": {
+  "accept": false,
+  "reason": "building exterior; palm trees"
+ },
+ "bedroom/architecture-building-4.jpg": {
+  "accept": false,
+  "reason": "building exterior; a car"
+ },
+ "bedroom/architecture-building-5.jpg": {
+  "accept": false,
+  "reason": "building exterior, not a room"
+ },
+ "bedroom/architecture-building-6.jpg": {
+  "accept": false,
+  "reason": "building exterior, not a room"
+ },
+ "bedroom/ceiling-shot-with-minimalist-chandelier-surround.jpg": {
+  "accept": false,
+  "reason": "pavilion, not a room"
+ },
+ "bedroom/curtains-window.jpg": {
+  "accept": false,
+  "reason": "window close-up; a car outside"
+ },
+ "bedroom/door-window.jpg": {
+  "accept": false,
+  "reason": "office corridor, not a home"
+ },
+ "bedroom/four-handcrafted-dolls-made-of-colorful-yarn-and.jpg": {
+  "accept": false,
+  "reason": "not a room (dolls)"
+ },
+ "bedroom/grill-window.jpg": {
+  "accept": false,
+  "reason": "not a room (window close-up)"
+ },
+ "bedroom/house-grass.jpg": {
+  "accept": false,
+  "reason": "building exterior, not a room"
+ },
+ "bedroom/house-home-3.jpg": {
+  "accept": false,
+  "reason": "not a room (curtain close-up)"
+ },
+ "bedroom/house-interior-2.jpg": {
+  "accept": false,
+  "reason": "holiday tree; not a room"
+ },
+ "bedroom/house-outside.jpg": {
+  "accept": false,
+  "reason": "building exterior, not a room"
+ },
+ "bedroom/japan-culture.jpg": {
+  "accept": false,
+  "reason": "garden, not a room"
+ },
+ "bedroom/nature-landscape.jpg": {
+  "accept": false,
+  "reason": "landscape, not a room"
+ },
+ "bedroom/old-styled-window-with-curtains-in-both-side.jpg": {
+  "accept": false,
+  "reason": "not a room (window close-up)"
+ },
+ "bedroom/restaurant-table.jpg": {
+  "accept": false,
+  "reason": "restaurant, not a home"
+ },
+ "bedroom/view-on-the-swiss-alps-through-a-window-from-rig.jpg": {
+  "accept": false,
+  "reason": "mountain view; hotel-like"
+ },
+ "bedroom/window-blackandwhite.jpg": {
+  "accept": false,
+  "reason": "not a room (blinds close-up)"
+ },
+ "bedroom/window-curtain.jpg": {
+  "accept": false,
+  "reason": "a person's hand"
+ },
+ "bedroom/windows-panes.jpg": {
+  "accept": false,
+  "reason": "building exterior; readable numbers"
+ },
+ "bedroom/wood-logcabin.jpg": {
+  "accept": false,
+  "reason": "cabin, not a city apartment"
+ },
+ "bedroom/guest-bedroom-3.jpg": {
+  "accept": false,
+  "reason": "review round 1: framed engravings show people; hotel-like",
+  "source_url": "https://www.flickr.com/photos/49725418@N07/6521577135"
+ },
+ "bedroom/more-bedroom-after.jpg": {
+  "accept": false,
+  "reason": "review round 1: teddy bear, dog bed and toys (personal items)",
+  "source_url": "https://www.flickr.com/photos/98676319@N00/3944895047"
+ },
+ "bedroom/1991-chemin-du-coussou-the-cottage-bedroom-after-2.jpg": {
+  "accept": false,
+  "reason": "low quality scan; clutter"
+ },
+ "bedroom/1991-chemin-du-coussou-the-cottage-bedroom-after.jpg": {
+  "accept": false,
+  "reason": "low quality scan; clutter"
+ },
+ "bedroom/2-master-bedroom-after.jpg": {
+  "accept": false,
+  "reason": "canopy bed, luxury; mirror"
+ },
+ "bedroom/20200810-181419.jpg": {
+  "accept": false,
+  "reason": "near-duplicate of an accepted photo"
+ },
+ "bedroom/20200810-181457.jpg": {
+  "accept": false,
+  "reason": "near-duplicate of an accepted photo"
+ },
+ "bedroom/bedroom-after.jpg": {
+  "accept": false,
+  "reason": "window close-up, not a bedroom view"
+ },
+ "bedroom/bedroom-makeover-1.jpg": {
+  "accept": false,
+  "reason": "mid-renovation (bed frame on the floor)"
+ },
+ "bedroom/bedroom-makeover-2-2.jpg": {
+  "accept": false,
+  "reason": "mid-renovation (empty bed frame)"
+ },
+ "bedroom/bedroom-makeover-2.jpg": {
+  "accept": false,
+  "reason": "cluttered personal items"
+ },
+ "bedroom/bedroom-makeover.jpg": {
+  "accept": false,
+  "reason": "framed photo grid may show people; clutter"
+ },
+ "bedroom/dokumentacja-jak-kroszak-spedza-wolne-dni.jpg": {
+  "accept": false,
+  "reason": "mid-renovation; dark"
+ },
+ "bedroom/guest-bedroom-07-2010.jpg": {
+  "accept": false,
+  "reason": "readable poster text"
+ },
+ "bedroom/guest-bedroom-2.jpg": {
+  "accept": false,
+  "reason": "dark, low quality"
+ },
+ "bedroom/guest-bedroom-4.jpg": {
+  "accept": false,
+  "reason": "not a room (shoes)"
+ },
+ "bedroom/main-guest-bedroom-john-johnson-farm-hiram-ohio.jpg": {
+  "accept": false,
+  "reason": "historic house museum"
+ },
+ "bedroom/small-guest-bedroom.jpg": {
+  "accept": false,
+  "reason": "dark window; dated floral decor"
+ },
+ "bedroom/twin-guest-bedroom.jpg": {
+  "accept": false,
+  "reason": "cabin-like decor; mounted artifacts"
+ },
+ "neighborhood/brighton-oak-square-brighton.jpg": {
+  "accept": false,
+  "reason": "historic photo; handwritten caption",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/16094807079"
+ },
+ "neighborhood/cambridge-house-cambridge-ma-dsc08968.jpg": {
+  "accept": false,
+  "reason": "a readable number on the mailbox",
+  "source_url": "https://commons.wikimedia.org/wiki/File:House_-_Cambridge,_MA_-_DSC08968.jpg"
+ },
+ "neighborhood/cambridge-lincoln-institute-of-land-policy-cambr.jpg": {
+  "accept": false,
+  "reason": "named institution (landmark), not housing",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lincoln_Institute_of_Land_Policy_-_Cambridge,_MA_-_DSC00178.JPG"
+ },
+ "neighborhood/cambridge-rowhouses-cambridge-ma.jpg": {
+  "accept": false,
+  "reason": "Cambridge already has a photo; parked car",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Rowhouses_-_Cambridge,_MA.jpg"
+ },
+ "neighborhood/east-cambridge-mit-view-from-senior-house-in-eas.jpg": {
+  "accept": false,
+  "reason": "historic photo; parked cars; university",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/4712886463"
+ },
+ "neighborhood/east-cambridge-mit-view-from-senior-house-in-eas-2.jpg": {
+  "accept": false,
+  "reason": "historic photo; parked cars; university",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/4713524560"
+ },
+ "bedroom/45744f9d11c175e7.jpg": {
+  "accept": true,
+  "was": "bedroom/20200810-181454.jpg"
+ },
+ "bedroom/ef7694755acb469c.jpg": {
+  "accept": true,
+  "was": "bedroom/bed-room.jpg"
+ },
+ "bedroom/e4fa43a67791f2f2.jpg": {
+  "accept": true,
+  "was": "bedroom/bed-sheets.jpg"
+ },
+ "bedroom/94d54acacec192fa.jpg": {
+  "accept": true,
+  "was": "bedroom/bedroom-bed-2.jpg"
+ },
+ "bedroom/5b3c9ca4516d0ba8.jpg": {
+  "accept": true,
+  "was": "bedroom/bedroom-bed.jpg"
+ },
+ "bedroom/7afe2f467ef52cda.jpg": {
+  "accept": true,
+  "was": "bedroom/bedroom-big-bed.jpg"
+ },
+ "bedroom/173cf5425de7b909.jpg": {
+  "accept": true,
+  "was": "bedroom/bedroom-lampshade.jpg"
+ },
+ "bedroom/528413e285b71bbd.jpg": {
+  "accept": false,
+  "was": "bedroom/chair-pillow.jpg",
+  "reason": "review round 2: an object at the edge that may be a head; a loft with no bed",
+  "source_url": "https://stocksnap.io/photo/chair-pillow-V24XMHT4Q6"
+ },
+ "bedroom/2f801fc0db888b7c.jpg": {
+  "accept": true,
+  "was": "bedroom/employee-housing-improvement-project-goal-2-bedr.jpg"
+ },
+ "bedroom/ff7f1b1e031d27d0.jpg": {
+  "accept": true,
+  "was": "bedroom/goal-2-housing-project-master-bedroom-after.jpg"
+ },
+ "bedroom/98ddb2a7a9a04e71.jpg": {
+  "accept": true,
+  "was": "bedroom/guest-bedroom.jpg"
+ },
+ "bedroom/0745edc27c5f68ce.jpg": {
+  "accept": true,
+  "was": "bedroom/house-home-2.jpg"
+ },
+ "bedroom/a5dc630e200f814f.jpg": {
+  "accept": true,
+  "was": "bedroom/house-home.jpg"
+ },
+ "bedroom/580f63c164f24975.jpg": {
+  "accept": true,
+  "was": "bedroom/housing-improvement-project-goal-2-canyon-mess-h.jpg"
+ },
+ "bedroom/c56d2efc526e6258.jpg": {
+  "accept": true,
+  "was": "bedroom/pillows-sheets.jpg"
+ },
+ "bedroom/a29c9e34113230e1.jpg": {
+  "accept": true,
+  "was": "bedroom/room-glass.jpg"
+ },
+ "bedroom/d91d28e7dea816e9.jpg": {
+  "accept": true,
+  "was": "bedroom/sands-apartments-bedroom.jpg"
+ },
+ "bedroom/18af9c10bc141b7d.jpg": {
+  "accept": true,
+  "was": "bedroom/sleeping-room.jpg"
+ },
+ "bedroom/ed32366df8aef44d.jpg": {
+  "accept": true,
+  "was": "bedroom/spare-bedroom-3.jpg"
+ },
+ "bedroom/cb44bd62228b5de8.jpg": {
+  "accept": true,
+  "was": "bedroom/spare-bedroom-5.jpg"
+ },
+ "bedroom/c53ee32090e6ae35.jpg": {
+  "accept": true,
+  "was": "bedroom/window-curtains.jpg"
+ },
+ "common/bf0175d42b4375d7.jpg": {
+  "accept": true,
+  "was": "common/apartment-kitchen-2.jpg"
+ },
+ "common/8b501da8dab8625f.jpg": {
+  "accept": true,
+  "was": "common/bluetooth-black.jpg"
+ },
+ "common/1d2d111bec6eea67.jpg": {
+  "accept": false,
+  "was": "common/hk-mid-levels-2-seymour-road-goldwin-heights-kit.jpg",
+  "reason": "review round 1: a building's street address in the title; an appliance brand badge",
+  "source_url": "https://commons.wikimedia.org/wiki/File:HK_Mid-levels_2_Seymour_Road_%E9%AB%98%E9%9B%B2%E8%87%BA_Goldwin_Heights_Kitchen_interior_Oct-11-2010.JPG"
+ },
+ "common/737d6c1f962e79f4.jpg": {
+  "accept": true,
+  "was": "common/living-room-couch-2.jpg"
+ },
+ "common/b5457005955e1f65.jpg": {
+  "accept": true,
+  "was": "common/living-room-couch-tv.jpg"
+ },
+ "common/8fa684c41d01f4dc.jpg": {
+  "accept": true,
+  "was": "common/riverside-plaza-2014-08-26-apartment-interior-4.jpg"
+ },
+ "common/9eecf9a450087c2d.jpg": {
+  "accept": true,
+  "was": "common/sands-apartments-kitchen-sink-and-cupboards.jpg"
+ },
+ "common/905da9ca14cd89ed.jpg": {
+  "accept": true,
+  "was": "common/stafford-kitchen.jpg"
+ },
+ "common/e334f288cd123ee1.jpg": {
+  "accept": false,
+  "was": "common/white-kitchen.jpg",
+  "reason": "review round 4: a hand-shaped figurine on the sill",
+  "source_url": "https://commons.wikimedia.org/wiki/File:White_Kitchen.jpg"
+ },
+ "neighborhood/d4e077a66d81f28e.jpg": {
+  "accept": true,
+  "was": "neighborhood/allston-allston-boston-street-scene-i.jpg"
+ },
+ "neighborhood/d4763514585d7919.jpg": {
+  "accept": true,
+  "neighborhood": "Back Bay",
+  "note": "title says Back Bay; was searched for South End",
+  "was": "neighborhood/back-bay-boston-backbay-brownstones.jpg"
+ },
+ "neighborhood/43f7097236a86b47.jpg": {
+  "accept": true,
+  "was": "neighborhood/boston-downtown-beacon-hill-boston.jpg",
+  "neighborhood": "Beacon Hill",
+  "note": "title says Beacon Hill (a pool neighborhood); was searched for Boston Downtown"
+ },
+ "neighborhood/d2822d1f215aae90.jpg": {
+  "accept": true,
+  "was": "neighborhood/cambridge-house-cambridge-ma-02.jpg"
+ },
+ "neighborhood/d8a119add0a8b033.jpg": {
+  "accept": true,
+  "was": "neighborhood/fenway-kenmore-ramler-park-boston-ma-dsc06987.jpg"
+ },
+ "neighborhood/beee4ce07380fabd.jpg": {
+  "accept": false,
+  "was": "neighborhood/west-medford-mystic-river-mystic-valley-parkway.jpg",
+  "reason": "review round 2: a numbered route sign; a river and bridge, not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Mystic_River_-_Mystic_Valley_Parkway_bridge_near_West_Medford.jpg"
+ },
+ "neighborhood/9fe6d6e333633b1f.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house; a number on it (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2885429020"
+ },
+ "neighborhood/cecb7f6343d748a1.jpg": {
+  "accept": false,
+  "reason": "historic photo; the title is a street address (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/7198445860"
+ },
+ "neighborhood/dafc6a814bdd4b13.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2885429252"
+ },
+ "neighborhood/e4e33b515faea185.jpg": {
+  "accept": false,
+  "reason": "historic photo; a number written on it (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2885429448"
+ },
+ "neighborhood/1782cb9a713bf548.jpg": {
+  "accept": false,
+  "reason": "utility building with signs, not houses (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Coolidge_Corner_traction_power_substation,_April_2016.JPG"
+ },
+ "neighborhood/64671756bf0fa1b1.jpg": {
+  "accept": false,
+  "reason": "people; landmark (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Temple_Ohabei_Shalom_Brookline_Massachusetts.jpg"
+ },
+ "neighborhood/748a4624699d6a37.jpg": {
+  "accept": false,
+  "reason": "people; store signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Intersection_of_Harvard_and_Beacon_Streets,_Coolidge_Corner,_Brookline,_MA.JPG"
+ },
+ "neighborhood/e1981700aac94fdb.jpg": {
+  "accept": false,
+  "reason": "school (landmark) (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Edward_Devotion_School,_Brookline_MA.jpg"
+ },
+ "neighborhood/1a8026fe13a24538.jpg": {
+  "accept": false,
+  "reason": "a wall with text, not a street (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Not_Art,_Somerville_MA.jpg"
+ },
+ "neighborhood/6027e34348f3892a.jpg": {
+  "accept": false,
+  "reason": "library (landmark) with lettering (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:West_Somerville_Branch_Library.jpg"
+ },
+ "neighborhood/deedb6121d94bf1c.jpg": {
+  "accept": false,
+  "reason": "people; store and street signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Davis_Square_looking_north_down_Holland_Street_2.jpg"
+ },
+ "neighborhood/0082865bd51553a5.jpg": {
+  "accept": false,
+  "reason": "people; university landmark (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/28577026@N02/3494753676"
+ },
+ "neighborhood/1199336a41abd36f.jpg": {
+  "accept": false,
+  "reason": "aerial landmark view (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/4726785621"
+ },
+ "neighborhood/30001ec8201e4281.jpg": {
+  "accept": false,
+  "reason": "someone's own sublet listing photo; personal items (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/46835425@N00/3644056829"
+ },
+ "neighborhood/70518f7ae97aab22.jpg": {
+  "accept": false,
+  "reason": "people; university landmark (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/56619626@N05/7200948100"
+ },
+ "neighborhood/14a1557f0dc77d44.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark) detail (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Georgian_-_Boston,_MA_-_Loring-Greenough_House_(2).jpg"
+ },
+ "neighborhood/22961c830ad4af1c.jpg": {
+  "accept": false,
+  "reason": "historic photo of a named house (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2885406994"
+ },
+ "neighborhood/74954046be2c3a89.jpg": {
+  "accept": false,
+  "reason": "store signs and brand names (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Galway_House_restaurant_in_Jamaica_Plain,_Boston_July_2026.jpg"
+ },
+ "neighborhood/f892e1079f5dbaaa.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark) detail (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Georgian_-_Boston,_MA_-_Loring-Greenough_House_(1).jpg"
+ },
+ "neighborhood/173d7d90c858eccd.jpg": {
+  "accept": false,
+  "reason": "people at the bus stop; license plates (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Looking_along_Main_Street_in_Kendall_Square_at_sunset,_December_2021.jpg"
+ },
+ "neighborhood/7890de26a3b2f0f6.jpg": {
+  "accept": false,
+  "reason": "people (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ames_Street_and_Main_Street_intersection.jpg"
+ },
+ "neighborhood/94ce549dd8e30f70.jpg": {
+  "accept": false,
+  "reason": "food, not a street (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Biscuits_and_gravy.jpg"
+ },
+ "neighborhood/52cad44e77b3b19f.jpg": {
+  "accept": false,
+  "reason": "readable number over the door (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Beebe_Estate.JPG"
+ },
+ "neighborhood/67b4ebb3edaf2fdc.jpg": {
+  "accept": false,
+  "reason": "wrong place (Hartford); interior (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Isabella_Hooker_House_(Interior),_Hartford,_CT_(April_2026).jpg"
+ },
+ "neighborhood/abbdeb111ba68a93.jpg": {
+  "accept": false,
+  "reason": "wrong place; ruins (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Rebecca_Latimer_Felton_House_ruins,_Cartersville,_GA_Dec_2017.jpg"
+ },
+ "neighborhood/e99a5e6d735f30e0.jpg": {
+  "accept": false,
+  "reason": "wrong place; street sign (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Elizabeth_Cady_Stanton_House_2012-07-31_jeh.jpg"
+ },
+ "neighborhood/48f2dd78b12b55b1.jpg": {
+  "accept": false,
+  "reason": "watermark (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Street_view@_St._Alphonsos.jpg"
+ },
+ "neighborhood/61a7bb60e409c836.jpg": {
+  "accept": false,
+  "reason": "people; store signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Westland_Avenue_at_Hemenway_Street_jeh.jpg"
+ },
+ "neighborhood/6f0edd12c392adf0.jpg": {
+  "accept": false,
+  "reason": "landmark church dominates (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2011_Massachusetts_6584969753.jpg"
+ },
+ "neighborhood/22d33f95e0e7705a.jpg": {
+  "accept": false,
+  "reason": "a person at the shelter (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Packards_Corner_station,_April_2016.JPG"
+ },
+ "neighborhood/df5e20a6cdd81147.jpg": {
+  "accept": false,
+  "reason": "people (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Platforms_at_Packards_Corner_station,_August_2018.JPG"
+ },
+ "neighborhood/f8f966e8ea6afdf1.jpg": {
+  "accept": false,
+  "reason": "people; billboards and brand signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Packardscorner.jpg"
+ },
+ "neighborhood/7f3ebb6dac67a8f6.jpg": {
+  "accept": false,
+  "reason": "a person; store signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Boston_-_Crosswalk_(cropped).JPG"
+ },
+ "neighborhood/d376104ed99e61d9.jpg": {
+  "accept": false,
+  "reason": "historic photo; people (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Gainsborough_Street_(16147585360).jpg"
+ },
+ "neighborhood/e3e4c3bd7e2fe6c0.jpg": {
+  "accept": false,
+  "reason": "concert hall (landmark); people; bus (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NEC%27s_Jordan_Hall_Building_Evening.jpg"
+ },
+ "neighborhood/f96a66515c714605.jpg": {
+  "accept": false,
+  "reason": "stairs and a dumpster, not houses (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Camden_Street_end_of_Southwest_Corridor_footbridge,_September_2025.jpg"
+ },
+ "neighborhood/079417e4c7ef45ca.jpg": {
+  "accept": false,
+  "reason": "a road with utility paint marks; street name in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Brookline_Heath_St_e_9628_20190502.jpg"
+ },
+ "neighborhood/87c60d3454e1f7a5.jpg": {
+  "accept": false,
+  "reason": "a park path at night (Riverway), not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Night_scene_on_the_Boston_Riverway_(51307520179).jpg"
+ },
+ "neighborhood/91ebd9942c7eb65b.jpg": {
+  "accept": false,
+  "reason": "parked car with a plate; street name in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Acron_Road_Brookline_Massachusetts.jpg"
+ },
+ "neighborhood/fc4a0ad543f9f7c6.jpg": {
+  "accept": false,
+  "reason": "street sign; parked cars with plates",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Street_scene_in_Pill_Hill,_Brookline,_MA.JPG"
+ },
+ "neighborhood/41e3108a6435d958.jpg": {
+  "accept": false,
+  "reason": "a park and office buildings, not homes",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Seven_Hills_Park.jpg"
+ },
+ "neighborhood/bde676e5d364a862.jpg": {
+  "accept": false,
+  "reason": "a plaza with people at tables",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Cambridge,_MA_(2019)_-_01.jpg"
+ },
+ "neighborhood/26cce167b4458631.jpg": {
+  "accept": false,
+  "reason": "storefront sign (organization name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Sociedad_Latina_-_building.jpg"
+ },
+ "neighborhood/a0db264a138c34d4.jpg": {
+  "accept": false,
+  "reason": "historic photo; readable sign",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Watertown_Line_platforms_at_Packards_Corner,_April_1948.jpg"
+ },
+ "neighborhood/1ad721c502180fda.jpg": {
+  "accept": false,
+  "reason": "construction cones and tape; not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Roadside_green_infrastructure_in_Somerville,_MA.jpg"
+ },
+ "neighborhood/3ce34f036c71fbb4.jpg": {
+  "accept": false,
+  "reason": "night snow by a fence, not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Snowdrifts_and_footprints_at_night_Somerville_MA_Dec_2024.jpg"
+ },
+ "neighborhood/47bcf41eaadcc539.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:29_Meacham_Road,_Somerville,_Massachusetts.jpg"
+ },
+ "neighborhood/a0dc715ab02e26e9.jpg": {
+  "accept": false,
+  "reason": "a partly readable license plate",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Moreland_Street,_Somerville_MA.jpg"
+ },
+ "neighborhood/1c40007b4852c698.jpg": {
+  "accept": false,
+  "reason": "car brand emblems; plates on parked cars",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2011_SouthEnd_Boston_6315690963.jpg"
+ },
+ "neighborhood/3445d002cf663376.jpg": {
+  "accept": false,
+  "reason": "historic aerial photo; readable signs",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Northeasterly_from_roof_of_100_Arlington_Street.jpg"
+ },
+ "neighborhood/3eb54a6da08cfc8e.jpg": {
+  "accept": false,
+  "reason": "storefront brand name; a bank landmark",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Boston_Penny_Savings_Bank_building,_October_2026.jpg"
+ },
+ "neighborhood/8d195ba539d45929.jpg": {
+  "accept": false,
+  "reason": "aerial rooftops in snow, not street level",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2008_SouthEnd_snow_Boston_3188476678.jpg"
+ },
+ "neighborhood/d9b6123f9a943c8e.jpg": {
+  "accept": false,
+  "reason": "a parkway with no houses; street names in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Nonantum_Road_near_Water_Street,_June_2025.jpg"
+ },
+ "neighborhood/23f9385cc1ee0d26.jpg": {
+  "accept": false,
+  "reason": "historic landmark house (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:BrooklineMA_JamesHStandishHouse.jpg"
+ },
+ "neighborhood/2c6506e5ce2244d3.jpg": {
+  "accept": false,
+  "reason": "surplus: Brookline already has a better photo (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:BrooklineMA_53LindenStreet.jpg"
+ },
+ "neighborhood/6f69b62a284e04a0.jpg": {
+  "accept": false,
+  "reason": "people; store signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Streets_in_Boston_06.jpg"
+ },
+ "neighborhood/b4b156905e4627ea.jpg": {
+  "accept": false,
+  "reason": "store brands; a street number (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Good_Vibrations,_Brookline_MA.jpg"
+ },
+ "neighborhood/de33851efdb989ad.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/85126743@N00/534482733"
+ },
+ "neighborhood/0f7a048dbd12b5cf.jpg": {
+  "accept": false,
+  "reason": "museum house (landmark); low resolution (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/28577026@N02/3493880325"
+ },
+ "neighborhood/1185d4771e641399.jpg": {
+  "accept": false,
+  "reason": "not a street (snow close-up) (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/15987368@N06/4251841843"
+ },
+ "neighborhood/3bccb7f8b18ac8bf.jpg": {
+  "accept": false,
+  "reason": "a person; a readable license plate; camera text (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/29953239@N07/5378982024"
+ },
+ "neighborhood/49fdd7cfbfa51e1f.jpg": {
+  "accept": false,
+  "reason": "not a street (snow close-up) (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/15987368@N06/4252612944"
+ },
+ "neighborhood/683c506b6c2b0fbf.jpg": {
+  "accept": false,
+  "reason": "historic photo; handwritten caption (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/16093397348"
+ },
+ "neighborhood/672c850a3c84cbce.jpg": {
+  "accept": false,
+  "reason": "wrong place (New York) (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Amelia_Bloomer_House_Seneca_Falls_NY.jpg"
+ },
+ "neighborhood/9f3a9c12e7d3d3ac.jpg": {
+  "accept": false,
+  "reason": "sign with the address and a company name (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:House_At_25_Clyde_St,_Somerville,_MA_-_condo_renovation_2.jpg"
+ },
+ "neighborhood/a5735ac9d8dc0b10.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:House_At_25_Clyde_St,_Somerville,_MA_-_off_foundation_3.jpg"
+ },
+ "neighborhood/be9c379e1de679c9.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Buildings_around_1658_Washington_Street,_Boston,_December_2025.jpg"
+ },
+ "neighborhood/797cdc1cdc14063e.jpg": {
+  "accept": false,
+  "reason": "landmark (concert hall) (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NEC%27s_Jordan_Hall_Building_daytime.jpg"
+ },
+ "neighborhood/3437bdbd7b573c0d.jpg": {
+  "accept": false,
+  "reason": "wrong place (Newton); a street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NewtonMA_215BrooklineStreet.jpg"
+ },
+ "neighborhood/1f550a5cb131d5f6.jpg": {
+  "accept": false,
+  "reason": "readable street emblem text",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Davis_Square_with_175th_anniversary_emblem_on_street.jpg"
+ },
+ "neighborhood/61784fa72b2d74e6.jpg": {
+  "accept": false,
+  "reason": "commercial intersection, not homes",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Davis_Square_intersection.jpg"
+ },
+ "neighborhood/6332c316f4c93810.jpg": {
+  "accept": false,
+  "reason": "a named ice rink (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kendall_Square_Ice_Rink_Cambridge_(17489239872).jpg"
+ },
+ "neighborhood/6dc2c5fda69d5c3a.jpg": {
+  "accept": false,
+  "reason": "a Harvard boathouse (landmark)",
+  "source_url": "https://www.flickr.com/photos/24736216@N07/4718501363"
+ },
+ "neighborhood/70b51b9cda959ad2.jpg": {
+  "accept": false,
+  "reason": "historic 1899 photo",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kendall_Square_and_streetcars,_November_1899.jpg"
+ },
+ "neighborhood/76d62052e3774a52.jpg": {
+  "accept": false,
+  "reason": "a bridge (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Longfellow_bridge_from_water.JPG"
+ },
+ "neighborhood/c55b0d0c0076ecef.jpg": {
+  "accept": false,
+  "reason": "railroad under an institute building",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Grand_Junction_Railroad_under_McGovern_Institute,_August_2015.JPG"
+ },
+ "neighborhood/70ea475b53daf1fa.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531170812"
+ },
+ "neighborhood/7f7cbd60a115a196.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532186438"
+ },
+ "neighborhood/d3544ca376facc19.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532116415"
+ },
+ "neighborhood/fcbd7525a9e9cce2.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532116905"
+ },
+ "neighborhood/9774fcb60a7c8e86.jpg": {
+  "accept": false,
+  "reason": "a named historic house (landmark)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/15953088812"
+ },
+ "neighborhood/c72cb28cbc634959.jpg": {
+  "accept": false,
+  "reason": "a named historic house (landmark)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/15331484034"
+ },
+ "neighborhood/096e35385999db53.jpg": {
+  "accept": false,
+  "reason": "historic 1912 photo",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Harvard_and_Commonwealth_-_April_1912.jpg"
+ },
+ "neighborhood/56ba9bb96876fe91.jpg": {
+  "accept": false,
+  "reason": "a street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:1377_Commonwealth_avenue_in_Boston_MA.jpg"
+ },
+ "neighborhood/99c09f2ba5662bbb.jpg": {
+  "accept": false,
+  "reason": "streetcar tracks, not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:A-Line_Spur_breaking_from_B-Line_tracks_(53814332389).jpg"
+ },
+ "neighborhood/ef6e6c0560b46b82.jpg": {
+  "accept": false,
+  "reason": "streetcar tracks, not houses",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Looking_down_Commonwealth_Avenue_inbound_(53813070972).jpg"
+ },
+ "neighborhood/424982e52f01c34d.jpg": {
+  "accept": false,
+  "reason": "a named historic house (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:George_Wyatt_House_in_Somerville_Massachusetts.jpg"
+ },
+ "neighborhood/a4e73acaf30568c3.jpg": {
+  "accept": false,
+  "reason": "a named historic house (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Joseph_K_James_House,_Somerville_MA.jpg"
+ },
+ "neighborhood/aa4bc556256b9dcb.jpg": {
+  "accept": false,
+  "reason": "a named historic row (landmark); street name in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Downer_Rowhouses_(Central_Street)_Somerville,_MA.jpg"
+ },
+ "neighborhood/8cb9d87e8b8dabf3.jpg": {
+  "accept": false,
+  "reason": "archive photo; street corner names",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Shawmut_Avenue,_southerly_from_the_corner_of_Tremont_Street.jpg"
+ },
+ "neighborhood/8ddd1bb15584c7ec.jpg": {
+  "accept": false,
+  "reason": "a tower (landmark)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:South_End_John_Hancock_Tower.jpg"
+ },
+ "neighborhood/9a815266eb92d7f6.jpg": {
+  "accept": false,
+  "reason": "wrong place (North Carolina)",
+  "source_url": "https://www.flickr.com/photos/140082569@N07/49882506513"
+ },
+ "neighborhood/6961a82a1c14f8c8.jpg": {
+  "accept": true
+ },
+ "neighborhood/4d81040ce6beea86.jpg": {
+  "accept": false,
+  "reason": "location unknown (no place in the title or source)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52124377960"
+ },
+ "neighborhood/d41ba4e2b1a654ac.jpg": {
+  "accept": false,
+  "reason": "location unknown (no place in the title or source)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52124377840"
+ },
+ "neighborhood/9f6639aed7f8d5bc.jpg": {
+  "accept": false,
+  "reason": "location unknown (no place in the title or source)",
+  "source_url": "https://www.flickr.com/photos/26573031@N05/7128533045"
+ },
+ "neighborhood/307ee2f63f74a495.jpg": {
+  "accept": false,
+  "reason": "commercial square; pedestrians; signs",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Davis_Square_August_2024.jpg"
+ },
+ "neighborhood/445a08878c6ce59b.jpg": {
+  "accept": false,
+  "reason": "not a street (puddle close-up)",
+  "source_url": "https://www.flickr.com/photos/43264265@N00/137253241"
+ },
+ "neighborhood/c623431632123758.jpg": {
+  "accept": false,
+  "reason": "night storefronts with signs",
+  "source_url": "https://www.flickr.com/photos/43581314@N08/8457634974"
+ },
+ "neighborhood/e875df6d87dde7e5.jpg": {
+  "accept": false,
+  "reason": "pedestrians and a cyclist; a park",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Seven_Hills_Park_April_2025.jpg"
+ },
+ "neighborhood/46dc749c953bc601.jpg": {
+  "accept": false,
+  "reason": "not a street (snow close-up)",
+  "source_url": "https://www.flickr.com/photos/15987368@N06/4251841677"
+ },
+ "neighborhood/455e9968aedad906.jpg": {
+  "accept": false,
+  "reason": "porch lights close-up; not Kendall Square",
+  "source_url": "https://www.flickr.com/photos/43581314@N08/8234091948"
+ },
+ "neighborhood/445a135802069cc4.jpg": {
+  "accept": false,
+  "reason": "readable street-name and traffic signs; a parked car",
+  "source_url": "https://www.flickr.com/photos/38074325@N00/4679010749"
+ },
+ "neighborhood/6841803e28dbee8d.jpg": {
+  "accept": false,
+  "reason": "aerial view over a landmark tower",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2011_BostonMA_6367624621.jpg"
+ },
+ "neighborhood/d005ff040597f7e1.jpg": {
+  "accept": false,
+  "reason": "pedestrians; street name in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Harrison_Avenue,_Boston_MA.jpg"
+ },
+ "neighborhood/396ba32c4b66271a.jpg": {
+  "accept": false,
+  "reason": "archive photo of a lamp, not a street (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/6860194358"
+ },
+ "neighborhood/d5d80176af4fa337.jpg": {
+  "accept": false,
+  "reason": "landmark street (Acorn Street); Boston Downtown already has a photo (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/92082510@N04/49334770861"
+ },
+ "neighborhood/e4fdf0c14ff18160.jpg": {
+  "accept": false,
+  "reason": "people; price signs (rejected before under its old name)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Misc_Photos_roll_95938-028_(50010472666).jpg"
+ },
+ "neighborhood/efa622b69af7fc9d.jpg": {
+  "accept": false,
+  "reason": "low quality (320 px); parked cars (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/92082510@N04/49365609358"
+ },
+ "neighborhood/23f252f8e3b381f8.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/85126743@N00/534482677"
+ },
+ "neighborhood/3beb3090b55d59cc.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/85126743@N00/534482705"
+ },
+ "neighborhood/cb2d0c4f19aff667.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/57325827@N00/11121243303"
+ },
+ "neighborhood/e69d0d5e68dd12c5.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/57325827@N00/11121240383"
+ },
+ "neighborhood/ef83a6fa6b030072.jpg": {
+  "accept": false,
+  "reason": "brand signs; night blur (rejected before under its old name)",
+  "source_url": "https://www.flickr.com/photos/57325827@N00/11121133274"
+ },
+ "neighborhood/10f57a58604cd96c.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:72R_Dane_Street_in_Somerville_MA.jpg"
+ },
+ "neighborhood/7473e04fae8b97ec.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:23_Chester_Street,_Somerville,_Massachusetts.jpg"
+ },
+ "neighborhood/777b8a0fdbb1a683.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:93_Dover_Street,_Somerville,_Massachusetts.jpg"
+ },
+ "neighborhood/5782b32fd669853f.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2590298574"
+ },
+ "neighborhood/54de1b8bc2365ff1.jpg": {
+  "accept": false,
+  "reason": "readable house numbers on the porch",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Triple-decker_porches_on_Rosseter_Street,_Dorchester,_July_2013.JPG"
+ },
+ "neighborhood/36b672bcfc76a213.jpg": {
+  "accept": false,
+  "reason": "a possible person by the hedge",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Oak_Hill_Park_Newton_MA_July_2025_1.jpg"
+ },
+ "neighborhood/6dba174c37c9799f.jpg": {
+  "accept": false,
+  "reason": "readable street-name and traffic signs",
+  "source_url": "https://commons.wikimedia.org/wiki/File:C._C_Crowell_House,_Somerville_MA.jpg"
+ },
+ "neighborhood/fa4dc07c43cd4c6b.jpg": {
+  "accept": false,
+  "reason": "a readable street sign",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Joseph_K._James_House,_Somerville_MA.jpg"
+ },
+ "neighborhood/c28da9afdc1fcdc2.jpg": {
+  "accept": false,
+  "reason": "readable house numbers by the doors",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Thayer_House,_Newton,_Massachusetts.jpg"
+ },
+ "neighborhood/1cdd2a596582ea62.jpg": {
+  "accept": false,
+  "reason": "a numbered sign on the lawn",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Joseph_L_Stone_House,_West_Newton_MA.jpg"
+ },
+ "neighborhood/dff449561472c9e9.jpg": {
+  "accept": false,
+  "reason": "people",
+  "source_url": "https://www.flickr.com/photos/95582702@N00/7578734938"
+ },
+ "neighborhood/83b0d7c12f8d8fc3.jpg": {
+  "accept": false,
+  "reason": "historic sepia photo",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2884576735"
+ },
+ "neighborhood/961a74de0aad8b79.jpg": {
+  "accept": false,
+  "reason": "the title names a street",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Garden_on_St._Botolph_Street_-_Boston,_MA_-_DSC06910.jpg"
+ },
+ "neighborhood/cd3f3dc60511500f.jpg": {
+  "accept": false,
+  "reason": "wrong city (London)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Passageway_to_Aldgate_Station_from_St_Botolph_Street,_1991_-_geograph.org.uk_-_4649963.jpg"
+ },
+ "neighborhood/d05711c5e1ae7c39.jpg": {
+  "accept": false,
+  "reason": "a street address in the title",
+  "source_url": "https://commons.wikimedia.org/wiki/File:99_St._Botolph_Street_-_Boston,_MA_-_DSC06908.jpg"
+ },
+ "neighborhood/fa29401a0e46d5f0.jpg": {
+  "accept": false,
+  "reason": "skyline (landmarks); the title names a street",
+  "source_url": "https://commons.wikimedia.org/wiki/File:St._Botolph_Street_skyline_-_Boston,_MA.jpg"
+ },
+ "neighborhood/dd931d5abed59b46.jpg": {
+  "accept": true
+ },
+ "neighborhood/abbe876ab9d098d6.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/75683070@N00/67833199"
+ },
+ "neighborhood/e45801046332fb6a.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/75683070@N00/67146007"
+ },
+ "neighborhood/9021d09358408230.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51487941673"
+ },
+ "neighborhood/83c0e5e4562ce6be.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2884572299"
+ },
+ "neighborhood/5003245ae4b8100c.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Cambridge_Incline_from_Kendall_MIT.JPG"
+ },
+ "neighborhood/6f1e10a938cdbfc2.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:2020_Kendall_Square_Cambridge_Massachusetts.jpg"
+ },
+ "neighborhood/955dc518a1a78a96.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kendall_Square_at_MIT_-_Bayer_LifeHub_Boston_-_Cambridge_(51711508085).jpg"
+ },
+ "neighborhood/a060582809e80524.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%E2%80%9CGalaxy-_Earth_Sphere%E2%80%9D_%E2%80%93_Kendall_Square_Cambridge_(17305058719).jpg"
+ },
+ "neighborhood/a64a88f1f016f4a5.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Bluebike_Kendall_Square_rider.jpg"
+ },
+ "neighborhood/b2e8489c85b59128.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Clover_Food_Lab,_Kendall_Square,_Vegan_Food_Cambridge_(17489121962).jpg"
+ },
+ "neighborhood/1e3053f6e1b1ccd4.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/68317878@N04/51476270768"
+ },
+ "neighborhood/20365b7ec15e322f.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/168023024@N05/51859458805"
+ },
+ "neighborhood/ab163420c11ecd51.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/135537600@N06/54688269882"
+ },
+ "neighborhood/fe4bd3f163270e27.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/68317878@N04/51475256912"
+ },
+ "neighborhood/080868ddf2f6517f.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2380488289"
+ },
+ "neighborhood/4a8a0ceb8b6fa269.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/43581314@N08/7673480016"
+ },
+ "neighborhood/5e3ac364d7e98fac.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2381322164"
+ },
+ "neighborhood/80edfc183e0c41ea.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2380487947"
+ },
+ "neighborhood/fba1720888037cf7.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2381322636"
+ },
+ "neighborhood/09b736550c3f691d.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531642521"
+ },
+ "neighborhood/44d2e16d9f0369ed.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531171122"
+ },
+ "neighborhood/46b9e8eb1b303c13.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531923594"
+ },
+ "neighborhood/524540841f17971d.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531642461"
+ },
+ "neighborhood/61319d9328eba951.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532116500"
+ },
+ "neighborhood/7f1f14c869538cfb.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532186308"
+ },
+ "neighborhood/573e4b3e4923dd1f.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Hyde_House,_Newton,_Massachusetts.jpg"
+ },
+ "neighborhood/acc707aa84eafb7e.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NewtonMA_LafayetteGoodbarHouse.jpg"
+ },
+ "neighborhood/d2ab883c1d690d02.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NewtonMA_GershomHydeHouse.jpg"
+ },
+ "neighborhood/4b2b8982d44495c4.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589575073"
+ },
+ "neighborhood/4b5ec19345cc4ae3.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/7597784818"
+ },
+ "neighborhood/78b1c47ba85a00a6.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24528911@N05/19880877632"
+ },
+ "neighborhood/82da2a3442ce837b.jpg": {
+  "accept": false,
+  "reason": "rejected by its title: a landmark, historic photo, wrong place or people",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589575353"
+ },
+ "neighborhood/0dccb74da75c9962.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2590329330"
+ },
+ "neighborhood/17de9cbd5b44dc5a.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589504761"
+ },
+ "neighborhood/c2f754d241f7e4c1.jpg": {
+  "accept": false,
+  "reason": "a house's street address in the title",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/15766474300"
+ },
+ "neighborhood/12bfd971f8b06725.jpg": {
+  "accept": false,
+  "reason": "graffiti text",
+  "source_url": "https://www.flickr.com/photos/60309882@N00/2149982264"
+ },
+ "neighborhood/1620f9f8896b7ad3.jpg": {
+  "accept": false,
+  "reason": "graffiti text",
+  "source_url": "https://www.flickr.com/photos/60309882@N00/2187727486"
+ },
+ "neighborhood/45224cc81d5d318e.jpg": {
+  "accept": false,
+  "reason": "graffiti text (by title)",
+  "source_url": "https://www.flickr.com/photos/60309882@N00/2149980074"
+ },
+ "neighborhood/518d5df418c7de34.jpg": {
+  "accept": false,
+  "reason": "graffiti text",
+  "source_url": "https://www.flickr.com/photos/60309882@N00/719823142"
+ },
+ "neighborhood/63a6d349d4c2f6a6.jpg": {
+  "accept": false,
+  "reason": "the title names a street; skyline",
+  "source_url": "https://www.flickr.com/photos/188360586@N03/53683659048"
+ },
+ "neighborhood/a76b9ea2ae7d0bb3.jpg": {
+  "accept": false,
+  "reason": "a restaurant brand name (by title)",
+  "source_url": "https://www.flickr.com/photos/67975030@N00/4538070581"
+ },
+ "neighborhood/1b62035a5ac586d2.jpg": {
+  "accept": false,
+  "reason": "location unknown; the title names a street",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51859861560"
+ },
+ "neighborhood/2a64d8dd00fbcca5.jpg": {
+  "accept": false,
+  "reason": "a partly readable street number over the door",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52117567721"
+ },
+ "neighborhood/44af224f86b927df.jpg": {
+  "accept": false,
+  "reason": "location unknown; a parked car",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51822144683"
+ },
+ "neighborhood/5b80b0bc9b19ef28.jpg": {
+  "accept": false,
+  "reason": "names a street corner (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52123907413"
+ },
+ "neighborhood/9a0097293296a54c.jpg": {
+  "accept": false,
+  "reason": "wrong place (Salem) and a landmark house",
+  "source_url": "https://www.flickr.com/photos/68317878@N04/52033320492"
+ },
+ "neighborhood/a136cf1057e8fba2.jpg": {
+  "accept": false,
+  "reason": "location unknown; parked car",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52199466234"
+ },
+ "neighborhood/177f651ef8b934e2.jpg": {
+  "accept": false,
+  "reason": "location unknown; bins and meters",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52199218588"
+ },
+ "neighborhood/4a478226adcdff42.jpg": {
+  "accept": false,
+  "reason": "a person shoveling",
+  "source_url": "https://www.flickr.com/photos/8286199@N08/8459129730"
+ },
+ "neighborhood/4e28d861d6d4b354.jpg": {
+  "accept": false,
+  "reason": "a storefront (by title)",
+  "source_url": "https://www.flickr.com/photos/43264265@N00/131113828"
+ },
+ "neighborhood/7c6c691853bb6698.jpg": {
+  "accept": false,
+  "reason": "location unknown",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51800251121"
+ },
+ "neighborhood/a64d451af4264ef4.jpg": {
+  "accept": false,
+  "reason": "a parking lot at night (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51803132427"
+ },
+ "neighborhood/0bafbe1f5a230552.jpg": {
+  "accept": false,
+  "reason": "historic archive photo; a car",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/21956085529"
+ },
+ "neighborhood/21aac8b9b603de6e.jpg": {
+  "accept": false,
+  "reason": "a car's brand emblem",
+  "source_url": "https://www.flickr.com/photos/33008929@N00/2414790640"
+ },
+ "neighborhood/35672aa763e4851a.jpg": {
+  "accept": false,
+  "reason": "historic archive photo (by title)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/22130402132"
+ },
+ "neighborhood/8519df62dd4cd225.jpg": {
+  "accept": false,
+  "reason": "historic archive photo (by title)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/21520173274"
+ },
+ "neighborhood/93a7de45db26301a.jpg": {
+  "accept": false,
+  "reason": "historic archive photo (by title)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/21956087869"
+ },
+ "neighborhood/1add035df2d95043.jpg": {
+  "accept": false,
+  "reason": "wrong place (Telegraph Street is in South Boston)",
+  "source_url": "https://www.flickr.com/photos/43581314@N08/4564967508"
+ },
+ "neighborhood/ae44b3db489f2804.jpg": {
+  "accept": false,
+  "reason": "a burial ground (landmark)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2590361188"
+ },
+ "neighborhood/c94d5036a7e708a6.jpg": {
+  "accept": false,
+  "reason": "a named community center (landmark)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2589546121"
+ },
+ "neighborhood/fb0b088008035250.jpg": {
+  "accept": false,
+  "reason": "historic archive photo (by title)",
+  "source_url": "https://www.flickr.com/photos/48039697@N05/7557410546"
+ },
+ "neighborhood/3ee0b29d5cc0b3d3.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532116565"
+ },
+ "neighborhood/4e13d019d42287c7.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532116720"
+ },
+ "neighborhood/5a711b4a3938af51.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531170382"
+ },
+ "neighborhood/6dcae5348d3a3b92.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52532186508"
+ },
+ "neighborhood/89deb7a3802d6901.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531170647"
+ },
+ "neighborhood/9ab1d08b31382f0c.jpg": {
+  "accept": false,
+  "reason": "public housing boiler house, historic (by title)",
+  "source_url": "https://www.flickr.com/photos/42921580@N06/52531170767"
+ },
+ "neighborhood/022c1bf2ae0ca4f2.jpg": {
+  "accept": false,
+  "reason": "a fire; a death in the title",
+  "source_url": "https://www.flickr.com/photos/38256297@N08/3793906336"
+ },
+ "neighborhood/2c353ad9e1aceb42.jpg": {
+  "accept": false,
+  "reason": "a person's leg; car brand",
+  "source_url": "https://www.flickr.com/photos/46835425@N00/3557219912"
+ },
+ "neighborhood/d0a4aa9183db2521.jpg": {
+  "accept": false,
+  "reason": "construction pit with caption text",
+  "source_url": "https://www.flickr.com/photos/38256297@N08/3513852614"
+ },
+ "neighborhood/5c5a780adf7cb58b.jpg": {
+  "accept": false,
+  "reason": "location unknown (Boston or Cambridge)",
+  "source_url": "https://www.flickr.com/photos/23206546@N04/6239120646"
+ },
+ "neighborhood/eef915884a9f81ab.jpg": {
+  "accept": false,
+  "reason": "wrong place (Salem); parked cars",
+  "source_url": "https://www.flickr.com/photos/59081381@N03/54365707491"
+ },
+ "neighborhood/f388fa578a805541.jpg": {
+  "accept": false,
+  "reason": "wrong place (Salem); parked cars",
+  "source_url": "https://www.flickr.com/photos/59081381@N03/54365935863"
+ },
+ "neighborhood/0ebba477662d5897.jpg": {
+  "accept": false,
+  "reason": "aerial view with a school complex; location unverified",
+  "source_url": "https://www.flickr.com/photos/46167543@N05/46282514155"
+ },
+ "neighborhood/ca5cac4f8a40bce0.jpg": {
+  "accept": false,
+  "reason": "aerial view; location unverified",
+  "source_url": "https://www.flickr.com/photos/46167543@N05/47144891562"
+ },
+ "neighborhood/ffe1a2ab8c06889b.jpg": {
+  "accept": false,
+  "reason": "aerial view; location unverified",
+  "source_url": "https://www.flickr.com/photos/46167543@N05/46282516075"
+ },
+ "neighborhood/44c0d9e8b07a2b2f.jpg": {
+  "accept": true
+ },
+ "neighborhood/b92a966710a41a12.jpg": {
+  "accept": false,
+  "reason": "a named apartment building (landmark); a blank sign panel",
+  "source_url": "https://commons.wikimedia.org/wiki/File:NewtonMA_TheChestnutHill.jpg"
+ },
+ "neighborhood/085197349d34d33d.jpg": {
+  "accept": false,
+  "reason": "a historic atlas page (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Atlas_of_the_city_of_Boston_-_Charlestown_and_Brighton_-_plate_P_(19853173722).jpg"
+ },
+ "neighborhood/5c834ddea437f9ac.jpg": {
+  "accept": false,
+  "reason": "a school building (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:The_Chestnut_Hill_School_Building.jpg"
+ },
+ "neighborhood/603c40b42e2cebe4.jpg": {
+  "accept": false,
+  "reason": "a trail marker, not houses (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Hancock_Woods_Reservation_hiking_trail_marker.jpg"
+ },
+ "neighborhood/85347bb96bb19c15.jpg": {
+  "accept": false,
+  "reason": "a rail crossing, not houses (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Chicken_Farm_crossing,_March_2016.JPG"
+ },
+ "neighborhood/c8fdb0458db6d777.jpg": {
+  "accept": false,
+  "reason": "names a street corner (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Corner_of_Commonwealth_Ave_and_Hammond_St,_Newton_MA.jpg"
+ },
+ "neighborhood/1a5b15a71a953857.jpg": {
+  "accept": false,
+  "reason": "names a street corner; location outside Coolidge Corner (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/52065368222"
+ },
+ "neighborhood/4c00e960ed406154.jpg": {
+  "accept": false,
+  "reason": "wrong place (Salem); a landmark (by title)",
+  "source_url": "https://www.flickr.com/photos/68317878@N04/52033320197"
+ },
+ "neighborhood/73715cadcd23b9d1.jpg": {
+  "accept": false,
+  "reason": "names a street; location unknown (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51410196536"
+ },
+ "neighborhood/756849dc01a801cb.jpg": {
+  "accept": false,
+  "reason": "a house number (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51861380219"
+ },
+ "neighborhood/e052209441192164.jpg": {
+  "accept": false,
+  "reason": "names a street; location unknown (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51367003479"
+ },
+ "neighborhood/f80ec156b48a3f0b.jpg": {
+  "accept": false,
+  "reason": "a detail, not a street (by title)",
+  "source_url": "https://www.flickr.com/photos/193316968@N06/51755978200"
+ },
+ "neighborhood/38dc5ad162d1ef87.jpg": {
+  "accept": false,
+  "reason": "a named estate (landmark, by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Endicott_House.jpg"
+ },
+ "neighborhood/b2f36a51b3329358.jpg": {
+  "accept": false,
+  "reason": "a named historic house (landmark, by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Nathaniel_Ames_House.jpg"
+ },
+ "neighborhood/f2c58f323a3f3461.jpg": {
+  "accept": false,
+  "reason": "a named estate (landmark, by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Endicott_House,_Dedham_MA.jpg"
+ },
+ "neighborhood/1dc9e8c7ee8c0ded.jpg": {
+  "accept": false,
+  "reason": "a cemetery house (by title)",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Pine_Grove_Cemetery_keeper%27s_house,_August_2026.jpg"
+ },
+ "neighborhood/42c4b3c4b6b50245.jpg": {
+  "accept": false,
+  "reason": "wrong place (Salem; by title)",
+  "source_url": "https://www.flickr.com/photos/68317878@N04/52016322109"
+ },
+ "neighborhood/7ab5531be20b61c4.jpg": {
+  "accept": false,
+  "reason": "a school (by title)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2380472011"
+ },
+ "neighborhood/9966232fb165b06f.jpg": {
+  "accept": false,
+  "reason": "a school (by title)",
+  "source_url": "https://www.flickr.com/photos/24029425@N06/2380470879"
+ },
+ "neighborhood/a5a32488716d815f.jpg": {
+  "accept": false,
+  "reason": "wrong place (Los Angeles; by title)",
+  "source_url": "https://www.flickr.com/photos/50398299@N08/16596039696"
+ },
+ "neighborhood/6cfbf32e0b281d3b.jpg": {
+  "accept": false,
+  "reason": "a commercial building and parking lot; a street sign",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Oak_Hill_Park_Newton_MA_July_2025_2.jpg"
+ },
+ "neighborhood/852fb8f648a115d3.jpg": {
+  "accept": true,
+  "note": "Cropped by the Roomr team: the right side removed (a distant person and a parking sign)",
+  "cropped_from": "neighborhood/b291801900fc00ae.jpg"
+ },
+ "neighborhood/b291801900fc00ae.jpg (before crop)": {
+  "accept": false,
+  "reason": "replaced by its crop neighborhood/852fb8f648a115d3.jpg"
+ },
+ "neighborhood/1dda4db3e16c7108.jpg": {
+  "accept": true,
+  "was": "neighborhood/salem-backs-of-houses-on-kosciusko-street-salem.jpg",
+  "note": "Cropped by the Roomr team: the right edge removed (a banner with lettering)",
+  "cropped_from": "neighborhood/fb88e7414bb55970.jpg"
+ },
+ "neighborhood/fb88e7414bb55970.jpg (before crop)": {
+  "accept": false,
+  "reason": "replaced by its crop neighborhood/1dda4db3e16c7108.jpg"
+ },
+ "common/ec120c37153abc7b.jpg": {
+  "accept": true
+ },
+ "common/b6bfd4e7d777c809.jpg": {
+  "accept": false,
+  "reason": "brand packaging (cereal boxes); a luxury kitchen",
+  "source_url": "https://stocksnap.io/photo/house-interior-APBDJIC32G"
+ },
+ "common/37476a59cc781373.jpg": {
+  "accept": false,
+  "reason": "readable lettering (TEA); toys, not a room",
+  "source_url": "https://stocksnap.io/photo/stuff-toy-46J5EC9ZZ0"
+ },
+ "neighborhood/fd29691fb35808dd.jpg": {
+  "accept": true,
+  "note": "Edited by the Roomr team: the storm-door glass blurred (a reflection)",
+  "edited_from": "neighborhood/bf31646abb484add.jpg"
+ },
+ "neighborhood/bf31646abb484add.jpg (before edit)": {
+  "accept": false,
+  "reason": "replaced by its edit neighborhood/fd29691fb35808dd.jpg"
+ },
+ "neighborhood/bef7e1148691d62b.jpg": {
+  "accept": true,
+  "note": "Edited by the Roomr team: a street-name sign blurred",
+  "edited_from": "neighborhood/6cd836919a30a542.jpg"
+ },
+ "neighborhood/6cd836919a30a542.jpg (before edit)": {
+  "accept": false,
+  "reason": "replaced by its edit neighborhood/bef7e1148691d62b.jpg"
+ }
+}

@@ -1307,3 +1307,53 @@ reads this after the run.
   (in F10 all three of Taylor's rooms are flagged, so it says so instead of pointing at them).
   **Ask them to join Roomr** stays available on a flagged room: joining means passing Roomr's own
   checks, and the listing would be price-checked again. A merged repost is never its own comparable.
+- 2026-12-06 · S11 · Photo items carry `src`, not `url` (section 3.4 says `{url, kind, label,
+  credit_id}`): `url` is an R-DATA-01 column name, and S3's identifier scan rejects that key anywhere
+  in an Around Boston response. The files are served at `/api/photos/<kind>/<file>.jpg`.
+- 2026-12-06 · S11 · A room's photos are the same in every view (the acceptance test), so the deck's
+  "same as the previous card, take the next one" rule doesn't change a card's photos: the deck sets
+  `photo_start` (0 or 1) and the carousel opens on the next photo. The deck re-ranks after every
+  swipe, so S5's swipe card must also open on the next photo when its first photo is the one the
+  card it just swiped opened on.
+- 2026-12-06 · S11 · `photos` is on every room view: `ListingOut` (sublessor status card, landlord
+  queue items), `ListingCardOut` (deck, Likes you), `MatchOut`, `UnitOut` and `ExternalCardOut`
+  (Around Boston, keyed on the opaque `ext-` key). A view with no reviewed photo, or a missing
+  manifest, gets `[]` and keeps its `RoomArt` placeholder. Common-space photos use the room label
+  ("Illustrative photo · not this room"); "Fenway" maps to the Fenway/Kenmore photo.
+- 2026-12-06 · S11 · Photos stop short of the 30 / 12 / 20 targets, at the acceptance floor: 20
+  bedrooms, 8 common spaces and 12 neighborhoods. Openly licensed bedroom photos are mostly museum
+  rooms, hotel rooms or rooms with people or text, and street photos mostly show plates, house
+  numbers, signs or people; more searching kept returning the same rejects. The fetcher's broad
+  stock words ("room", "apartment", "home interior") were dropped after they returned offices,
+  shops and toys.
+- 2026-12-06 · S11 · The Photo credits route (`GET /api/photo-credits`) is exempt from S1's
+  "no link in a GET response" scan, because attribution needs the license and source links; the
+  guard instead requires every link in it to be a reviewed manifest link, and still scans its keys
+  for scraped identifiers (all but `title`, the photo's own published title, which CC BY 2.0 / 3.0
+  attribution includes).
+- 2026-12-06 · S11 · Review round 1: photo file names carry no title text (`<kind>/<sha256
+  prefix>.jpg`), because the name is in every card's `src`; no photo title may give a street address,
+  and none may name a street that appears in the snapshot (a test reads the frozen snapshot),
+  because a neighborhood photo goes to every card in its neighborhood. This replaces an earlier
+  entry that called address-titled photos harmless.
+- 2026-12-06 · S11 · The fetcher (build time only) uses Openverse's Flickr, StockSnap and WordPress
+  Photo Directory results as well as Wikimedia Commons; the review file keeps every rejected source
+  page so a later fetch never downloads it again.
+- 2026-12-06 · S11 · Review round 3: two photos were cropped instead of dropped, because removing
+  them would leave fewer than 12 neighborhood photos: Davis Square (a distant person and a parking
+  sign at the right) and Salem (a banner with lettering at the right edge). Both licenses (CC BY 2.0,
+  CC0) allow adaptations; the manifest's `changes` note ("Cropped by the Roomr team: ...") is shown
+  on the credits page. The crop was a one-off edit with the Pillow already in `demo/.venv`
+  (Streamlit's dependency); nothing in the app or the fetcher depends on it.
+- 2026-12-06 · S11 · The admin's ranking table (`RankRowOut`) and the Add listing helper
+  (`AddListingOut`) carry no photos: they are table rows and a button, not room cards (section 3.4
+  lists the cards that get the carousel).
+- 2026-12-06 · S11 · Review round 4: two more photos edited rather than dropped (the floors are 8
+  common and 12 neighborhood photos): the Brookline storm-door glass and a Newton street-name sign
+  are blurred, each with its `changes` note; a kitchen with a hand-shaped figurine was replaced. The
+  photo loader also checks each file's SHA-256 against the reviewed manifest (3.7 MB read once per
+  process).
+- 2026-12-06 · S11 · The branch is squashed into one commit before its first push: its intermediate
+  commits held the photos the review rejected (a logo, a person) and text tying street names to
+  scraped posts, and the repo is public (section 8). It was never pushed, so no published history
+  is rewritten; the merge itself is the usual `--merge`.

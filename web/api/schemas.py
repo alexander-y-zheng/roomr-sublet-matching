@@ -14,8 +14,9 @@ from typing import Annotated, Any, Literal
 
 from fastapi.encoders import jsonable_encoder
 from fastapi import Path, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
+import photos
 from core import aggregation, matching, queries, services, trust
 from core.models import ModelMode
 
@@ -218,6 +219,49 @@ class PriceSuggestionOut(BaseModel):
     text: str | None  # "Similar rooms in Fenway: median $1,300 (from 12 listings)" (R-PRICE-01: advice only)
 
 
+# --- Illustrative photos (web/CLAUDE.md 3.4, R-IMG-01) -----------------------------------------
+
+
+class PhotoOut(Out):
+    """`photos.Assigned`: one illustrative photo on a room card. `src` is the file under
+    `/api/photos/` (a key named `url` would read as a scraped link, R-DATA-01); `label` is always
+    shown on the photo and is its alt text ("Illustrative photo · not this room"); `credit_id` is its
+    entry on the Photo credits page. Never a photo of a person, never claimed to be the listing."""
+
+    src: str
+    kind: Literal["bedroom", "common", "neighborhood"]
+    label: str
+    credit_id: str
+
+
+def room_photos(key: int | str, neighborhood: str | None) -> list[PhotoOut]:
+    """Ordered room, common, neighborhood; empty when no reviewed photo exists (the card keeps its
+    RoomArt placeholder)."""
+    return [PhotoOut.model_validate(p) for p in photos.for_room(key, neighborhood)]
+
+
+class PhotoCreditOut(BaseModel):
+    """A reviewed photo's attribution (CC BY / BY-SA): author, license and source page."""
+
+    id: str  # a card photo's `credit_id`
+    src: str
+    kind: Literal["bedroom", "common", "neighborhood"]
+    neighborhood: str | None
+    title: str
+    author: str
+    license: str
+    license_url: str
+    source_url: str
+    origin: str  # "Wikimedia Commons", "Openverse (Flickr)", ...
+    fetched_at: str
+    changes: str  # "" or how the Roomr team adapted the photo (a crop), as BY / BY-SA attribution asks
+
+
+class PhotoCreditsOut(BaseModel):
+    note: str
+    photos: list[PhotoCreditOut]
+
+
 # --- Trust chain (web/CLAUDE.md 3.2) ------------------------------------------------------------
 
 
@@ -272,6 +316,12 @@ class ListingOut(Out):
     tenant_confirmed_at: datetime | None
     trust: TrustChainOut  # all three steps
 
+    @computed_field
+    @property
+    def photos(self) -> list[PhotoOut]:
+        """Illustrative photos (R-IMG-01), the same for this room in every view."""
+        return room_photos(self.id, self.neighborhood)
+
 
 class LandlordOptionOut(Out):
     landlord_id: int
@@ -319,6 +369,15 @@ class ListingCardOut(Out):
     scores: dict[str, Any]
     reasons_text: str
     trust: TrustChainOut  # the owner and tenant steps
+    # The photo the carousel opens on: 1 when this card's room photo is the one the card before it
+    # in the deck opens on, so two cards in a row never look alike (section 3.4). Set by the deck.
+    photo_start: int = 0
+
+    @computed_field
+    @property
+    def photos(self) -> list[PhotoOut]:
+        """Illustrative photos (R-IMG-01), the same for this room in every view."""
+        return room_photos(self.listing_id, self.neighborhood)
 
 
 class SubletterCardOut(Out):
@@ -372,6 +431,18 @@ class ListingDeckOut(DeckFields):
     """`matching.Deck` of rooms (the subletter's deck)."""
 
     cards: list[ListingCardOut]
+
+    @model_validator(mode="after")
+    def _no_photo_twice_in_a_row(self) -> "ListingDeckOut":
+        """A card whose room photo is the photo the previous card opens on opens on its next photo
+        instead (section 3.4). The photos themselves never change, so the room looks the same in
+        every view; the client also skips a repeat of the card it just swiped."""
+        previous: str | None = None
+        for card in self.cards:
+            srcs = [p.src for p in card.photos]
+            card.photo_start = 1 if srcs and srcs[0] == previous and len(srcs) > 1 else 0
+            previous = srcs[card.photo_start] if srcs else None
+        return self
 
 
 class SubletterDeckOut(DeckFields):
@@ -467,6 +538,12 @@ class MatchOut(Out):
     created_at: datetime
     open: bool
 
+    @computed_field
+    @property
+    def photos(self) -> list[PhotoOut]:
+        """The matched room's illustrative photos (R-IMG-01)."""
+        return room_photos(self.listing_id, self.neighborhood)
+
     @field_validator("payments", mode="before")
     @classmethod
     def _payments(cls, value: Any) -> Any:
@@ -558,6 +635,12 @@ class UnitOut(Out):
     sublessor_name: str
     deal: str | None
     background: bool
+
+    @computed_field
+    @property
+    def photos(self) -> list[PhotoOut]:
+        """The unit's illustrative photos (R-IMG-01)."""
+        return room_photos(self.listing_id, self.neighborhood)
 
 
 # --- Admin window -----------------------------------------------------------------------------
@@ -683,6 +766,13 @@ class ExternalCardOut(Out):
     price_flag: str | None  # the red chip: "Price far below area median: possible scam"
     price_flag_detail: str | None
     generated_description: str
+
+    @computed_field
+    @property
+    def photos(self) -> list[PhotoOut]:
+        """Illustrative photos keyed on the opaque entry key (R-IMG-01): never the poster's own
+        photos, which belong to them (section 3.4)."""
+        return room_photos(self.key, self.neighborhood)
 
 
 class ExternalMatchOut(Out):
@@ -1039,4 +1129,5 @@ MIRRORS: list[tuple[type[BaseModel], type]] = [
     (AroundBostonOut, aggregation.AroundBoston),
     (SourceInfoOut, aggregation.SourceInfo),
     (MarketCoverageOut, aggregation.MarketCoverage),
+    (PhotoOut, photos.Assigned),
 ]

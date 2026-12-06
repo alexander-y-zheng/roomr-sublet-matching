@@ -26,7 +26,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from core import aggregation, db, matching, services
 from live import HEARTBEAT_SECONDS, Broadcaster
 from live import router as live_router
-from routes import admin, landlord, market, matches, session, sublessor, subletter
+from routes import admin, landlord, market, matches, photos, session, sublessor, subletter
 from routes.common import ApiNotFound
 from schemas import ErrorOut, ResultOut
 
@@ -128,7 +128,7 @@ def create_app(client_dist: Path = CLIENT_DIST, *, heartbeat_seconds: float = HE
     app.add_middleware(RefuseWritesWhileLoading)
     add_error_handlers(app)
     for router in (session.router, live_router, subletter.router, sublessor.router, matches.router,
-                   landlord.router, admin.router, market.router):
+                   landlord.router, admin.router, market.router, photos.router):
         app.include_router(router)
 
     @app.get("/api/{rest:path}", include_in_schema=False)
