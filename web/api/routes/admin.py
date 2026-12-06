@@ -130,7 +130,8 @@ def add_listing(body: StaffActorIn) -> ResultOut:
 
 @router.get("/admin/staff-queue", response_model=list[StaffItemOut])
 def staff_queue() -> list[StaffItemOut]:
-    """Flagged listings, chat messages and like notes, open ones first (root 13.2)."""
+    """Flagged listings, chat messages, like notes and ownership reviews, open ones first (root
+    13.2); `decided_by` says which buttons an item takes."""
     return [StaffItemOut.model_validate(i) for i in queries.staff_queue()]
 
 
@@ -144,6 +145,19 @@ def clear(item_id: PathId, body: StaffActorIn) -> ResultOut:
 def confirm_fraud(item_id: PathId, body: StaffActorIn) -> ResultOut:
     """**Confirm fraud**: remove the listing or cancel the match, returning held money (R-FLAG-01)."""
     return result(services.confirm_fraud(item_id, staff_actor(body.actor_id)))
+
+
+@router.post("/staff-items/{item_id}/approve-ownership", response_model=ResultOut)
+def approve_ownership(item_id: PathId, body: StaffActorIn) -> ResultOut:
+    """**Approve** an ownership review: the landlord is verified the same way a passed check
+    verifies it, and its blocked listings move to its queue (R-TRUST-04)."""
+    return result(services.approve_ownership_review(item_id, staff_actor(body.actor_id)))
+
+
+@router.post("/staff-items/{item_id}/reject-ownership", response_model=ResultOut)
+def reject_ownership(item_id: PathId, body: StaffActorIn) -> ResultOut:
+    """**Reject** an ownership review: the document fails and the landlord is told what to upload."""
+    return result(services.reject_ownership_review(item_id, staff_actor(body.actor_id)))
 
 
 @router.get("/admin/dashboard", response_model=DashboardOut)
