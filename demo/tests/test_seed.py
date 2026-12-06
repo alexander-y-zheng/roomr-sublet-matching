@@ -518,3 +518,16 @@ def test_waitlist_needs_a_verified_subletter_with_a_request(seeded):
     alex = ok(services.sign_up(Role.SUBLETTER, "Alex", cast.ALEX.email, persona_key="alex")).data["user_id"]
     refused = services.join_waitlist(alex)
     assert not refused.ok and refused.next_step
+
+
+def test_one_scenario_load_at_a_time():
+    """Two loads at once would merge two populations (React S1 review round 1): while one runs,
+    another is refused with a next step, and nothing is written."""
+    assert services._LOAD_LOCK.acquire(blocking=False)
+    try:
+        assert services.scenario_loading()
+        refused = services.load_scenario("LIVE")
+        assert not refused.ok and refused.message == "A scenario is loading right now." and refused.next_step
+    finally:
+        services._LOAD_LOCK.release()
+    assert not services.scenario_loading()

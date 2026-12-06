@@ -11,7 +11,8 @@ from conftest import pool_data_available
 def test_S0_health_returns_top_bar_on_a_fresh_database(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    body = r.json()
+    assert r.json()["ok"] is True
+    body = r.json()["top"]
     assert body["scenario"] is None  # nothing loaded yet: the client shows the "not loaded" line
     assert body["now"] == config.DEMO_START.isoformat()
     assert body["mode_label"].startswith("Ranked by: ")
@@ -24,7 +25,7 @@ def test_S0_health_shows_the_loaded_scenario(client):
     from core import services
 
     assert services.load_scenario("LIVE").ok
-    body = client.get("/api/health").json()
+    body = client.get("/api/health").json()["top"]
     assert body["scenario"] == "LIVE"
     assert body["suggestions"]["subletter"] == "new_audience"
     assert body["mode_label"] == "Ranked by: hybrid model"

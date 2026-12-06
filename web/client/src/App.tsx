@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api/client";
+import { useLiveSync } from "./api/useLiveSync";
 import { TopBar } from "./design/TopBar";
 import { ROLE_LABELS, ROLES, roleFromSearch } from "./role";
 import "./App.css";
 
 export function App() {
   const role = roleFromSearch(window.location.search);
+  useLiveSync();
   const health = useQuery({ queryKey: ["health"], queryFn: api.health });
 
   return (

@@ -949,3 +949,14 @@ def test_paying_twice_is_refused_as_already_paid(world):
     with db_session() as s:
         assert len(list(s.exec(select(Payment).where(Payment.match_id == match_id)))) == 2
 
+
+
+def test_a_cast_persona_signs_up_once(db):
+    """A double click on Sign up (React S1 review round 2): the second sign-up of the same persona
+    is refused with a next step and logged; users without a persona key are unaffected."""
+    first = services.sign_up("subletter", "Leo", "leo.demo@drexel.edu", persona_key="leo")
+    assert first.ok
+    again = services.sign_up("subletter", "Leo", "leo.demo@drexel.edu", persona_key="leo")
+    assert not again.ok and again.message == "Leo has already signed up." and again.next_step
+    assert services.sign_up("subletter", "Sam", "sam@bu.edu").ok
+    assert services.sign_up("subletter", "Sam", "sam@bu.edu").ok

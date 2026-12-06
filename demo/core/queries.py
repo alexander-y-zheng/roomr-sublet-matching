@@ -588,6 +588,30 @@ def notifications(user_id: int, limit: int = 20) -> list[Note]:
         return [Note(e.id, e.at, e.kind, events.notification_text(e, user_id)) for e in rows]
 
 
+@dataclass(frozen=True)
+class EventBrief:
+    """One event as the React client's live stream carries it (web/CLAUDE.md section 4.1): its
+    kind and who it notifies, never its message or other payload."""
+
+    id: int
+    kind: str
+    notify: tuple[int, ...]
+
+
+def events_after(after_id: int | None, up_to: int | None = None, limit: int = 50) -> list[EventBrief]:
+    """The newest `limit` events with an id above `after_id` and at most `up_to` (the newest id of
+    the signature being reported, so the next report doesn't repeat them), oldest first."""
+    with db.session_scope() as s:
+        statement = select(Event)
+        if after_id is not None:
+            statement = statement.where(Event.id > after_id)
+        if up_to is not None:
+            statement = statement.where(Event.id <= up_to)
+        rows = list(s.exec(statement.order_by(Event.id.desc()).limit(limit)))
+        return [EventBrief(e.id, e.kind, tuple(int(u) for u in (e.payload or {}).get("notify", ())))
+                for e in reversed(rows)]
+
+
 # --- Contrast pair (section 14.2's A/B buttons) -----------------------------------------------
 
 
