@@ -694,3 +694,35 @@ section 11. Each entry is written by the unattended session that built the secti
   - The Pass reason tray costs a second click per pass on stage; the ← key and a drag skip it.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 · S6: Sublessor window
+- Prompt (summary): unattended run of section S6 (web/CLAUDE.md 6.3 and 11): the sublessor window in
+  full (sign-up, listing form with the suggested price and the lease, household, status card with the
+  trust chain, the audience spotlight with A/B, Swipe subletters, Likes you, matches -> propose ->
+  roommates -> sign -> room checked -> outcome), with its e2e lines (L8, L9, L10 both orders, L11,
+  F7, F8 Jordan's refusal, F9, M1's sublessor steps) and chat both ways across two contexts within 2 s;
+  follow section 10 (branch, plan, build, review loop, PR, merge, logs).
+- Plan:
+  - Client only; the S1 endpoints cover every query and service the window needs (listings, the
+    listing form's landlords and price suggestion, the household deck, Likes you, the spotlight,
+    swipes, resend, propose, roommate decisions, sign, room checked, outcome). No core change.
+  - `src/windows/Sublessor/`: `SublessorWindow` (routes the persona: a cast sign-up, the school-email
+    retry, no listing yet -> the listing form, then the status card, the spotlight, a held review area
+    and **Swipe subletters · Likes you · Matches**), `SignUpForm`, `ListingForm` (facts, dates, rent
+    with the suggested price, lease on file + lease end, household answers, roommates, landlord,
+    **Fill demo values**, **Submit listing**), `StatusCard` (photos, status, headline and next step,
+    **Resend**, the three-step `TrustChain`, the listing's details), `Spotlight` (L8-L9, **Swipe on
+    this profile**), `ReviewPanel` (the held card with ♥ Like / ✕ Pass), `SubletterDeck` (drag,
+    buttons, keys, Up next, top pick), `LikesYou`, a listing picker for a sublessor with several rooms.
+  - Shared pieces: `features/people/SubletterCard` (initials art, first name, school, dates, the six
+    answers, note, match %, reasons / watch-outs, student step); `features/swipe/DragCard` and a
+    generic `UpNext` (extracted from S5's deck); `features/deals/MatchBanner` + `useMatchNews` (the
+    banner for a match made in the other window, extracted from the subletter window);
+    `features/deals/Matches` (moved from the subletter window; both windows use it); `DealCard` gains
+    the sublessor's actions (**Propose sublet**, one **Approve** / **Reject** per roommate, **Sign**,
+    **Room checked**, the outcome) and side-aware wording; shared form / list CSS in
+    `windows/shared.css`.
+  - Tests: vitest `tests/sublessor.test.tsx` for the new components; Playwright
+    `e2e/s6-sublessor.spec.ts` for the checklist lines, cross-window timing (the status card after a
+    landlord decision, chat both ways, the L10 banners), M1's sublessor steps, screenshots to
+    `test-results/screens/S6/`.
