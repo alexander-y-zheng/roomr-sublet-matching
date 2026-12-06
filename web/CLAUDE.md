@@ -1496,3 +1496,37 @@ reads this after the run.
   generation (a persona's own rooms only, so low impact); the spotlight profile also appears as A's
   deck top card; price suggestions are requested per keystroke; the cancelled deal card has no pill;
   the top bar's four lines at 640 px (S4's shell).
+- 2026-12-06 · S7 · The landlord window acts through the S1/S2 endpoints; one API client helper
+  (`postForm`, multipart). Two core text changes (review round 1), which the Streamlit backup shows
+  too: an owner step passed on a management agreement reads "Owner verified (management agreement +
+  city record)" (`config.TRUST_OWNER_AGREEMENT_LABEL`), because web 3.2's deed wording contradicted
+  the account's own badge on Harbor Gate and on Beacon Row after F12; and Northline's F8 refusal
+  keeps its message but gets the landlord's own next step ("Reject this request with a reason; their
+  other sublet is already approved.", `services.SUBLETTER_BUSY_LANDLORD`), since "Pick another match."
+  is a subletter's step (R-UX-01). The sublessor's F8 refusal is unchanged.
+- 2026-12-06 · S7 · **Fill demo values** in Verify ownership picks the attempt after the one the
+  account's latest document came from (F12: the deed, then the management agreement), so a reload
+  keeps the order; it fetches the sample SVG from `/samples/` and attaches it as a File (also in the
+  file input). A line under it says "Demo attempt n of 2: the deed / the management agreement". A
+  recorded check result (fail, or pending staff review) clears the form for the next attempt and
+  shows on the account panel; a refusal that records nothing (a blank field, a bad file) stays on
+  the form. A document waiting for staff review hides the form (a second one is refused).
+- 2026-12-06 · S7 · The account badge is green when verified, red once a check has failed, and amber
+  before any document or while staff review one (as an unverified student is amber, S4). On a
+  verified account the evidence sits under **How this account was verified** (L1b), so the queue is
+  in view at 640 px. The owner step's failure reason isn't repeated under the chain there
+  (`TrustChain reasons={false}`): the check result states it.
+- 2026-12-06 · S7 · Queue items: a Listing item carries the room's photos; a Subletter for unit item
+  is a person card (initials art, never a photo) with the room named in its heading. Each item's
+  chain shows all three steps: a subletter item's student step is the subletter's
+  (`subletter_trust`), a listing item's the sublessor's. **Reject** with no reason is left to the
+  service's refusal ("Pick a reason for the rejection."); after a decision the item's buttons stay
+  off until the refetched queue drops it. Background units (Harbor Gate's ~200 generated rooms) are
+  drawn only when their section is opened.
+- 2026-12-06 · S7 · F3's e2e moves the clock through `POST /api/admin/clock/advance` (+48 h shows
+  "Reminder sent", +24 h more expires the request); S8 builds the admin clock buttons.
+- 2026-12-06 · S7 · Deferred (minor): the landlord's own notification texts are third person ("The
+  landlord has been asked to approve the subletter."); a unit's deal line says "Waiting for the
+  landlord" in the landlord's window; an expired request leaves no line on its unit; "Rejected by
+  you" doesn't repeat the reason; at 1280 px the toast stack can cover the account badges for 5 s;
+  Up next has no "New" marker for a room that just went live (S5's window).

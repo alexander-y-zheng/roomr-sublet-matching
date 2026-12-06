@@ -37,6 +37,10 @@ export type Spotlight = Schemas["SpotlightOut"];
 export type LandlordOption = Schemas["LandlordOptionOut"];
 export type ListingBody = Schemas["ListingIn"];
 export type SubletterSwipeBody = Schemas["SubletterSwipeIn"];
+export type LandlordAccount = Schemas["LandlordAccountOut"];
+export type OwnershipDocument = Schemas["OwnershipDocumentOut"];
+export type QueueItem = Schemas["QueueItemOut"];
+export type Unit = Schemas["UnitOut"];
 export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
@@ -83,6 +87,11 @@ export function getJson<T>(path: string, init?: RequestInit): Promise<T> {
  * request, a missing id or a server error. */
 export function postJson<T = ApiResult>(path: string, body: unknown = {}): Promise<T> {
   return send<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** POST a multipart form (an upload). Resolves with the result, refusals included. */
+export function postForm<T = ApiResult>(path: string, body: FormData): Promise<T> {
+  return send<T>(path, { method: "POST", body });
 }
 
 export const api = {
@@ -134,6 +143,15 @@ export const api = {
   roommateDecide: (approvalId: number, approve: boolean, reason: string | null = null) =>
     postJson(`/api/roommate-approvals/${approvalId}`, { approve, reason }),
 
+  // Landlord window (web/CLAUDE.md 6.4). Each POST is one service call; refusals resolve.
+  landlordAccount: (userId: number) => getJson<LandlordAccount>(`/api/landlords/${userId}/account`),
+  /** **Submit for verification** (R-TRUST-04): kind, owner_name, parcel_id and the file, multipart. */
+  submitOwnership: (userId: number, form: FormData) => postForm(`/api/landlords/${userId}/ownership`, form),
+  landlordQueue: (userId: number) => getJson<QueueItem[]>(`/api/landlords/${userId}/queue`),
+  landlordUnits: (userId: number) => getJson<Unit[]>(`/api/landlords/${userId}/units`),
+  landlordDecide: (approvalId: number, kind: "listing" | "subletter", landlordUserId: number, approve: boolean, reason: string | null = null) =>
+    postJson(`/api/landlord-approvals/${approvalId}/${kind}`, { landlord_user_id: landlordUserId, approve, reason }),
+
   // Matches and the deal steps both student windows share.
   listing: (id: number) => getJson<Listing>(`/api/listings/${id}`),
   matches: (userId: number) => getJson<Match[]>(`/api/users/${userId}/matches`),
@@ -169,4 +187,7 @@ export const keys = {
   listingLikes: (listingId: number) => ["listing-likes", listingId] as const,
   spotlight: (listingId: number) => ["spotlight", listingId] as const,
   messages: (matchId: number, viewerId: number) => ["messages", matchId, viewerId] as const,
+  landlordAccount: (userId: number) => ["landlord-account", userId] as const,
+  landlordQueue: (userId: number) => ["landlord-queue", userId] as const,
+  landlordUnits: (userId: number) => ["landlord-units", userId] as const,
 };

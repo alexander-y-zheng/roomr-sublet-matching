@@ -28,7 +28,14 @@ function StepIcon({ status }: { status: TrustStep["status"] }) {
  * "Simulated check" caption. On first view the steps light up left to right; a step that passes
  * while shown pulses once. Reduced motion shows them at once.
  */
-export function TrustChain({ chain }: { chain: Chain }) {
+export function TrustChain({
+  chain,
+  reasons = true,
+}: {
+  chain: Chain;
+  /** Show a failed step's reason under the chain (off where the view already states it). */
+  reasons?: boolean;
+}) {
   const reduce = useReduceMotion();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -79,7 +86,7 @@ export function TrustChain({ chain }: { chain: Chain }) {
         ))}
       </button>
       {chain.steps
-        .filter((s) => s.status === "fail" && s.detail)
+        .filter((s) => reasons && s.status === "fail" && s.detail)
         .map((s) => (
           <p key={s.key} className="trust__reason">
             {s.detail}

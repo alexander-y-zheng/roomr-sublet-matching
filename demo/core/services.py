@@ -1135,6 +1135,9 @@ ON_HOLD = ("This room is on hold for another subletter.",
            "It's reserved until that deal completes or is cancelled; we'll keep your match open.")
 ACTIVE_SUBLET = ("You already have an active sublet.", "Finish or cancel it before signing another.")
 SUBLETTER_BUSY = ("This subletter already has an active sublet.", "Pick another match.")
+# The same refusal as the landlord reads it (F8, R-UX-01): the next step is the landlord's own.
+SUBLETTER_BUSY_LANDLORD = (SUBLETTER_BUSY[0],
+                           "Reject this request with a reason; their other sublet is already approved.")
 ALREADY_PAID = "Already paid: the first month and deposit are held until move-in."  # Part 0 C: no next step
 
 
@@ -1269,7 +1272,7 @@ def landlord_decide_match(approval_id: int, landlord_user_id: int, *, approve: b
             return _refuse(s, "landlord_decide_match", f"The listing is {listing.status.replace('_', ' ')}.",
                            "Only a live listing can be approved for a subletter.", actor_id=landlord_user_id)
         if _subletter_other_deal(s, match):
-            return _refuse(s, "landlord_decide_match", SUBLETTER_BUSY[0], SUBLETTER_BUSY[1], actor_id=landlord_user_id)
+            return _refuse(s, "landlord_decide_match", *SUBLETTER_BUSY_LANDLORD, actor_id=landlord_user_id)
         request = s.exec(select(Request).where(Request.subletter_id == match.subletter_id, Request.active == True)  # noqa: E712
                          .order_by(Request.id.desc())).first()
         start = max(listing.start_date, request.start_date) if request else listing.start_date
