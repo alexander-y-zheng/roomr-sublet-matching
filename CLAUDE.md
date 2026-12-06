@@ -51,7 +51,9 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
   `synthetic=True`, because its sublessor, household and offer are fictional; a listing built
   from a real scraped room (`source="scraped"`) shows the badge "Synthetic · real room facts"
   (team decision, 2026-12-02; the listing table refuses `synthetic=False`). Scraped listings
-  provide room facts only (see R-DATA-01).
+  provide room facts only (see R-DATA-01). The one exception is display-only: an "Around Boston"
+  room (section 13.3, R-AGG-01) is a real post shown as room facts, with no person attached, and is
+  labeled "Unverified · not on Roomr" and "Real listing · room facts only" instead of "Synthetic".
 - **No protected traits** are stored, generated, used as model features, or shown: age,
   gender, race, ethnicity, religion, national origin, disability, familial status, sexual
   orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
@@ -357,7 +359,7 @@ enforces it.
 | R-ML-03 | Collaborative filtering uses only swipe history. Its weight grows with the user's own swipes (`w = n / (n + CF_K)`, `CF_K = 10`) and is zero for a room with no swipe history. The household side uses the content model only. |
 | R-PRICE-01 | The suggested price is advice only; the sublessor sets the rent. |
 | R-DATA-01 | Scraped data supplies room facts only. Never display street address, URL, title, original description or post ID. |
-| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". |
+| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". Around Boston rooms (R-AGG-01) are not Roomr listings: real posts shown as room facts, labeled "Unverified · not on Roomr" and "Real listing · room facts only". |
 | R-LOG-01 | Every state change writes an `event`. Dashboard metrics are computed only from events. |
 | R-UX-01 | Every failed check or refusal tells the user what happened and what they can do next. |
 | R-AGG-01 | A room the scrapers found elsewhere ("Around Boston", section 13.3) is shown only as an external, unverified listing: it never enters a swipe deck, never matches and never gets a chat, and it has no household or landlord on Roomr. It shows room facts only (R-DATA-01; "Original post on {source} (link hidden in the demo)"), runs the R-FLAG-01 price check (a failing room shows "Price far below area median: possible scam" and sorts last), and is ranked only on facts we have (dates, price, commute), labeled "Fit on dates, price and commute only", never "match %". |
@@ -784,7 +786,9 @@ is still the product: these rooms are display-only.
   request's end.
 - **Hard filters** (`external_for`): the eligibility rules that need no household or landlord:
   date overlap >= `MIN_OVERLAP_FRAC`, rent <= budget, a step-free need met by a step-free entry or
-  an elevator. Sorted by fit; price-flagged rooms are kept but sorted last.
+  an elevator. Sorted by fit; price-flagged rooms are kept but sorted last. The tab's headline
+  counts every room and says how many are flagged as possible scams; the text at the end of the
+  deck and in the no-match state counts only rooms that pass the price check.
 - **Invite:** `services.invite_external_poster` logs `external_invite_sent` (ref: the subletter;
   payload: the key), once per (subletter, room); a repeat answers ok and logs nothing. No contact
   details exist or are used. The dashboard counts the invites (`Dashboard.market`).

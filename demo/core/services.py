@@ -409,7 +409,11 @@ def invite_external_poster(subletter_id: int, external_key: str) -> Result:
     (R-LOG-01). Idempotent per (subletter, entry): a second invite logs nothing."""
     from core import aggregation  # aggregation imports this module (describe_listing)
 
-    entry = aggregation.find_external((external_key or "").strip())  # cached; outside the write lock
+    try:
+        entry = aggregation.find_external((external_key or "").strip())  # cached; outside the write lock
+        missing = False
+    except (SnapshotError, OSError):
+        entry, missing = None, True
     with db.session_scope(write=True) as s:
         user = _user(s, subletter_id, Role.SUBLETTER)
         if user is None:
@@ -418,6 +422,10 @@ def invite_external_poster(subletter_id: int, external_key: str) -> Result:
         if not _verified(user):
             return _refuse(s, "invite_external_poster", "Verify your school email before you invite anyone.",
                            NOT_VERIFIED_STEP, actor_id=user.id)
+        if missing:
+            return _refuse(s, "invite_external_poster", "The scraped market data isn't available on this machine.",
+                           "Put the frozen snapshot in demo/data_frozen/ and generate the pool, then try again.",
+                           actor_id=user.id)
         if entry is None:
             return _refuse(s, "invite_external_poster", "That room isn't in Around Boston.",
                            "Reload Around Boston and pick a room from the list.", actor_id=user.id)

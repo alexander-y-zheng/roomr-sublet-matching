@@ -106,10 +106,12 @@ def test_RT_AGG_01_external_listings(seeded):
     keys = [aggregation._repost_key(usable.loc[i].to_dict() | {"listing_id": i}) for e in entries for i in e.listing_ids[:1]]
     assert len([k for k in keys if k is not None]) == len({k for k in keys if k is not None})
 
-    # The price check, as the app runs it on any listing; the known scam-priced rooms are flagged.
+    # The price check, as the app runs it on any listing (a merged repost is never its own
+    # comparable, root 13.1); the known scam-priced rooms are flagged.
+    comps = pricing.load_comparables()
     for e in entries:
         ref = pricing.price_reference(e.room_type, e.neighborhood, e.zip, e.lat, e.lon,
-                                      exclude_listing_id=e.listing_ids[0])
+                                      comps=comps[~comps["listing_id"].isin(e.listing_ids)])
         flag = rules.price_low_flag(e.rent, ref)
         assert e.price_flag == (flag.message if flag else None)
         assert aggregation.card(e).price_flag == (config.AGG_PRICE_FLAG_CHIP if flag else None)
@@ -286,6 +288,16 @@ def test_RT_AGG_03_invite_idempotent(seeded):
         assert len(events.list_events(s, kind=EventKind.EXTERNAL_INVITE_SENT)) == 3
 
 
+def test_RT_AGG_03_invite_without_market_data_is_a_refusal(db, tmp_path, monkeypatch):
+    """No snapshot or pool on this machine: the invite is a refusal with what to do next, not a
+    server error (R-UX-01)."""
+    monkeypatch.setattr(config, "ML_DATA_DIR", tmp_path / "missing")
+    made = _ok(services.sign_up("subletter", "Casey", "casey.demo@bu.edu"))
+    _ok(services.verify_school_email(made.data["user_id"]))
+    refused = services.invite_external_poster(made.data["user_id"], "ext-000000000000")
+    assert not refused.ok and "isn't available" in refused.message and "snapshot" in refused.next_step
+
+
 # --- S3 acceptance ----------------------------------------------------------------------------
 
 
@@ -296,9 +308,29 @@ def test_S3_default_live_audience_sees_rooms_elsewhere(seeded):
     quinn = _audience()
     tab = aggregation.around_boston(quinn)
     assert tab.has_request and tab.count >= 5 and len(tab.entries) == tab.count
-    assert tab.headline == f"{tab.count} more rooms elsewhere fit your dates and budget"
-    assert tab.deck_end_text == f"Nothing left on Roomr right now. {tab.count} rooms elsewhere fit: see Around Boston."
+    clean = tab.count - tab.flagged
+    assert tab.flagged == sum(1 for m in tab.entries if m.card.price_flag) and clean >= 5
+    assert tab.headline == (f"{tab.count} more rooms elsewhere fit your dates and budget"
+                            + (f" ({tab.flagged} flagged as possible scams)" if tab.flagged else ""))
+    assert tab.deck_end_text == f"Nothing left on Roomr right now. {clean} rooms elsewhere fit: see Around Boston."
     assert tab.fit_label == config.AGG_FIT_LABEL and tab.badge == config.AGG_UNVERIFIED_BADGE
+
+
+def test_S3_no_match_state_points_only_at_rooms_that_pass_the_price_check(seeded):
+    """F10: the end of the deck and the no-match state count only rooms that pass the price check;
+    possible scams are listed (last, with the red chip) but never offered as a way out."""
+    services.load_scenario("F10_NO_MATCHES")
+    taylor = queries.user_by_persona("taylor")
+    tab = aggregation.around_boston(taylor)
+    clean = tab.count - tab.flagged
+    if clean:
+        assert f"{clean} room" in tab.deck_end_text
+    elif tab.flagged:
+        assert tab.deck_end_text.endswith("all flagged as possible scams.")
+        assert tab.headline.endswith("(all flagged as possible scams)")
+    else:
+        assert tab.deck_end_text == "Nothing left on Roomr right now."
+    assert tab.flagged == sum(1 for m in tab.entries if m.card.price_flag)
 
 
 def test_S3_market_coverage_matches_the_snapshot(seeded):
@@ -326,3 +358,15 @@ def test_S3_market_coverage_matches_the_snapshot(seeded):
     assert cov.duplicates_merged == cov.portal_cross_posts + cov.reposts_merged > 0
     assert cov.active_priced_rows - cov.reposts_merged == cov.active_entries
     assert cov.active_rows >= cov.active_usable_rows >= cov.active_priced_rows
+
+    # Each live source's rows, counted straight from the snapshot.
+    live_rows = raw[raw["origin"] == "live"]
+    by_key = {s.key: s for s in live}
+    craigslist = live_rows[live_rows["source"] == "craigslist"]
+    assert cov.rows_by_origin["craigslist"] == by_key["craigslist"].rows == len(craigslist)
+    assert cov.rows_by_origin["portals"] == int((live_rows["source"] == "portal").sum())
+    for host in [k for k in by_key if "." in k]:
+        on_host = live_rows[live_rows["source_hosts"].fillna("").str.split("|").map(lambda hs, h=host: h in hs)]
+        assert by_key[host].rows == len(on_host) > 0, host
+        assert by_key[host].active_rows == int((on_host["is_active"] == True).sum())  # noqa: E712
+    assert by_key["internet_archive"].active_rows == 0  # past listings are never active

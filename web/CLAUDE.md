@@ -33,7 +33,8 @@ Everything else in root section 3 stays a **hard constraint** for the React app 
 - No LLM or AI API calls at runtime.
 - Fully offline once installed: no CDN fonts or scripts, no map tiles, no analytics. Everything is
   bundled or served by the local API.
-- No real people; every user and listing is synthetic and labeled.
+- No real people; every user and listing is synthetic and labeled. (Around Boston rooms, R-AGG-01,
+  are real posts shown as room facts with no person attached, labeled unverified; root 13.3.)
 - No protected traits anywhere.
 - No real money, email or SMS.
 - No login.
@@ -1291,7 +1292,9 @@ reads this after the run.
 - 2026-12-06 · S3 · Around Boston rooms are real posts shown as room facts, not synthetic: they
   carry "Unverified · not on Roomr" and "Real listing · room facts only", never the "Synthetic"
   badge. S4's footer should say Roomr's users and listings are synthetic and Around Boston shows
-  real room facts. The API sends no ZIP or coordinates for them (S1's rule for every response).
+  real room facts. The API sends no ZIP field or coordinates for them (S1's rule for every
+  response); a price reference at ZIP level still names its area ("Similar rooms in ZIP 02135"), as
+  on every Roomr listing (root 13.1).
 - 2026-12-06 · S3 · Routes also read through `core/aggregation.py` (pure reads, like matching's
   deck reads). The market routes answer 404 with the next step when the snapshot or pool is
   missing; the server warms the entries at startup (about 1 s).
@@ -1299,3 +1302,8 @@ reads this after the run.
   R-TRUST-02). A repeat is ok with `data.already_sent: true` and logs nothing; the event's ref is the
   subletter's user row and its payload carries the entry key, sources, neighborhood and rent only.
   The dashboard gains a `market` row ("Invites sent to posters outside Roomr").
+- 2026-12-06 · S3 · Review round 1: the Around Boston headline counts every room and adds "(n flagged
+  as possible scams)"; the end-of-deck and no-match text counts only rooms that pass the price check
+  (in F10 all three of Taylor's rooms are flagged, so it says so instead of pointing at them).
+  **Ask them to join Roomr** stays available on a flagged room: joining means passing Roomr's own
+  checks, and the listing would be price-checked again. A merged repost is never its own comparable.

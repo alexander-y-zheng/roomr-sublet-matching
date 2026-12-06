@@ -140,8 +140,9 @@ class AroundBoston:
     """The subletter window's Around Boston tab, and the count the deck's end and F10 show."""
 
     has_request: bool
-    count: int
-    headline: str  # "12 more rooms elsewhere fit your dates and budget"
+    count: int  # every entry, price-flagged ones included
+    flagged: int  # entries that fail the price check ("possible scam"), listed last
+    headline: str  # "12 more rooms elsewhere fit your dates and budget" (+ "(2 flagged as possible scams)")
     deck_end_text: str  # "Nothing left on Roomr right now. 12 rooms elsewhere fit: see Around Boston."
     fit_label: str
     badge: str
@@ -279,6 +280,8 @@ def _entry(members: list[Mapping[str, Any]], pool_ids: frozenset[str], comps: pd
     zip_code = rep["zip"] if isinstance(rep["zip"], str) and rep["zip"] else None
     lat, lon = float(rep["lat"]), float(rep["lon"])
     rent = int(round(float(rep["price_low"])))
+    if comps is not None and len(ids) > 1:  # a merged repost is never its own comparable (root 13.1)
+        comps = comps[~comps["listing_id"].isin(ids)]
     reference = pricing.price_reference(rep["room_type"], rep["neighborhood"], zip_code, lat, lon,
                                         exclude_listing_id=rep["listing_id"], comps=comps)
     flag = rules.price_low_flag(rent, reference)
@@ -511,16 +514,27 @@ def around_boston(subletter_id: int) -> AroundBoston:
     request, _ = _read_request(subletter_id)
     entries = tuple(external_for(subletter_id)) if request is not None else ()
     n = len(entries)
+    flagged = sum(1 for m in entries if m.card.price_flag is not None)
+    clean = n - flagged
     if n:
         rooms = "1 more room elsewhere fits" if n == 1 else f"{n} more rooms elsewhere fit"
         headline = f"{rooms} your dates and budget"
-        fits = "1 room elsewhere fits" if n == 1 else f"{n} rooms elsewhere fit"
-        deck_end = f"Nothing left on Roomr right now. {fits}: see Around Boston."
+        if flagged:
+            headline += f" ({'all' if flagged == n else flagged} flagged as possible scams)"
     else:
         headline = "No rooms elsewhere fit your dates and budget right now."
+    # The deck's end and the no-match state point only at rooms that pass the price check.
+    if clean:
+        fits = "1 room elsewhere fits" if clean == 1 else f"{clean} rooms elsewhere fit"
+        deck_end = f"Nothing left on Roomr right now. {fits}: see Around Boston."
+    elif flagged:
+        deck_end = (f"Nothing left on Roomr right now. Around Boston has {n} room{'' if n == 1 else 's'} "
+                    "in your budget, all flagged as possible scams.")
+    else:
         deck_end = "Nothing left on Roomr right now."
-    return AroundBoston(has_request=request is not None, count=n, headline=headline, deck_end_text=deck_end,
-                        fit_label=config.AGG_FIT_LABEL, badge=config.AGG_UNVERIFIED_BADGE, entries=entries)
+    return AroundBoston(has_request=request is not None, count=n, flagged=flagged, headline=headline,
+                        deck_end_text=deck_end, fit_label=config.AGG_FIT_LABEL, badge=config.AGG_UNVERIFIED_BADGE,
+                        entries=entries)
 
 
 # --- Market coverage --------------------------------------------------------------------------

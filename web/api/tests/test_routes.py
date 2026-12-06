@@ -460,7 +460,8 @@ def _(api, preset):
     preset("LIVE_BACKUP")
     body = get(api, f"/api/subletters/{audience()}/around-boston")
     assert body["has_request"] is True and body["count"] >= 5 and len(body["entries"]) == body["count"]
-    assert body["headline"] == f"{body['count']} more rooms elsewhere fit your dates and budget"
+    assert body["headline"].startswith(f"{body['count']} more rooms elsewhere fit your dates and budget")
+    assert body["flagged"] == sum(1 for e in body["entries"] if e["card"]["price_flag"])
     for entry in body["entries"]:
         assert entry["fit_label"] == "Fit on dates, price and commute only"
         assert entry["card"]["badge"] == "Unverified · not on Roomr" and entry["card"]["rent"] <= 1300

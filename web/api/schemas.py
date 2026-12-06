@@ -706,9 +706,10 @@ class AroundBostonOut(Out):
     end of the deck and the no-match state (F10)."""
 
     has_request: bool
-    count: int
+    count: int  # every entry, price-flagged ones included
+    flagged: int  # entries flagged as possible scams (listed last)
     headline: str
-    deck_end_text: str
+    deck_end_text: str  # counts only rooms that pass the price check
     fit_label: str
     badge: str
     entries: list[ExternalMatchOut]
