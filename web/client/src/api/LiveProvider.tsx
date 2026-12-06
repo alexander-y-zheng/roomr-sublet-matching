@@ -1,0 +1,56 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { subscribeLive, type Change, type LiveDeps } from "./live";
+
+type Listener = (change: Change) => void;
+
+const LiveContext = createContext<Set<Listener> | null>(null);
+
+export function signatureOf(change: Change): string {
+  return `${change.generation ?? ""}|${change.scenario ?? ""}|${change.event_id ?? ""}`;
+}
+
+/**
+ * Follow the server's live stream (web/CLAUDE.md section 4.1; S1's one stream per browser) and
+ * refetch every cached read whenever another window changes anything, so the windows follow
+ * within about 1 s. Any new signature (a change, a reset, or a reconnect that missed changes)
+ * invalidates the cache. The first one does too: a change can land between this window's first
+ * reads and its first signature (a reload during a scenario load), and one extra refetch per page
+ * load is cheap.
+ *
+ * Components hear each new change through `useLiveChange` (the notification toasts use its event
+ * list). Listeners run before the cache is invalidated, so they can note what to look for in the
+ * refetched data.
+ */
+export function LiveProvider({ children, deps }: { children: ReactNode; deps?: LiveDeps }) {
+  const queryClient = useQueryClient();
+  const [listeners] = useState(() => new Set<Listener>());
+  useEffect(() => {
+    let last: string | null = null;
+    return subscribeLive((change) => {
+      const next = signatureOf(change);
+      if (next === last) return;
+      last = next;
+      for (const listener of listeners) listener(change);
+      void queryClient.invalidateQueries();
+    }, deps);
+  }, [queryClient, deps, listeners]);
+  return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;
+}
+
+/** Call `listener` with every new change from the live stream (one per new signature). */
+export function useLiveChange(listener: Listener): void {
+  const set = useContext(LiveContext);
+  const latest = useRef(listener);
+  useEffect(() => {
+    latest.current = listener;
+  });
+  useEffect(() => {
+    if (!set) return;
+    const relay: Listener = (change) => latest.current(change);
+    set.add(relay);
+    return () => {
+      set.delete(relay);
+    };
+  }, [set]);
+}

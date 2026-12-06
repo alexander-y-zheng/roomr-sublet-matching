@@ -1,0 +1,97 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { Bell, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Tone } from "./Badge";
+import { useReduceMotion } from "./motion";
+import "./Toast.css";
+
+export const TOAST_MS = 5000; // auto-dismiss (web/CLAUDE.md 5.2)
+const MAX_TOASTS = 4;
+
+export interface ToastInput {
+  title: string;
+  body?: string;
+  tone?: Tone;
+  /** `notification`: a bell icon (something addressed to this persona happened elsewhere). */
+  kind?: "notification" | "result";
+}
+
+interface ToastItem extends ToastInput {
+  id: number;
+}
+
+interface ToastApi {
+  push: (toast: ToastInput) => void;
+}
+
+const ToastContext = createContext<ToastApi>({ push: () => undefined });
+
+/** Toasts for this window: `useToast().push({...})`. */
+export function useToast(): ToastApi {
+  return useContext(ToastContext);
+}
+
+let nextId = 1;
+
+/** The toast stack (web/CLAUDE.md 5.2 and 5.3): top-right, newest on top, each dismissed after
+ * 5 s or by its close button, announced politely to screen readers. Toasts slide in, or fade in
+ * under reduced motion. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
+  const push = useCallback((toast: ToastInput) => {
+    const item = { ...toast, id: nextId++ };
+    setToasts((list) => [item, ...list].slice(0, MAX_TOASTS));
+  }, []);
+  const api = useMemo(() => ({ push }), [push]);
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite" aria-label="Notifications">
+        <AnimatePresence initial={false}>
+          {toasts.map((toast) => (
+            <ToastView key={toast.id} toast={toast} onDismiss={dismiss} />
+          ))}
+        </AnimatePresence>
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+const ICONS: Record<Tone, ReactNode> = {
+  sage: <CircleCheck />,
+  amber: <TriangleAlert />,
+  brick: <CircleAlert />,
+  sky: <Info />,
+  neutral: <Info />,
+};
+
+function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number) => void }) {
+  const reduce = useReduceMotion();
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDismiss(toast.id), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast.id, onDismiss]);
+  const tone = toast.tone ?? "sky";
+  return (
+    <motion.div
+      layout={!reduce}
+      className={`toast toast--${tone}`}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, x: 40 }}
+      transition={{ duration: reduce ? 0.15 : 0.25 }}
+    >
+      <span className="toast__icon" aria-hidden="true">
+        {toast.kind === "notification" ? <Bell /> : ICONS[tone]}
+      </span>
+      <div className="toast__text">
+        <p className="toast__title">{toast.title}</p>
+        {toast.body && <p className="toast__body">{toast.body}</p>}
+      </div>
+      <button type="button" className="toast__close" aria-label="Dismiss notification" onClick={() => onDismiss(toast.id)}>
+        <X aria-hidden="true" />
+      </button>
+    </motion.div>
+  );
+}

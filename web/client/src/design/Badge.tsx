@@ -1,0 +1,113 @@
+import { CircleCheck, FlaskConical, Globe, ShieldCheck, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
+import "./Badge.css";
+
+/** Status colors are the same in every window (web/CLAUDE.md 5.1): sage = pass/verified, amber =
+ * pending/warning, brick = fail/refused, sky = learning/info. */
+export type Tone = "sage" | "amber" | "brick" | "sky" | "neutral";
+
+interface Props {
+  tone?: Tone;
+  icon?: ReactNode;
+  children: ReactNode;
+  title?: string;
+}
+
+export function Badge({ tone = "neutral", icon, children, title }: Props) {
+  return (
+    <span className={`badge badge--${tone}`} title={title}>
+      {icon && (
+        <span className="badge__icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      {children}
+    </span>
+  );
+}
+
+/** R-DATA-02: every Roomr user and listing is synthetic; a listing built from a real scraped room
+ * says "Synthetic · real room facts". */
+export function SyntheticBadge({ source }: { source?: string | null }) {
+  return <Badge tone="neutral">{source === "scraped" ? "Synthetic · real room facts" : "Synthetic"}</Badge>;
+}
+
+/** Every simulated check's result carries this badge (root section 10). */
+export function SimulatedBadge() {
+  return (
+    <Badge tone="sky" icon={<FlaskConical />}>
+      Simulated check
+    </Badge>
+  );
+}
+
+export function VerifiedBadge({ children = "Verified" }: { children?: ReactNode }) {
+  return (
+    <Badge tone="sage" icon={<ShieldCheck />}>
+      {children}
+    </Badge>
+  );
+}
+
+export function NotVerifiedBadge({ children = "Not verified" }: { children?: ReactNode }) {
+  return (
+    <Badge tone="brick" icon={<TriangleAlert />}>
+      {children}
+    </Badge>
+  );
+}
+
+/** R-AGG-01: a room found elsewhere is never a Roomr listing. */
+export function UnverifiedExternalBadge() {
+  return (
+    <Badge tone="amber" icon={<TriangleAlert />}>
+      Unverified · not on Roomr
+    </Badge>
+  );
+}
+
+/** R-DATA-02: an Around Boston room is a real post shown as room facts, not synthetic. */
+export function RealFactsBadge() {
+  return <Badge tone="neutral">Real listing · room facts only</Badge>;
+}
+
+/** Where an Around Boston room was found ("Craigslist", a portal's host name). */
+export function SourceBadge({ name }: { name: string }) {
+  return (
+    <Badge tone="neutral" icon={<Globe />}>
+      {name}
+    </Badge>
+  );
+}
+
+const SAGE = new Set([
+  "live", "verified", "pass", "approved", "roommates_approved", "landlord_approved", "signed", "paid",
+  "moved_in", "completed", "filled", "released_to_sublessor", "returned_to_subletter", "cleared",
+]);
+const AMBER = new Set([
+  "pending", "pending_landlord", "on_hold", "matched", "proposed", "landlord_pending", "unverified", "held",
+  "draft", "open", "expired",
+]);
+const BRICK = new Set([
+  "fail", "failed", "locked", "rejected", "blocked", "flagged", "removed", "cancelled", "landlord_no_response",
+  "fraud_confirmed",
+]);
+
+/** The tone of any status the API reports (listing, match, approval, payment, check, staff item). */
+export function statusTone(status: string): Tone {
+  if (SAGE.has(status)) return "sage";
+  if (AMBER.has(status)) return "amber";
+  if (BRICK.has(status)) return "brick";
+  return "neutral";
+}
+
+/** A status pill: `label` is the text to show ("Live", "Waiting for landlord"); the tone comes
+ * from the raw status. */
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  const tone = statusTone(status);
+  return (
+    <Badge tone={tone} icon={tone === "sage" ? <CircleCheck /> : tone === "brick" ? <TriangleAlert /> : undefined}>
+      {label ?? status.replace(/_/g, " ")}
+    </Badge>
+  );
+}

@@ -6,6 +6,18 @@ export type TopBar = Schemas["TopBarOut"];
 /** What every POST answers (web/CLAUDE.md section 4.1): `ok: false` is a business refusal with
  * HTTP 200; show `message` and `next_step` (R-UX-01). */
 export type ApiResult = Schemas["ResultOut"];
+export type Personas = Schemas["PersonasOut"];
+export type PersonaOption = Schemas["PersonaOptionOut"];
+export type User = Schemas["UserOut"];
+export type Note = Schemas["NoteOut"];
+export type FormOptions = Schemas["FormOptionsOut"];
+export type PhotoCredits = Schemas["PhotoCreditsOut"];
+export type Photo = Schemas["PhotoOut"];
+export type TrustChain = Schemas["TrustChainOut"];
+export type TrustStep = Schemas["TrustStepOut"];
+export type TimelineStep = Schemas["StepOut"];
+export type ContrastPeople = Schemas["ContrastPeopleOut"];
+export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
  * the API carries the server's own `message` and `next_step` when it sent them. */
@@ -55,4 +67,24 @@ export function postJson<T = ApiResult>(path: string, body: unknown = {}): Promi
 
 export const api = {
   health: () => getJson<Health>("/api/health"),
+  personas: (window: WindowRole) => getJson<Personas>(`/api/personas/${window}`),
+  /** The acting persona only: its own email and status (R-PRIV-01, S1 decision). */
+  user: (id: number) => getJson<User>(`/api/users/${id}`),
+  notifications: (id: number) => getJson<Note[]>(`/api/users/${id}/notifications`),
+  formOptions: () => getJson<FormOptions>("/api/form-options"),
+  contrastPeople: () => getJson<ContrastPeople | null>("/api/contrast-people"),
+  photoCredits: () => getJson<PhotoCredits>("/api/photo-credits"),
+  loadScenario: (name: string, actorId: number | null) =>
+    postJson("/api/admin/scenario", actorId === null ? { name } : { name, actor_id: actorId }),
+};
+
+/** Query keys shared by the shell and the windows, so a refetch reaches every reader. */
+export const keys = {
+  health: ["health"] as const,
+  personas: (window: WindowRole) => ["personas", window] as const,
+  user: (id: number) => ["user", id] as const,
+  notifications: (id: number) => ["notifications", id] as const,
+  formOptions: ["form-options"] as const,
+  contrastPeople: ["contrast-people"] as const,
+  photoCredits: ["photo-credits"] as const,
 };

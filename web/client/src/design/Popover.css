@@ -1,0 +1,23 @@
+.popover {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: min(70vh, 32rem);
+  overflow: auto;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  text-align: left;
+}
+
+.popover--start {
+  left: 0;
+}
+
+.popover--end {
+  right: 0;
+}

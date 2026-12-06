@@ -1,0 +1,88 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  text-align: center;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.btn--busy {
+  cursor: progress;
+}
+
+.btn__icon {
+  display: inline-flex;
+}
+
+.btn__icon svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.btn--sm {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.9375rem;
+}
+
+/* Swipe actions: at least 64 px tall at the default size (4rem), larger under Presenter zoom. */
+.btn--lg {
+  min-height: 4rem;
+  padding: 0.75rem 2rem;
+  font-size: 1.375rem;
+}
+
+.btn--primary {
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--coral-hover);
+}
+
+.btn--secondary {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn--danger {
+  background: var(--brick);
+  color: var(--on-brick);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--brick-ink);
+}

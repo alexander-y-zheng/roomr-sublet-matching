@@ -1,0 +1,52 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.badge__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.badge__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.badge--neutral {
+  background: var(--surface-2);
+  border-color: #e3d6c7;
+  color: var(--ink);
+}
+
+.badge--sage {
+  background: var(--sage-tint);
+  border-color: var(--sage);
+  color: var(--sage-ink);
+}
+
+.badge--amber {
+  background: var(--amber-tint);
+  border-color: var(--amber);
+  color: var(--amber-ink);
+}
+
+.badge--brick {
+  background: var(--brick-tint);
+  border-color: var(--brick);
+  color: var(--brick-ink);
+}
+
+.badge--sky {
+  background: var(--sky-tint);
+  border-color: var(--sky);
+  color: var(--sky-ink);
+}

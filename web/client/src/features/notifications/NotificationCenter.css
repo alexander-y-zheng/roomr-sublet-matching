@@ -1,0 +1,77 @@
+.bell {
+  position: relative;
+}
+
+.bell__button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bell__button:hover {
+  background: var(--surface-2);
+}
+
+.bell__button svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.bell__count {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  min-width: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  background: var(--coral);
+  color: var(--on-coral);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+.bell__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.bell__empty {
+  margin: 0;
+}
+
+.bell__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell__item {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--surface-2);
+}
+
+.bell__item:first-child {
+  border-top: 0;
+}
+
+.bell__text {
+  margin: 0;
+}
+
+.bell__at {
+  margin: 0.1rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,71 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.chip--lg {
+  font-size: 1.125rem; /* 18 px: reasons and watch-outs on a card */
+  padding: 0.35rem 0.9rem;
+}
+
+.chip__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.chip__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.chip--reason {
+  background: var(--sage-tint);
+  border-color: var(--sage);
+  color: var(--sage-ink);
+}
+
+.chip--watchout {
+  background: var(--amber-tint);
+  border-color: var(--amber);
+  color: var(--amber-ink);
+}
+
+.chip--flag {
+  background: var(--brick-tint);
+  border-color: var(--brick);
+  color: var(--brick-ink);
+}
+
+.chip--cf {
+  background: var(--sky-tint);
+  border-color: var(--sky);
+  color: var(--sky-ink);
+}
+
+.chip--fact {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+button.chip {
+  cursor: pointer;
+}
+
+button.chip:hover {
+  border-color: var(--coral);
+}
+
+.chip--pressed {
+  background: var(--coral);
+  border-color: var(--terracotta);
+  color: var(--on-coral);
+}

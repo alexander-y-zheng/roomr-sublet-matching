@@ -1,15 +1,22 @@
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--surface-2);
+  box-shadow: 0 2px 6px rgba(43, 35, 32, 0.05);
+}
+
+.topbar__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--surface-2);
-  box-shadow: 0 2px 6px rgba(43, 35, 32, 0.05);
+  min-width: 0;
 }
 
 .topbar__brand {
@@ -37,6 +44,78 @@
   color: var(--ink);
   font-weight: 650;
   font-size: 1rem;
+}
+
+.topbar__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.9rem;
+  border: 2px solid var(--surface-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar__pill:hover {
+  border-color: var(--ink-muted);
+}
+
+.topbar__pill[aria-pressed="true"] {
+  border-color: var(--terracotta);
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.topbar__zoom svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.topbar__acting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.topbar__acting-label {
+  color: var(--ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topbar__select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.3rem 2rem 0.3rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+.topbar__contrast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .topbar__facts {
@@ -69,6 +148,19 @@
 
 .topbar__error {
   margin: 0;
-  color: var(--brick);
+  color: var(--brick-ink);
   font-weight: 600;
+}
+
+/* Narrow windows (three role windows side by side at about 640 px): hide the zoom label, keep the
+   icon (the button keeps its accessible name). */
+@media (max-width: 760px) {
+  .topbar__zoom span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }

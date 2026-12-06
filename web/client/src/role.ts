@@ -9,7 +9,10 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: "Demo Control",
 };
 
-export function roleFromSearch(search: string): Role | null {
-  const value = new URLSearchParams(search).get("role");
+export function parseRole(value: string | null): Role | null {
   return (ROLES as readonly string[]).includes(value ?? "") ? (value as Role) : null;
+}
+
+export function roleFromSearch(search: string): Role | null {
+  return parseRole(new URLSearchParams(search).get("role"));
 }

@@ -54,3 +54,22 @@
   font-size: 0.875rem;
   text-align: center;
 }
+
+/* A card beside a side panel (the deck and its Up next queue, web/CLAUDE.md 5.2): side by side on
+   wide windows, stacked below 760 px, where the side panel moves under the card. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app__main {
+    padding: 1rem 0.75rem;
+  }
+}
