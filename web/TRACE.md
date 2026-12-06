@@ -73,3 +73,81 @@ section 11. Each entry is written by the unattended session that built the secti
     22.22+ (or 24 LTS) before demo day would let the client use current versions.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 00:00 · S1: API layer and live sync
+- Prompt (summary): unattended run of section S1 (API layer and live sync), start mode. Follow
+  `web/CLAUDE.md` section 10 for S1 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Routes for every query and service the four Streamlit windows call (found by listing every
+    `queries.*`, `matching.*` and `services.*` call in `demo/views/` and `demo/app.py`), one module
+    per area in `web/api/routes/`: session (health, form options, demo values, Acting as, the
+    persona, notifications, matches, sign-up, school check, top pick), subletter, sublessor,
+    matches (chat and deal steps), landlord, admin. Each POST calls exactly one service.
+  - `schemas.py`: Pydantic models that mirror the core dataclasses (read by attribute, computed
+    properties included), request bodies, `MIRRORS` for a mirror test; regenerate `types.gen.ts`.
+  - `live.py`: `GET /api/stream` (SSE) fed by one 400 ms poller of `queries.change_signature()`,
+    with the new events' kinds and notify lists (`queries.events_after`) and a 15 s heartbeat.
+  - `server.py`: routers, global error handlers (404/405/422/500 in the refusal shape), startup
+    model preload with the rules fallback; health reports an out-of-date database (S0 deferral).
+  - Tests: a route table with a happy and a refusal case for every route plus a meta-test; SSE
+    against a real uvicorn server; GET write guard with real ids; static route checks; every preset
+    loaded twice through the API; error handlers and model fallback; schema mirrors.
+- What was built or changed (files):
+  - `web/api/`: `server.py`, `schemas.py`, `live.py` (new), `run.py` (graceful shutdown for open
+    streams), `routes/` (new: `common`, `session`, `subletter`, `sublessor`, `matches`, `landlord`,
+    `admin`), `tests/` (`conftest.py` preset copies and write guard; new `test_routes.py`,
+    `test_stream.py`, `test_guard.py`, `test_errors.py`, `test_scenarios.py`, `test_schemas.py`;
+    `test_health.py` follows the new health shape).
+  - `web/client/`: `src/api/client.ts` (Health/ApiResult types, `postJson`, server messages on
+    errors), `src/api/live.ts` and `src/api/useLiveSync.ts` (new: one shared stream per browser,
+    refetch on change), `src/App.tsx`, `src/design/TopBar.tsx` (database problem with its next step),
+    `src/api/types.gen.ts` (regenerated, with the schema hash), `scripts/gen-types.mjs`,
+    `tests/api.test.ts`, `tests/live.test.ts`, `tests/App.test.tsx`, `e2e/helpers.ts`
+    (`loadPreset`), `e2e/s1-api.spec.ts`.
+  - `demo/core/queries.py` (`EventBrief`, `events_after`), `demo/core/services.py` (one load at a
+    time, `scenario_loading`, sign up once), `demo/tests/test_flow.py`, `demo/tests/test_seed.py`.
+  - `CLAUDE.md` section 22, `web/CLAUDE.md` section 14, `web/PROGRESS.md`, this entry.
+- Rule or threshold changes: no rule IDs change. Two service refusals are new (one scenario load at
+  a time; a cast persona signs up once), noted in root section 22. Live poll 400 ms, heartbeat 15 s,
+  EventSource retry 1 s, stream re-take 2 s.
+- Tests run and results (layer: passed/failed counts): see the final run below.
+- Review rounds:
+  - Round 1 (fresh reviewer): 0 blocker / 2 major / 7 minor. Fixed: setup events of a scenario load
+    reached listeners as ordinary changes (major; a load is now one reset with no events, tracker unit
+    test + stream test); two concurrent loads merged two populations (major; process-wide load lock,
+    other POSTs refused during a load, test); `events_after` bounded by the reported id; the poller
+    marks itself ready even when the database fails and logs once per failing streak; ids, clock
+    amounts bounded (422 not 500); unknown top-pick owner/target and landlord ids are 404s; household
+    cards drop the subletter's own scores (R-PRIV-01). Deferred to S4 (noted): one stream per window
+    vs the browser's connection limit (taken up as a major in round 2).
+  - Round 2 (fresh reviewer): 0 blocker / 2 major / 8 minor. Fixed: four windows' EventSources
+    starve the browser's 6 connections per host (major; one stream per browser via Web Locks leader +
+    BroadcastChannel, unit tests, six-window e2e with leader hand-off); duplicate cast sign-ups
+    (major; service refusal + 422 for persona keys the window doesn't offer, core and API tests);
+    `GET /api/subletters/{id}/answers`; money, counts and coordinates bounded; a fresh database
+    without a scenario reports its events; the static check's session exemption limited to
+    `server.py`; route-table docstring says the input-less GET refusals only check the 405 shape.
+    Not fixed, logged: the mid-load POST window (decisions log); TopBar keeps S0's generic 500 line.
+  - Round 3 (fresh reviewer): 0 blocker / 1 major / 7 minor. Fixed: an unknown staff `actor_id` gave
+    a 500 from the event's foreign key (major; 404, test); the school check runs for students only;
+    request strings have a ceiling; `types.gen.ts` carries the OpenAPI hash and the test compares it;
+    the client refetches on its first signature too; `demo/tests` cover the two new core refusals.
+    Logged: no-login reads of a persona's own data (decisions log).
+  - Round 4 (fresh reviewer): 0 blocker / 1 major / 7 minor. Fixed: a new listener's first message
+    came from the poller's last reading, a poll stale right after a load, which made "S1 the browser
+    receives the live stream's first change message" fail intermittently (major; read at connect,
+    test); household answers typed so the form-options "true"/"false" values work; a leader whose
+    stream closes for good releases the lead and retries; the six-window e2e checks every window
+    against one start time; privacy notes in the route docstrings; this TRACE entry and the decisions.
+    Not fixed: after a failed load the tracker keeps reporting resets until the next good load
+    (rejected: a failed load leaves no usable personas, so there is nothing to toast).
+- What broke and how it was fixed:
+  - FastAPI 0.165 nests included routers (`_IncludedRouter`), so the route-coverage test reads the
+    OpenAPI paths instead of `app.routes`.
+  - One e2e run failed once after round 3 and passed 42 reruns; round 4's reviewer traced it to the
+    stale first stream message (fixed above).
+- Open questions for the team:
+  - The API answers reads for any id (no login, by design). Fine offline; a hosted version would
+    need sessions.
+- Steering (team writes this):
+- Verification (team writes this):

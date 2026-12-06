@@ -33,7 +33,8 @@ def create_audience_profile(body: AudienceIn) -> ResultOut:
 
 @router.get("/subletters/{user_id}/request", response_model=RequestOut | None)
 def request(user_id: PathId) -> RequestOut | None:
-    """The subletter's current request and answers (null without an active request)."""
+    """The subletter's current request and answers (null without an active request). Budget and
+    work area are private (R-PRIV-01): only the subletter's own window reads them."""
     require_user(user_id, Role.SUBLETTER)
     found = queries.request_for(user_id)
     return RequestOut.model_validate(found) if found is not None else None

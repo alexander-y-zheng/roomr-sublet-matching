@@ -1191,3 +1191,43 @@ reads this after the run.
 - 2026-12-04 · S0 · `/api/health` does not yet report a database file built by an older schema
   (`services.ensure_database()` refusal; the server logs it). S1 owns the API's error shapes and
   should surface it in the top bar with its next step (R-UX-01) before S2 bumps the fingerprint.
+- 2026-12-06 · S1 · Routes read through `core/queries.py` and also through `core/matching.py`'s
+  pure deck reads (`subletter_deck`, `sublessor_deck`, `likes_you_*`, `spotlight`,
+  `ranking_before_after`), exactly as the Streamlit views do; writes are one `core/services.py` call
+  per POST (static test). Added `queries.events_after` (kinds and notify lists for the stream).
+- 2026-12-06 · S1 · Error contract: a business refusal is HTTP 200 `{ok:false, message, next_step}`;
+  an id that names nothing (or a user of the wrong role) is a 404 and a malformed body or out-of-range
+  value (ids beyond SQLite's integer, non-finite or backward clock amounts, oversized strings) a 422,
+  both in the same shape; an unhandled exception is a 500 with "Something went wrong on our side."
+  GETs that take no input can't refuse; their route-table "refusal" case only checks the 405 shape.
+- 2026-12-06 · S1 · `/api/health` is `{ok, message, next_step, models_problem, top}`: a database
+  built by an older schema is `ok:false` with the rebuild command (S0's deferral), and `top` is the
+  former health body (the top bar).
+- 2026-12-06 · S1 · A GET never writes, so a deck's new top pick is kept by the client calling
+  `POST /api/top-pick` when the deck says `top_pick_is_new` (S5/S6 must do this).
+- 2026-12-06 · S1 · Live sync: one poller per server, started by the first listener. A scenario
+  load is reported as `reset` changes with no events from the erase until the scenario is recorded,
+  so a preset's setup never toasts. Each listener's first message is the signature read at connect.
+  `GET /api/signature` returns the same thing for a client whose stream is reconnecting.
+- 2026-12-06 · S1 · One stream per browser, not per window (review round 2): Chrome allows 6
+  connections per host for all tabs of a profile, and four windows each holding an EventSource left
+  2 for every request (a sixth window froze all of them). The tabs elect a leader with Web Locks; it
+  alone opens `/api/stream` and relays over a BroadcastChannel (`src/api/live.ts`); when it closes
+  or its stream gives up, another tab takes over. `useLiveSync` (in `App`) refetches every cached
+  read on each new signature. S4 builds toasts and persona following on top of it.
+- 2026-12-06 · S1 · One scenario load at a time: `services.load_scenario` takes a process-wide lock
+  and refuses a second load ("A scenario is already loading."); the API refuses every other POST
+  while a load runs. Two simultaneous loads used to merge two populations. Known limit: a POST that
+  passed the check a few ms before a load starts can still commit into it; the lock doesn't cover
+  the Streamlit backup running as another process on the same file. Both accepted for the demo.
+- 2026-12-06 · S1 · A cast persona signs up once: `services.sign_up` refuses a second sign-up with
+  the same persona key ("Leo has already signed up."), and the API only accepts the persona keys
+  the window offers (422 otherwise). This also changes the Streamlit backup (a double submit now
+  shows the refusal instead of creating a duplicate).
+- 2026-12-06 · S1 · No login (root section 3), so the API answers reads for any id, including a
+  persona's own email, budget and work area. The client reads those only for its acting persona and
+  never shows another person's (R-PRIV-01); household-side cards drop the subletter's own scores.
+- 2026-12-06 · S1 · Admin actions take the staff persona as `actor_id`; an id that names no staff
+  user is a 404. The school-email check (`/api/users/{id}/verify`) runs for students only.
+- 2026-12-06 · S1 · `npm run gen:types` stamps `types.gen.ts` with the OpenAPI schema's SHA-256;
+  `test_S1_generated_types_are_current` fails until the types are regenerated.

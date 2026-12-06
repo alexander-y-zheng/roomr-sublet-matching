@@ -1353,4 +1353,8 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   0.27-0.49 s, `LIVE_BACKUP` loads in 0.5-0.8 s with the windows open (was 2.3-3.0 s), and 24
   scenario loads with no blank window (before: the same 12-load cycle blanked the admin page, and
   so did ordinary use once). Below the spec sheet's level of detail.
+- Decided 2026-12-06 (React refactor S1, unattended; `web/CLAUDE.md` section 14): one scenario load
+  at a time (`services.load_scenario` refuses a second load while one runs: "A scenario is already
+  loading."), and a cast persona signs up once (`services.sign_up` refuses a second sign-up with the
+  same persona key). Both also apply to the Streamlit backup. Below the spec sheet's level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

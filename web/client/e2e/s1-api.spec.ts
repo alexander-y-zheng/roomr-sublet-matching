@@ -54,12 +54,15 @@ test("S1 six windows in one browser share one live stream and follow a load with
   }
   expect(streams).toBe(1);
 
+  // Every window, measured from one moment: all six follow within 2 s of the load (review round 4).
   await loadPreset(request, "F10_NO_MATCHES");
-  for (const page of pages) {
-    await expect(page.getByLabel("Demo status").getByText("F10_NO_MATCHES", { exact: true })).toBeVisible({
-      timeout: 2_000,
-    });
-  }
+  await Promise.all(
+    pages.map((page) =>
+      expect(page.getByLabel("Demo status").getByText("F10_NO_MATCHES", { exact: true })).toBeVisible({
+        timeout: 2_000,
+      }),
+    ),
+  );
   const [first, ...others] = pages;
   const status = await others[others.length - 1]?.evaluate(async () => (await fetch("/api/health")).status);
   expect(status).toBe(200);
@@ -67,11 +70,13 @@ test("S1 six windows in one browser share one live stream and follow a load with
   // The leader's window closes: another window takes over the stream and still follows.
   await first?.close();
   await loadPreset(request, "F9_ONE_SIDED");
-  for (const page of others) {
-    await expect(page.getByLabel("Demo status").getByText("F9_ONE_SIDED", { exact: true })).toBeVisible({
-      timeout: 2_000,
-    });
-  }
+  await Promise.all(
+    others.map((page) =>
+      expect(page.getByLabel("Demo status").getByText("F9_ONE_SIDED", { exact: true })).toBeVisible({
+        timeout: 2_000,
+      }),
+    ),
+  );
   expect(streams).toBe(2);
   await context.close();
 });

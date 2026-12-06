@@ -38,7 +38,7 @@ def create_listing(user_id: PathId, body: ListingIn) -> ResultOut:
     (R-TRUST-01). The rent is the sublessor's own (R-PRICE-01)."""
     if body.landlord_id is not None and body.landlord_id not in {l.landlord_id for l in queries.landlords()}:
         raise ApiNotFound(f"No landlord with id {body.landlord_id}.", "Pick a landlord from the list.")
-    fields = body.model_dump(exclude={"landlord_id"})
+    fields = body.model_dump(exclude={"landlord_id"})  # household: a plain dict of its answers
     return result(services.create_listing(user_id, body.landlord_id, **fields))
 
 

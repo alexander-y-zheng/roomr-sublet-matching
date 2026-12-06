@@ -228,3 +228,25 @@ def test_S1_events_after_stops_at_the_reported_id(preset):
     found = queries.events_after(newest - 5, newest - 2)
     assert [e.id for e in found] == [newest - 4, newest - 3, newest - 2]
     assert [e.id for e in queries.events_after(newest - 60, newest, limit=50)][-1] == newest
+
+
+def test_S1_a_new_listener_gets_the_signature_as_of_now(preset):
+    """Review round 4: the first message is read when the listener connects, not taken from the
+    poller's last reading, which can be a poll old (mid-load right after a scenario load)."""
+    import asyncio
+
+    from core import queries, services
+    from live import Broadcaster
+
+    preset("LIVE")
+
+    async def run() -> dict:
+        broadcaster = Broadcaster(poll_seconds=3600)  # polls once, then not again during the test
+        await broadcaster.baseline()
+        assert services.set_force_fail(True).ok  # a change the poller hasn't read
+        _, initial = await broadcaster.baseline()
+        await broadcaster.stop()
+        return initial
+
+    initial = asyncio.run(run())
+    assert initial["initial"] is True and initial["event_id"] == queries.change_signature()[2]

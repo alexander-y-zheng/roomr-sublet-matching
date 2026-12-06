@@ -9,9 +9,13 @@ const CHANNEL = "roomr-live";
 const LEADER_LOCK = "roomr-live-leader";
 
 interface StreamLike {
+  readonly readyState: number; // EventSource.CLOSED (2): it gave up and won't reconnect by itself
   addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
   close(): void;
 }
+
+const CLOSED = 2;
+export const RETAKE_MS = 2000; // a stream that closed for good is reopened after this long
 
 interface ChannelLike {
   addEventListener(type: "message", listener: (event: MessageEvent<Change>) => void): void;
@@ -73,6 +77,7 @@ export function subscribeLive(onChange: (change: Change) => void, deps: LiveDeps
   deps.fetchSignature().then(deliver, () => undefined); // a baseline before the stream or the leader speaks
 
   const openStream = deps.openStream;
+  let retake: ReturnType<typeof setTimeout> | undefined;
   const lead = () =>
     new Promise<void>((resolve) => {
       if (!openStream || closed) {
@@ -80,6 +85,10 @@ export function subscribeLive(onChange: (change: Change) => void, deps: LiveDeps
         return;
       }
       const source = openStream(STREAM_URL);
+      const finish = () => {
+        source.close();
+        resolve(); // releases the leader lock
+      };
       source.addEventListener("change", (event) => {
         let change: unknown;
         try {
@@ -90,21 +99,31 @@ export function subscribeLive(onChange: (change: Change) => void, deps: LiveDeps
         deliver(change);
         if (isChange(change)) channel?.postMessage(change);
       });
-      stop.signal.addEventListener("abort", () => {
-        source.close();
-        resolve();
+      // EventSource retries a dropped connection by itself; it only gives up (CLOSED) on an HTTP
+      // error, such as a proxy's 502 while the API restarts. Then let go of the lead and try again,
+      // so no tab is left holding the lock without a stream (review round 4).
+      source.addEventListener("error", () => {
+        if (source.readyState !== CLOSED) return;
+        finish();
+        if (!closed) retake = setTimeout(becomeLeader, RETAKE_MS);
       });
+      stop.signal.addEventListener("abort", finish, { once: true });
     });
 
-  if (deps.locks && channel) {
-    // Waits while another tab leads; rejects with AbortError if this tab unsubscribes first.
-    deps.locks.request(LEADER_LOCK, { signal: stop.signal }, lead).catch(() => undefined);
-  } else {
-    void lead();
+  function becomeLeader() {
+    if (closed) return;
+    if (deps.locks && channel) {
+      // Waits while another tab leads; rejects with AbortError if this tab unsubscribes first.
+      deps.locks.request(LEADER_LOCK, { signal: stop.signal }, lead).catch(() => undefined);
+    } else {
+      void lead();
+    }
   }
+  becomeLeader();
 
   return () => {
     closed = true;
+    clearTimeout(retake);
     stop.abort();
     channel?.close();
   };

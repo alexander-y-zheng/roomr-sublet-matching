@@ -202,3 +202,21 @@ def test_S1_strings_have_a_ceiling(client):
     assert r.status_code == 422
     r = client.post("/api/matches/1/messages", json={"sender_id": 1, "text": "x" * 6_000})
     assert r.status_code == 422
+
+
+@needs_pool
+def test_S1_household_values_from_form_options_are_accepted(client, preset):
+    """Review round 4: the form offers smoking_ok / pets_ok as "true"/"false"; the API turns them
+    into the booleans the service checks, and a missing answer is the service's refusal."""
+    preset("F2_LANDLORD_REJECTS_LISTING")
+    options = client.get("/api/form-options").json()["household_questions"]
+    maya = queries.user_by_persona("maya")
+    values = client.get("/api/demo-values").json()
+    northline = next(l["landlord_id"] for l in client.get("/api/landlords").json() if l["persona_key"] == "northline")
+    form = {**values["listing"]["maya"], "landlord_id": northline}
+    form["household"] = {**form["household"], "smoking_ok": options["smoking_ok"][1]["value"],
+                         "pets_ok": options["pets_ok"][0]["value"]}
+    assert client.post(f"/api/sublessors/{maya}/listings", json=form).json()["ok"] is True
+    form["household"] = {"bedtime": "11_to_1"}
+    body = client.post(f"/api/sublessors/{maya}/listings", json=form).json()
+    assert body["ok"] is False and body["message"].startswith("Pick one of the fixed household answers")

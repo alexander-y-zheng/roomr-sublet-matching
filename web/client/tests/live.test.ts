@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { subscribeLive, type Change, type LiveDeps } from "../src/api/live";
+import { RETAKE_MS, subscribeLive, type Change, type LiveDeps } from "../src/api/live";
 
 const change = (event_id: number, extra: Partial<Change> = {}): Change => ({
   generation: "g1",
@@ -18,16 +18,22 @@ function at<T>(list: T[], index: number): T {
 }
 
 class FakeStream {
-  listeners: ((event: MessageEvent<string>) => void)[] = [];
+  listeners: Record<string, ((event: MessageEvent<string>) => void)[]> = {};
   closed = false;
-  addEventListener(_type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.push(listener);
+  readyState = 1;
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
+    (this.listeners[type] ??= []).push(listener);
   }
   emit(data: unknown) {
-    for (const l of this.listeners) l({ data: JSON.stringify(data) } as MessageEvent<string>);
+    for (const l of this.listeners.change ?? []) l({ data: JSON.stringify(data) } as MessageEvent<string>);
+  }
+  fail(readyState: number) {
+    this.readyState = readyState;
+    for (const l of this.listeners.error ?? []) l({} as MessageEvent<string>);
   }
   close() {
     this.closed = true;
+    this.readyState = 2;
   }
 }
 
@@ -119,6 +125,25 @@ describe("S1 one live stream per browser (review round 2)", () => {
     expect(seen).toContain(9);
     stop();
     expect(at(streams, 0).closed).toBe(true);
+  });
+
+  it("a leader whose stream closes for good lets go and opens a new one (review round 4)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, streams } = deps({ leader: true });
+      const stop = subscribeLive(() => undefined, d);
+      expect(streams).toHaveLength(1);
+      at(streams, 0).fail(0); // CONNECTING: EventSource retries by itself
+      expect(at(streams, 0).closed).toBe(false);
+      at(streams, 0).fail(2); // CLOSED: it gave up
+      expect(at(streams, 0).closed).toBe(true);
+      await vi.advanceTimersByTimeAsync(RETAKE_MS);
+      expect(streams).toHaveLength(2);
+      stop();
+      expect(at(streams, 1).closed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("without Web Locks each tab keeps its own stream", async () => {

@@ -111,7 +111,9 @@ class PersonasOut(BaseModel):
 
 
 class UserOut(Out):
-    """`queries.UserView`: the acting persona itself (its own email; never another person's)."""
+    """`queries.UserView`: the acting persona itself, email included. There is no login (root
+    section 3), so the API answers for any id: a window reads only its own persona here and never
+    shows another person's email (R-PRIV-01)."""
 
     id: int
     role: str
@@ -721,13 +723,25 @@ class ListingSwipeIn(BaseModel):
     pass_reason: Name | None = None
 
 
+class HouseholdIn(BaseModel):
+    """The household answers of a listing (root section 7). A missing answer is refused by the
+    service with what to pick; "true"/"false" (the form-options values) become booleans."""
+
+    bedtime: Name | None = None
+    cleanliness: Name | None = None
+    guests: Name | None = None
+    noise: Name | None = None
+    smoking_ok: bool | None = None
+    pets_ok: bool | None = None
+
+
 class ListingIn(BaseModel):
     landlord_id: Id | None
     neighborhood: Name
     rent: Dollars
     start_date: date
     end_date: date
-    household: dict[str, Any]
+    household: HouseholdIn
     roommate_names: list[Name] = Field(default_factory=list, max_length=20)
     room_type: Name = "private_room"
     zip_code: Name | None = None

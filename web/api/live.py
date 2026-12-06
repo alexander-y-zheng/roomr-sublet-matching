@@ -120,13 +120,17 @@ class Broadcaster:
             await asyncio.sleep(self.poll_seconds)
 
     async def baseline(self) -> tuple[int, dict[str, Any]]:
-        """Start the poller if needed, wait for its first reading, and return (version, the
-        current signature as an `initial` message)."""
+        """Start the poller if needed, wait for its first reading, and return (the version this
+        listener has seen, the current signature as an `initial` message)."""
         self._ensure_started()
         assert self._ready is not None
         await self._ready.wait()
-        signature = self.tracker.signature or (None, None, None)
-        return self.version, _change(signature, [], reset=False, initial=True)
+        version = self.version
+        # The signature as of now, not the poller's last reading, which can be a poll old (mid-load
+        # right after a scenario load: review round 4). A change the poller then reports again is
+        # harmless; clients skip a signature they have already seen.
+        signature = await run_in_threadpool(queries.change_signature)
+        return version, _change(signature, [], reset=False, initial=True)
 
     async def changes_after(self, version: int, timeout: float) -> list[tuple[int, dict[str, Any]]]:
         """The changes after `version`, waiting up to `timeout` seconds for one (empty on timeout)."""
