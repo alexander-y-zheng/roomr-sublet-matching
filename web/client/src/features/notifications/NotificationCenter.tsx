@@ -16,12 +16,12 @@ import "./NotificationCenter.css";
  * noted as pending before the cache refetches; when the refetched notifications contain it, it
  * slides in as a toast with the server's own text (`queries.notifications`) and counts as new on
  * the bell. A scenario load is never news (its changes carry no events). The bell lists the latest
- * 20; opening it clears the new count. The top bar keys it by the persona, so another persona
+ * 20; opening it clears the new count and the toasts (they would cover the list). The top bar keys it by the persona, so another persona
  * starts with a fresh state.
  */
 export function NotificationCenter({ userId }: { userId: number }) {
   const queryClient = useQueryClient();
-  const { push } = useToast();
+  const { push, clear } = useToast();
   const notes = useQuery({ queryKey: keys.notifications(userId), queryFn: () => api.notifications(userId) });
   const pending = useRef(new Set<number>());
   const shown = useRef(new Set<number>());
@@ -74,6 +74,7 @@ export function NotificationCenter({ userId }: { userId: number }) {
         aria-controls={panelId}
         aria-label={count ? `Notifications, ${count} new` : "Notifications"}
         onClick={() => {
+          if (!open) clear(); // the list repeats them, and a toast would cover it
           setOpen((o) => !o);
           setUnread(new Set());
         }}

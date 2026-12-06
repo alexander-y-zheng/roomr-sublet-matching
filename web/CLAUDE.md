@@ -1366,7 +1366,11 @@ reads this after the run.
   pin the window acts as the server's `default`; a pin holds until the window's marker changes,
   and then a scenario load always drops it (a reset reuses ids), a new suggestion or a contrast
   pick drops it when the suggestion is one of the window's options, and otherwise it stays. A pin
-  read from the URL on load takes the current marker as its baseline, so a reload keeps it.
+  read from the URL on load takes the current marker as its baseline, so a reload keeps it, unless
+  its `asg` (the first 8 characters of the reset generation it was made in) names another
+  generation: a tab reloaded or reopened across a scenario load then follows the suggestion
+  instead of acting as whoever now has that id (review round 2). A reset change also drops every
+  cached read (`resetQueries`), so no window shows the previous preset's person under a reused id.
 - 2026-12-06 · S4 · Status colors as text use darker shades (`--sage-ink`, `--amber-ink`,
   `--brick-ink`, `--sky-ink`) on tints (`--*-tint`), because the spec's fills fail AA as text on
   white (sage 3.3:1, amber 2.2:1, sky 3.5:1); the fills stay for dots, bars and borders. Coral
@@ -1397,3 +1401,10 @@ reads this after the run.
   and components ask `useReduceMotion()` (framer-motion's `useReducedMotionConfig`), so a test can
   force either mode; the CSS rule in `tokens.css` shortens CSS animations. Vitest sets
   `MotionGlobalConfig.skipAnimations` because jsdom never finishes framer-motion's exit animations.
+- 2026-12-06 · S4 · Status colors follow the Streamlit backup's scheme (`views/components.py`
+  LISTING_TONES, DEAL_TONES): a room on hold and a fresh match are green, a landlord who didn't
+  answer (the sublessor can resend) is amber, refused or cancelled is red (review round 2).
+- 2026-12-06 · S4 · The sublessor window's top bar stays sticky below 760 px while a contrast pair
+  exists, so **View as strong match (A)** / **View as weak match (B)** are always visible (web
+  6.1); the other narrow windows' bars scroll away (review round 2). Opening the bell clears the
+  toasts, since they would cover its list.

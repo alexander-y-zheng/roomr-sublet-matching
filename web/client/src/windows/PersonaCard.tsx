@@ -9,6 +9,14 @@ import { Refusal } from "../design/Refusal";
 import { useSession } from "../session/SessionProvider";
 import "./PersonaCard.css";
 
+/** The menu label's facts after the first name ("Mission Hill", "Northline Properties"), without
+ * the menu's grouping tags. */
+function subtitle(label: string | null, name: string): string {
+  const parts = (label ?? "").split(" · ");
+  const rest = parts[0] === name ? parts.slice(1) : parts;
+  return rest.join(" · ").replace(/\s*\((background|audience profile)\)$/, "").replace(/^audience profile$/, "Audience profile");
+}
+
 /** Who this window acts as: the acting persona's own card (initials art, first name, school, the
  * synthetic and verification badges). A sign-up option names the form it opens. The role windows
  * (S5–S8) build their controls under it. */
@@ -55,7 +63,7 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
         <Avatar name={u.name} size="lg" />
         <div className="persona__who">
           <h1 className="persona__name">{u.name}</h1>
-          <p className="persona__line">{session.label}</p>
+          <p className="persona__line">{subtitle(session.label, u.name)}</p>
           <div className="persona__badges">
             <SyntheticBadge />
             {u.is_audience && <Badge tone="sky">Audience profile</Badge>}

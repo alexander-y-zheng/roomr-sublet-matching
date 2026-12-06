@@ -167,7 +167,9 @@ export function DesignSheet() {
 
       <Card>
         <h2>Timeline</h2>
+        <h3 className="sheet__caption">In progress</h3>
         <Timeline steps={STEPS} />
+        <h3 className="sheet__caption">Cancelled by a roommate</h3>
         <Timeline steps={STEPS.slice(0, 2)} cancelText="A roommate said no." />
       </Card>
 

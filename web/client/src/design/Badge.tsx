@@ -80,18 +80,18 @@ export function SourceBadge({ name }: { name: string }) {
   );
 }
 
+// The same scheme as the Streamlit backup (demo/views/components.py LISTING_TONES, DEAL_TONES):
+// a held room and a fresh match are going well (green); waiting on someone, including a landlord who
+// didn't answer (the sublessor can resend), is amber; failed, refused or cancelled is red.
 const SAGE = new Set([
-  "live", "verified", "pass", "approved", "roommates_approved", "landlord_approved", "signed", "paid",
-  "moved_in", "completed", "filled", "released_to_sublessor", "returned_to_subletter", "cleared",
+  "live", "on_hold", "filled", "matched", "landlord_approved", "signed", "paid", "moved_in", "completed",
+  "verified", "pass", "approved", "released_to_sublessor", "returned_to_subletter", "cleared",
 ]);
 const AMBER = new Set([
-  "pending", "pending_landlord", "on_hold", "matched", "proposed", "landlord_pending", "unverified", "held",
-  "draft", "open", "expired",
+  "draft", "pending_landlord", "landlord_no_response", "proposed", "roommates_approved", "landlord_pending",
+  "pending", "unverified", "held", "open", "expired",
 ]);
-const BRICK = new Set([
-  "fail", "failed", "locked", "rejected", "blocked", "flagged", "removed", "cancelled", "landlord_no_response",
-  "fraud_confirmed",
-]);
+const BRICK = new Set(["rejected", "blocked", "flagged", "removed", "cancelled", "fail", "failed", "locked", "fraud_confirmed"]);
 
 /** The tone of any status the API reports (listing, match, approval, payment, check, staff item). */
 export function statusTone(status: string): Tone {

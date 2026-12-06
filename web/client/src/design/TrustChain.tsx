@@ -57,7 +57,6 @@ export function TrustChain({ chain }: { chain: Chain }) {
       >
         {chain.steps.map((step, i) => (
           <span key={step.key} className="trust__link">
-            {i > 0 && <ChevronRight className="trust__arrow" aria-hidden="true" />}
             <motion.span
               className={`trust__step trust__step--${step.status}${pulsing.has(step.key) ? " trust__step--pulse" : ""}`}
               initial={reduce ? false : { opacity: 0.25, scale: 0.92 }}
@@ -75,6 +74,7 @@ export function TrustChain({ chain }: { chain: Chain }) {
                 {INLINE_STATUS[step.status] && <span className="trust__state"> · {INLINE_STATUS[step.status]}</span>}
               </span>
             </motion.span>
+            {i < chain.steps.length - 1 && <ChevronRight className="trust__arrow" aria-hidden="true" />}
           </span>
         ))}
       </button>

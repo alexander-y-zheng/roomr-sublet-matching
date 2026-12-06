@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markerKey, resolvePersona, userIdOf } from "../src/session/persona";
+import { generationTag, markerKey, resolvePersona, userIdOf } from "../src/session/persona";
 import { personas } from "./fakeApi";
 
 const G1 = markerKey(["g1", "user:1", null]);
@@ -31,6 +31,13 @@ describe("S4 persona following (web 4.2, root 14.1)", () => {
   it("a marker change whose suggestion is not an option keeps the pin, rebased", () => {
     const after = personas({ marker: ["g1", "signup:maya", null], suggested: "signup:maya", default: "user:1" });
     expect(resolvePersona(after, "user:2", G1)).toEqual({ value: "user:2", keepPin: true, pinMarker: markerKey(after.marker) });
+  });
+
+  it("a pin from the URL made in another reset generation is dropped on load (review round 2)", () => {
+    // `asg` holds the first 8 characters of the generation the pin was made in.
+    expect(resolvePersona(personas(), "user:2", null, "g0")).toMatchObject({ value: "user:1", keepPin: false });
+    expect(resolvePersona(personas(), "user:2", null, "g1")).toEqual({ value: "user:2", keepPin: true, pinMarker: G1 });
+    expect(generationTag(["f6dc7042d29540298f22d97523ea8717", null, null])).toBe("f6dc7042");
   });
 
   it("a pin that names no current option is dropped", () => {

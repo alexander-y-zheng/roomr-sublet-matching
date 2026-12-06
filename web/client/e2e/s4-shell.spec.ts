@@ -130,14 +130,16 @@ test("S4 a notification for the acting persona slides in as a toast within 2 s",
   await expect(toasts.getByText(newest.text)).toBeVisible({ timeout: 2_000 });
   await expect(sublessor.getByRole("button", { name: `Notifications, ${fresh.length} new` })).toBeVisible();
   // The toast sits below the top bar, never over Acting as, the bell or Presenter zoom (review round 1).
-  const barBottom = await sublessor.locator(".topbar").evaluate((el) => el.getBoundingClientRect().bottom);
-  const toastTop = await toasts.locator(".toast").first().evaluate((el) => el.getBoundingClientRect().top);
+  const toast = toasts.getByText(newest.text);
+  const barBottom = await sublessor.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom);
+  const toastTop = await toast.evaluate((el) => el.getBoundingClientRect().top);
   expect(toastTop).toBeGreaterThanOrEqual(barBottom);
-  await expect.poll(() => toasts.locator(".toast").first().evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect.poll(() => toast.evaluate((el) => getComputedStyle(el.closest("[class~=toast]") ?? el).opacity)).toBe("1");
   await sublessor.screenshot({ path: `${SHOTS}/sublessor-640-toast.png`, fullPage: true });
   await sublessor.getByRole("button", { name: /^Notifications, \d+ new$/ }).click();
   const panel = sublessor.getByRole("dialog", { name: "Notifications" });
   await expect(panel.getByText(newest.text)).toBeVisible();
+  await expect(toasts.getByText(newest.text)).toBeHidden(); // opening the bell clears the toasts (review round 2)
   await sublessor.screenshot({ path: `${SHOTS}/sublessor-640-bell.png`, fullPage: true });
   await sublessor.keyboard.press("Escape");
   await expect(panel).toBeHidden();

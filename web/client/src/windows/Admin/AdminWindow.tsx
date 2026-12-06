@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, keys, type ApiResult } from "../../api/client";
+import { api, ApiError, keys, type ApiResult } from "../../api/client";
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
@@ -34,7 +34,12 @@ export function ScenarioLoader() {
         setRefusal(result);
       }
     },
-    onError: (error: Error) => setRefusal({ ok: false, message: error.message, next_step: "Try again, or reload the window." }),
+    onError: (error: Error) =>
+      setRefusal({
+        ok: false,
+        message: error.message,
+        next_step: error instanceof ApiError && error.nextStep ? error.nextStep : "Try again, or reload the window.",
+      }),
   });
 
   return (

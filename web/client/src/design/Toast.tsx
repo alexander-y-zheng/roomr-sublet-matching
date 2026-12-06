@@ -22,9 +22,11 @@ interface ToastItem extends ToastInput {
 
 interface ToastApi {
   push: (toast: ToastInput) => void;
+  /** Dismiss every toast (the bell does when it opens, so none covers its list). */
+  clear: () => void;
 }
 
-const ToastContext = createContext<ToastApi>({ push: () => undefined });
+const ToastContext = createContext<ToastApi>({ push: () => undefined, clear: () => undefined });
 
 /** Toasts for this window: `useToast().push({...})`. */
 export function useToast(): ToastApi {
@@ -43,7 +45,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const item = { ...toast, id: nextId++ };
     setToasts((list) => [item, ...list].slice(0, MAX_TOASTS));
   }, []);
-  const api = useMemo(() => ({ push }), [push]);
+  const clear = useCallback(() => setToasts([]), []);
+  const api = useMemo(() => ({ push, clear }), [push, clear]);
   return (
     <ToastContext.Provider value={api}>
       {children}

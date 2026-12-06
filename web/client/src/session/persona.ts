@@ -12,6 +12,12 @@ export function markerKey(marker: Personas["marker"]): string {
   return JSON.stringify(marker);
 }
 
+/** The short form of a reset generation kept next to a pin in the URL (`asg`), so a pin made
+ * before a scenario load is never applied after it: a reset reuses ids. */
+export function generationTag(marker: Personas["marker"]): string {
+  return String(marker[0] ?? "").slice(0, 8);
+}
+
 export interface Resolved {
   /** The persona this window acts as now (null when the role has no persona yet). */
   value: PersonaValue | null;
@@ -31,12 +37,20 @@ export interface Resolved {
  *   suggestion is one of this window's options, so the window moves to the suggested persona;
  * - otherwise it stays (rebased onto the new marker).
  * A pin that names no current option is dropped too. `pinMarker` null means the pin was read from
- * the URL on load: the current marker becomes its baseline, so a reload keeps the pin.
+ * the URL on load: the current marker becomes its baseline, so a reload keeps the pin, unless the
+ * URL says it was made in another reset generation (`pinGeneration`, the `asg` parameter): a tab
+ * reopened or reloaded across a scenario load never acts as whoever now has that id.
  */
-export function resolvePersona(data: Personas, pinned: PersonaValue | null, pinMarker: string | null): Resolved {
+export function resolvePersona(
+  data: Personas,
+  pinned: PersonaValue | null,
+  pinMarker: string | null,
+  pinGeneration: string | null = null,
+): Resolved {
   const values = data.options.map((o) => o.value);
   const followed: Resolved = { value: data.default ?? null, keepPin: false, pinMarker: null };
   if (pinned === null) return followed;
+  if (pinMarker === null && pinGeneration !== null && pinGeneration !== generationTag(data.marker)) return followed;
   const marker = markerKey(data.marker);
   if (pinMarker !== null && pinMarker !== marker) {
     const before = JSON.parse(pinMarker) as unknown[];

@@ -36,7 +36,9 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
       const fresh = next !== last;
       last = next;
       for (const listener of listeners) listener(change);
-      if (fresh) void queryClient.invalidateQueries();
+      // A scenario load erased the database and reuses its ids: drop every cached read, so no
+      // window shows the previous preset's person under a reused id while it refetches.
+      if (fresh) void (change.reset ? queryClient.resetQueries() : queryClient.invalidateQueries());
     }, deps);
   }, [queryClient, deps, listeners]);
   return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;

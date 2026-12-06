@@ -133,11 +133,40 @@ describe("S4 shell", () => {
     const select = await screen.findByRole("combobox", { name: "Acting as" });
     await userEvent.selectOptions(select, "user:2");
     expect(new URLSearchParams(window.location.search).get("as")).toBe("user:2");
+    expect(new URLSearchParams(window.location.search).get("asg")).toBe("g1"); // the generation it was made in
     expect(await screen.findByRole("heading", { name: "Dana" })).toBeInTheDocument();
     unmount();
     renderApp("?role=landlord&as=user:2");
     expect(await screen.findByRole("combobox", { name: "Acting as" })).toHaveValue("user:2");
     expect(new URLSearchParams(window.location.search).get("as")).toBe("user:2");
+  });
+
+  it("a reload after a scenario load drops a pin made in the old generation (review round 2)", async () => {
+    fakeApi({ ...BASE, "/api/personas/*": personas({ marker: ["g2", "user:1", null] }) });
+    renderApp("?role=landlord&as=user:2&asg=g1");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Acting as" })).toHaveValue("user:1"));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("as")).toBeNull());
+    expect(new URLSearchParams(window.location.search).get("asg")).toBeNull();
+  });
+
+  it("a scenario load never shows the previous preset's person under a reused id (review round 2)", async () => {
+    let name = "Nadia";
+    let release: () => void = () => undefined;
+    fakeApi({
+      ...BASE,
+      "/api/users/1": async () => {
+        if (name !== "Nadia") await new Promise<void>((r) => (release = r));
+        return user({ name });
+      },
+    });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    expect(await screen.findByRole("heading", { name: "Nadia" })).toBeInTheDocument();
+    name = "Quincy"; // after the load, id 1 is someone else
+    live.emit(change(2, { generation: "g2", reset: true }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Nadia" })).toBeNull());
+    act(() => release());
+    expect(await screen.findByRole("heading", { name: "Quincy" })).toBeInTheDocument();
   });
 
   it("a scenario load drops a pinned persona and follows the new suggestion", async () => {
@@ -166,6 +195,8 @@ describe("S4 shell", () => {
     await userEvent.click(bell);
     const panel = screen.getByRole("dialog", { name: "Notifications" });
     expect(within(panel).getByText("New listing in Allston waiting for your approval.")).toBeInTheDocument();
+    // Opening the bell clears the toasts, so none covers its list (visual review round 2).
+    await waitFor(() => expect(within(toasts).queryByText("New listing in Allston waiting for your approval.")).toBeNull());
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
@@ -240,7 +271,7 @@ describe("S4 shell", () => {
     expect(link).toHaveAttribute("href", "/?role=landlord&page=credits");
     // A persona picked under Acting as stays in the link, so Back to the window keeps it (review round 1).
     await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Acting as" }), "user:2");
-    expect(link).toHaveAttribute("href", "/?role=landlord&as=user%3A2&page=credits");
+    expect(link).toHaveAttribute("href", "/?role=landlord&as=user%3A2&asg=g1&page=credits");
     window.history.replaceState(null, "", "/?role=landlord&page=credits");
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(await screen.findByRole("heading", { name: "Photo credits" })).toBeInTheDocument();

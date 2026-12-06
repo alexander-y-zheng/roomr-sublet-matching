@@ -90,16 +90,20 @@ describe("S4 Badge (R-DATA-02, R-AGG-01, root section 10)", () => {
     expect(screen.getByText("Real listing · room facts only")).toBeInTheDocument();
   });
 
-  it("colors statuses the same way in every window", () => {
+  it("colors statuses the same way in every window, as the Streamlit backup does (review round 2)", () => {
     expect(statusTone("live")).toBe("sage");
+    expect(statusTone("on_hold")).toBe("sage");
+    expect(statusTone("matched")).toBe("sage");
     expect(statusTone("verified")).toBe("sage");
     expect(statusTone("pending_landlord")).toBe("amber");
+    expect(statusTone("landlord_no_response")).toBe("amber");
+    expect(statusTone("roommates_approved")).toBe("amber");
     expect(statusTone("held")).toBe("amber");
     expect(statusTone("blocked")).toBe("brick");
     expect(statusTone("cancelled")).toBe("brick");
     expect(statusTone("something_new")).toBe("neutral");
-    render(<StatusBadge status="landlord_no_response" />);
-    expect(screen.getByText("landlord no response").closest(".badge")).toHaveClass("badge--brick");
+    render(<StatusBadge status="blocked" />);
+    expect(screen.getByText("blocked").closest(".badge")).toHaveClass("badge--brick");
   });
 
   it("takes a tone and an icon", () => {
@@ -308,6 +312,9 @@ describe("S4 TrustChain (web 3.2)", () => {
     const { container } = render(<TrustChain chain={CHAIN} />);
     const chain = screen.getByRole("button", { name: /Chain of trust\. Owner verified: passed; Tenant confirmed by owner: not yet; Student verified: failed/ });
     expect(container.querySelector(".trust__step--pass")).toHaveTextContent("Owner verified");
+    // The arrow ends a step, so a wrapped line never starts with one (visual review round 2).
+    expect(container.querySelectorAll(".trust__link")[0]?.lastElementChild).toHaveClass("trust__arrow");
+    expect(container.querySelectorAll(".trust__link")[2]?.querySelector(".trust__arrow")).toBeNull();
     expect(container.querySelector(".trust__step--pending")).toHaveTextContent("Tenant confirmed by owner");
     expect(container.querySelector(".trust__step--fail")).toHaveTextContent("Student verified");
     await userEvent.click(chain);

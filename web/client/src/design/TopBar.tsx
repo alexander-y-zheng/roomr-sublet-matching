@@ -109,6 +109,10 @@ export function TopBar({ role, data, error }: Props) {
   const top = data?.top;
   const ready = !error && data?.ok && top?.scenario;
   const bar = useRef<HTMLElement>(null);
+  const pair = useQuery({ queryKey: keys.contrastPeople, queryFn: api.contrastPeople, enabled: role === "sublessor" });
+  // View as strong match (A) / weak match (B) are "always visible" (web 6.1): with a pair, the
+  // sublessor's bar stays sticky even below 760 px (review round 2).
+  const keep = role === "sublessor" && Boolean(pair.data);
   useEffect(() => {
     // The toast stack starts below the bar (--topbar-h), whatever its height at this width and zoom.
     const element = bar.current;
@@ -120,7 +124,7 @@ export function TopBar({ role, data, error }: Props) {
     return () => observer.disconnect();
   }, []);
   return (
-    <header className="topbar" ref={bar}>
+    <header className={keep ? "topbar topbar--keep" : "topbar"} ref={bar}>
       <div className="topbar__row">
         <div className="topbar__brand">
           <p className="topbar__wordmark">Roomr</p>
@@ -128,7 +132,11 @@ export function TopBar({ role, data, error }: Props) {
         </div>
         <div className="topbar__tools">
           <ZoomToggle />
-          {ready && session?.userId != null && <NotificationCenter key={session.userId} userId={session.userId} />}
+          {ready && session?.userId != null ? (
+            <NotificationCenter key={session.userId} userId={session.userId} />
+          ) : (
+            role !== null && <span className="topbar__bell-space" aria-hidden="true" />
+          )}
         </div>
       </div>
       {ready && session && (session.options.length > 0 || role === "sublessor") && (

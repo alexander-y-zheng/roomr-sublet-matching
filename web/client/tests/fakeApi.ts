@@ -58,7 +58,7 @@ export function fakeApi(routes: Record<string, Route>) {
     const key = Object.keys(routes).find((k) => (k.endsWith("*") ? path.startsWith(k.slice(0, -1)) : k === path));
     if (key === undefined) return new Response(JSON.stringify({ detail: "not faked" }), { status: 404 });
     const route = routes[key];
-    const body = typeof route === "function" ? (route as (u: string, i?: RequestInit) => unknown)(path, init) : route;
+    const body = await (typeof route === "function" ? (route as (u: string, i?: RequestInit) => unknown)(path, init) : route);
     if (body === null) throw new TypeError("Failed to fetch");
     if (typeof body === "object" && body !== null && "__status" in body) {
       const { __status, ...rest } = body as { __status: number };

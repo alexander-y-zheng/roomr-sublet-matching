@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, keys, type PersonaOption, type WindowRole } from "../api/client";
-import { markerKey, resolvePersona, userIdOf, type PersonaValue } from "./persona";
+import { generationTag, markerKey, resolvePersona, userIdOf, type PersonaValue } from "./persona";
 import { setParams, useSearchParam } from "./url";
 
 export interface Session {
@@ -29,6 +29,7 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ role, children }: { role: WindowRole; children: ReactNode }) {
   const personas = useQuery({ queryKey: keys.personas(role), queryFn: () => api.personas(role) });
   const pinned = useSearchParam("as");
+  const pinGeneration = useSearchParam("asg");
   // What this window knows about the pin in its URL: the marker it belongs to (null: read from the
   // URL on load, not yet seen with data) and whether it was dropped (the URL still holds it until
   // the effect below removes it; meanwhile it must not count as a fresh pin).
@@ -38,9 +39,9 @@ export function SessionProvider({ role, children }: { role: WindowRole; children
   const resolved = useMemo(
     () =>
       data
-        ? resolvePersona(data, known?.dropped ? null : pinned, known?.marker ?? null)
+        ? resolvePersona(data, known?.dropped ? null : pinned, known?.marker ?? null, pinGeneration)
         : { value: null, keepPin: true, pinMarker: known?.marker ?? null },
-    [data, pinned, known?.dropped, known?.marker],
+    [data, pinned, known?.dropped, known?.marker, pinGeneration],
   );
 
   const next =
@@ -51,13 +52,13 @@ export function SessionProvider({ role, children }: { role: WindowRole; children
   }
   useEffect(() => {
     // A dropped pin leaves the URL, so a reload follows the suggestion too.
-    if (data && pinned !== null && (known?.dropped || !resolved.keepPin)) setParams({ as: null });
+    if (data && pinned !== null && (known?.dropped || !resolved.keepPin)) setParams({ as: null, asg: null });
   }, [data, pinned, known?.dropped, resolved.keepPin]);
 
   const setPersona = useCallback(
     (value: PersonaValue) => {
       setPin({ value, marker: data ? markerKey(data.marker) : null, dropped: false });
-      setParams({ as: value });
+      setParams({ as: value, asg: data ? generationTag(data.marker) : null });
     },
     [data],
   );

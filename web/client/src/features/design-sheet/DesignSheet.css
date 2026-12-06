@@ -15,6 +15,13 @@
   margin-bottom: 0.75rem;
 }
 
+.sheet__caption {
+  margin: 1rem 0 0.4rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--ink-muted);
+}
+
 .sheet__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
