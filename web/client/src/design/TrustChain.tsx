@@ -87,6 +87,12 @@ export function TrustChain({ chain }: { chain: Chain }) {
         ))}
       {open && (
         <PopoverPanel id={panelId} label="Chain of trust">
+          <div className="trust__head">
+            <h3 className="trust__title">Chain of trust</h3>
+            <button type="button" className="trust__close" aria-label="Close" onClick={() => setOpen(false)}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
           <ol className="trust__details">
             {chain.steps.map((step) => (
               <li key={step.key} className={`trust__detail trust__detail--${step.status}`}>

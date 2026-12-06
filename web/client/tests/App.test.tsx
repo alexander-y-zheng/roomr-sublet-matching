@@ -169,6 +169,38 @@ describe("S4 shell", () => {
     expect(await screen.findByRole("heading", { name: "Quincy" })).toBeInTheDocument();
   });
 
+  it("a load's later reset messages refetch without blanking the window again (review round 3)", async () => {
+    let healthReads = 0;
+    let release: () => void = () => undefined;
+    let hold = false;
+    fakeApi({
+      ...BASE,
+      "/api/health": () => {
+        healthReads += 1;
+        return health(LIVE_TOP);
+      },
+      "/api/users/1": async () => {
+        if (hold) await new Promise<void>((r) => (release = r));
+        return user();
+      },
+    });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    expect(await screen.findByRole("heading", { name: "Nadia" })).toBeInTheDocument();
+    // The first reset of a load drops the cached person; the window refetches and shows it again.
+    live.emit(change(2, { generation: "g2", scenario: null, reset: true }));
+    expect(await screen.findByRole("heading", { name: "Nadia" })).toBeInTheDocument();
+    // The load goes on: more reset messages in the same generation (S1) while a read is slow. The
+    // person and the top bar stay on screen while they refetch.
+    hold = true;
+    const reads = healthReads;
+    live.emit(change(5, { generation: "g2", scenario: "LIVE", reset: true }));
+    await waitFor(() => expect(healthReads).toBeGreaterThan(reads));
+    expect(screen.getByRole("heading", { name: "Nadia" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Demo status")).toBeInTheDocument();
+    act(() => release());
+  });
+
   it("a scenario load drops a pinned persona and follows the new suggestion", async () => {
     let current = personas();
     fakeApi({ ...BASE, "/api/personas/*": () => current, "/api/users/2": user({ id: 2, name: "Dana" }), "/api/users/2/notifications": [] });
@@ -335,6 +367,41 @@ describe("S4 shell", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("A scenario is loading right now.");
     expect(alert).toHaveTextContent("Wait a moment, then try again.");
+  });
+
+  it("a failed personas read says so instead of asking for a scenario (review round 3)", async () => {
+    fakeApi({ ...BASE, "/api/personas/*": { __status: 500, message: "Something went wrong on our side." } });
+    renderApp("?role=landlord");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load who this window can act as.");
+    expect(alert).toHaveTextContent("reload the window");
+  });
+
+  it("an unverified student shows an amber Not verified badge with Simulated check; locked is red", async () => {
+    fakeApi({
+      ...BASE,
+      "/api/personas/*": personas({ role: "subletter", options: [{ value: "user:5", label: "Alex · example.com", group: "cast" }], suggested: "user:5", default: "user:5" }),
+      "/api/users/5": user({ id: 5, name: "Alex", role: "subletter", verified: false, status: "failed" }),
+      "/api/users/5/notifications": [],
+    });
+    renderApp("?role=subletter");
+    const badge = await screen.findByText("Not verified");
+    expect(badge.closest(".badge")).toHaveClass("badge--amber");
+    expect(screen.getByText("Simulated check")).toBeInTheDocument();
+  });
+
+  it("a persona switch clears the last persona's notification toasts (review round 3)", async () => {
+    let notes: unknown[] = [];
+    fakeApi({ ...BASE, "/api/users/1/notifications": () => notes, "/api/users/2": user({ id: 2, name: "Dana" }), "/api/users/2/notifications": [] });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    await screen.findByRole("heading", { name: "Nadia" });
+    notes = [{ id: 7, at: "2026-12-08T09:00:00", kind: "listing_submitted", text: "For Nadia only" }];
+    live.emit(change(7, { events: [{ id: 7, kind: "listing_submitted", notify: [1] }] }));
+    const toasts = screen.getByRole("status", { name: "Notifications" });
+    expect(await within(toasts).findByText("For Nadia only")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Acting as" }), "user:2");
+    await waitFor(() => expect(within(toasts).queryByText("For Nadia only")).toBeNull());
   });
 
   it("a persona that no longer exists says to pick another", async () => {

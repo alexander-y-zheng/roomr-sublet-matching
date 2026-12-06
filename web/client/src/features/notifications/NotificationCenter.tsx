@@ -45,11 +45,17 @@ export function NotificationCenter({ userId }: { userId: number }) {
     [push],
   );
 
+  useEffect(() => {
+    // Another persona (the top bar keys this component by it): the last one's notices go.
+    clear("notification");
+  }, [clear]);
+
   useLiveChange((change) => {
     if (change.reset) {
       pending.current.clear();
       shown.current.clear();
       setUnread(new Set());
+      clear("notification");
       return;
     }
     for (const event of change.events) {

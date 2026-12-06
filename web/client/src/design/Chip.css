@@ -64,8 +64,13 @@ button.chip:hover {
   border-color: var(--coral);
 }
 
+/* A liked detail: a light coral tint with a terracotta edge (a solid fill read as a red flag). */
 .chip--pressed {
-  background: var(--coral);
-  border-color: var(--terracotta);
-  color: var(--on-coral);
+  background: #fde3dc;
+  border: 2px solid var(--terracotta);
+  color: var(--ink);
+}
+
+.chip--pressed .chip__icon {
+  color: var(--terracotta);
 }

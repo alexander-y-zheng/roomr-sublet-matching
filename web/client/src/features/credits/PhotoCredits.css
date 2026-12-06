@@ -36,7 +36,26 @@
   outline: 3px solid var(--sky);
 }
 
+.credits__thumb-wrap {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+}
+
+.credits__thumb-label {
+  position: absolute;
+  left: 0.25rem;
+  bottom: 0.25rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-pill);
+  background: rgba(251, 246, 239, 0.92);
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+
 .credits__thumb {
+  display: block;
   flex: none;
   width: 7rem;
   height: 4.7rem;

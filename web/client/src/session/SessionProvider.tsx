@@ -15,6 +15,8 @@ export interface Session {
   /** Pin a persona ("Acting as"); it is written to the URL as `as`. */
   setPersona: (value: PersonaValue) => void;
   loading: boolean;
+  /** The personas read failed (the server is down or answered an error). */
+  failed: boolean;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -74,8 +76,9 @@ export function SessionProvider({ role, children }: { role: WindowRole; children
       options,
       setPersona,
       loading: personas.isPending,
+      failed: personas.isError,
     };
-  }, [role, resolved.value, options, setPersona, personas.isPending]);
+  }, [role, resolved.value, options, setPersona, personas.isPending, personas.isError]);
 
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }

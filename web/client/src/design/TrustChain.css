@@ -39,7 +39,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -110,6 +110,32 @@
   100% {
     box-shadow: 0 0 0 10px rgba(94, 155, 110, 0);
   }
+}
+
+.trust__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.trust__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.trust__close {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.trust__close:hover {
+  background: var(--surface-2);
 }
 
 .trust__details {

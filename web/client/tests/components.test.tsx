@@ -220,12 +220,18 @@ describe("S4 PhotoGallery (web 3.4, R-IMG-01)", () => {
   it("a tap on the right or left half moves between photos; a drag does not", () => {
     render(<PhotoGallery photos={PHOTOS} neighborhood="Allston" />);
     const next = screen.getByRole("button", { name: "Next photo" });
+    // A mouse click has detail >= 1; a keyboard Enter or Space has detail 0.
     fireEvent.pointerDown(next, { clientX: 100, clientY: 100 });
-    fireEvent.click(next, { clientX: 100 + TAP_SLOP_PX - 3, clientY: 100 });
+    fireEvent.click(next, { clientX: 100 + TAP_SLOP_PX - 3, clientY: 100, detail: 1 });
     expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/common/b.jpg");
     fireEvent.pointerDown(next, { clientX: 100, clientY: 100 });
-    fireEvent.click(next, { clientX: 100 + TAP_SLOP_PX + 20, clientY: 100 });
+    fireEvent.click(next, { clientX: 100 + TAP_SLOP_PX + 20, clientY: 100, detail: 1 });
     expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/common/b.jpg");
+    // A press that became a drag and ended elsewhere never swallows the next keyboard press (review round 3).
+    fireEvent.pointerDown(next, { clientX: 300, clientY: 100 });
+    fireEvent.click(next, { clientX: 0, clientY: 0, detail: 0 });
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/neighborhood/c.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
     expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/bedroom/a.jpg");
     fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
@@ -323,6 +329,10 @@ describe("S4 TrustChain (web 3.2)", () => {
     expect(within(panel).getByText("Simulated check")).toBeInTheDocument();
     expect(within(panel).getByText(CHAIN.caption)).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(chain);
+    expect(within(screen.getByRole("dialog", { name: "Chain of trust" })).getByRole("heading", { name: "Chain of trust" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

@@ -59,8 +59,10 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
   }
 
   const onPointerDown = (event: PointerEvent) => setDown({ x: event.clientX, y: event.clientY });
-  const step = (by: number) => (event: { clientX: number; clientY: number }) => {
-    const moved = down ? Math.hypot(event.clientX - down.x, event.clientY - down.y) : 0;
+  const forget = () => setDown(null);
+  const step = (by: number) => (event: { clientX: number; clientY: number; detail: number }) => {
+    // detail 0: Enter or Space, always a tap (a press left over from a drag must not swallow it).
+    const moved = down && event.detail !== 0 ? Math.hypot(event.clientX - down.x, event.clientY - down.y) : 0;
     setDown(null);
     if (moved >= TAP_SLOP_PX) return; // a drag, not a tap
     setIndex((i) => i + by);
@@ -93,6 +95,8 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
             className="gallery__half gallery__half--prev"
             aria-label="Previous photo"
             onPointerDown={onPointerDown}
+            onPointerCancel={forget}
+            onLostPointerCapture={forget}
             onClick={step(-1)}
           />
           <button
@@ -100,6 +104,8 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
             className="gallery__half gallery__half--next"
             aria-label="Next photo"
             onPointerDown={onPointerDown}
+            onPointerCancel={forget}
+            onLostPointerCapture={forget}
             onClick={step(1)}
           />
           <span className="visually-hidden" aria-live="polite">

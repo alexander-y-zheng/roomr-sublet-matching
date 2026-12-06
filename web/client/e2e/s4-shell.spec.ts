@@ -83,6 +83,16 @@ test("S4 four windows follow a preset loaded from Demo Control within 2 s", asyn
   );
   expect(Date.now() - loadedAt).toBeLessThanOrEqual(2_000);
   await expect(status(admin).getByText("F3_LANDLORD_TIMEOUT", { exact: true })).toBeVisible({ timeout: 2_000 });
+  // A load sends several reset messages (S1); after the last one no window is left blank or
+  // loading (review round 3; the deterministic check is the unit test on later reset messages).
+  for (const page of [admin, ...Object.values(others)]) {
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await expect(status(page).getByText("F3_LANDLORD_TIMEOUT", { exact: true })).toBeVisible();
+  }
+  await expect(admin.getByRole("combobox", { name: "Scenario" })).toHaveValue("F3_LANDLORD_TIMEOUT");
+  for (const [role, page] of Object.entries(others)) {
+    await expect(page.getByRole("heading", { name: expected[role as keyof typeof expected].label.split(" · ")[0] })).toBeVisible();
+  }
 
   await admin.screenshot({ path: `${SHOTS}/admin-1280-loaded.png`, fullPage: true });
   for (const [role, page] of Object.entries(others)) {

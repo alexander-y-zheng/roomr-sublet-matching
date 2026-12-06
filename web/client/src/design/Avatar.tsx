@@ -1,8 +1,9 @@
 import { pick } from "./hash";
 import "./Avatar.css";
 
-// Warm fills with ink initials, each at least 4.5:1 (tests/tokens.test.ts).
-export const AVATAR_FILLS = ["#f6c9b8", "#f3d9a4", "#cfe3d3", "#cddff0", "#e8d3ea", "#f1d6c4"] as const;
+// Warm neutral fills (peach, sand, clay, rose, oat, blush) with ink initials, each at least 4.5:1
+// (tests/tokens.test.ts); never the status hues, so an avatar never reads as a status.
+export const AVATAR_FILLS = ["#f6c9b8", "#efdcc4", "#e6cbbd", "#f2d2d6", "#e9dccb", "#f5d5c6"] as const;
 
 export function initialsOf(name: string): string {
   const words = name.trim().split(/[\s·]+/).filter(Boolean);

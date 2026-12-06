@@ -43,7 +43,12 @@ export function PhotoCredits() {
             <ul className="credits__list">
               {credits.data.photos.map((p) => (
                 <li key={p.id} id={`credit-${p.id}`} className="credits__item">
-                  <img className="credits__thumb" src={p.src} alt={`Illustrative photo: ${p.title}`} loading="lazy" />
+                  <span className="credits__thumb-wrap">
+                    <img className="credits__thumb" src={p.src} alt={`Illustrative photo: ${p.title}`} loading="lazy" />
+                    <span className="credits__thumb-label" aria-hidden="true">
+                      Illustrative
+                    </span>
+                  </span>
                   <div className="credits__meta">
                     <p className="credits__title">{p.title}</p>
                     <p>

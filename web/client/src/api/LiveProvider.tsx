@@ -4,6 +4,10 @@ import { subscribeLive, type Change, type LiveDeps } from "./live";
 
 type Listener = (change: Change) => void;
 
+// Reads a reset keeps (refetched, not dropped): the top bar and the forms' fixed choices hold no
+// persona data, and dropping them would blank every window's bar and Demo Control's loader.
+const KEPT_ON_RESET = new Set<unknown>(["health", "form-options", "photo-credits"]);
+
 const LiveContext = createContext<Set<Listener> | null>(null);
 
 export function signatureOf(change: Change): string {
@@ -27,6 +31,7 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
   const [listeners] = useState(() => new Set<Listener>());
   useEffect(() => {
     let last: string | null = null;
+    let resetGeneration: string | null = null;
     return subscribeLive((change) => {
       const next = signatureOf(change);
       // The baseline read and the stream's first message can arrive in either order, so a change
@@ -36,9 +41,18 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
       const fresh = next !== last;
       last = next;
       for (const listener of listeners) listener(change);
-      // A scenario load erased the database and reuses its ids: drop every cached read, so no
-      // window shows the previous preset's person under a reused id while it refetches.
-      if (fresh) void (change.reset ? queryClient.resetQueries() : queryClient.invalidateQueries());
+      if (!fresh) return;
+      if (change.reset && change.generation !== resetGeneration) {
+        // A scenario load erased the database and reuses its ids: drop the cached reads once per
+        // load (its first reset message), so no window shows the previous preset's person under a
+        // reused id. A load sends several reset messages (every change until its scenario is
+        // recorded, S1); the later ones only refetch, or each would blank the windows again.
+        resetGeneration = change.generation;
+        void queryClient.resetQueries({ predicate: (q) => !KEPT_ON_RESET.has(q.queryKey[0]) });
+        void queryClient.invalidateQueries({ predicate: (q) => KEPT_ON_RESET.has(q.queryKey[0]) });
+      } else {
+        void queryClient.invalidateQueries();
+      }
     }, deps);
   }, [queryClient, deps, listeners]);
   return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;

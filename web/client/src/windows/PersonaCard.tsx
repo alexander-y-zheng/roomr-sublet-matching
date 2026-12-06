@@ -3,7 +3,7 @@ import { UserPlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { api, ApiError, keys } from "../api/client";
 import { Avatar } from "../design/Avatar";
-import { Badge, NotVerifiedBadge, SyntheticBadge, VerifiedBadge } from "../design/Badge";
+import { Badge, NotVerifiedBadge, SimulatedBadge, StatusBadge, SyntheticBadge, VerifiedBadge } from "../design/Badge";
 import { Card } from "../design/Card";
 import { Refusal } from "../design/Refusal";
 import { useSession } from "../session/SessionProvider";
@@ -25,6 +25,9 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
   const userId = session?.userId ?? null;
   const user = useQuery({ queryKey: keys.user(userId ?? 0), queryFn: () => api.user(userId ?? 0), enabled: userId !== null });
 
+  if (session?.failed && session.persona === null) {
+    return <Refusal message="Couldn't load who this window can act as." nextStep="Check that the Roomr server is running, then reload the window." />;
+  }
   if (!session || session.loading) return <Card aria-busy="true">Loading…</Card>;
   if (session.persona === null) {
     return <Card>No one to act as yet in this window. Load a scenario in the Demo Control window.</Card>;
@@ -67,7 +70,15 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
           <div className="persona__badges">
             <SyntheticBadge />
             {u.is_audience && <Badge tone="sky">Audience profile</Badge>}
-            {student && (u.verified ? <VerifiedBadge>School email verified</VerifiedBadge> : u.locked ? <NotVerifiedBadge>Locked</NotVerifiedBadge> : <NotVerifiedBadge />)}
+            {student &&
+              (u.verified ? (
+                <VerifiedBadge>School email verified</VerifiedBadge>
+              ) : u.locked ? (
+                <NotVerifiedBadge>Locked</NotVerifiedBadge>
+              ) : (
+                <StatusBadge status="unverified" label="Not verified" />
+              ))}
+            {student && !u.verified && <SimulatedBadge />}
           </div>
         </div>
       </div>

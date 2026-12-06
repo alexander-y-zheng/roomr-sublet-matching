@@ -144,6 +144,9 @@ export function DesignSheet() {
           <PhotoGallery photos={photos} neighborhood="Allston" />
           <div className="sheet__pad">
             <h2>Allston · $1,150</h2>
+            <p>
+              <SyntheticBadge source="scraped" />
+            </p>
             <TrustChain chain={{ ...CHAIN, steps: CHAIN.steps.slice(0, 2) }} />
           </div>
         </Card>

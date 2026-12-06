@@ -1369,8 +1369,11 @@ reads this after the run.
   read from the URL on load takes the current marker as its baseline, so a reload keeps it, unless
   its `asg` (the first 8 characters of the reset generation it was made in) names another
   generation: a tab reloaded or reopened across a scenario load then follows the suggestion
-  instead of acting as whoever now has that id (review round 2). A reset change also drops every
-  cached read (`resetQueries`), so no window shows the previous preset's person under a reused id.
+  instead of acting as whoever now has that id (review round 2). A load's first reset message
+  drops the cached reads (`resetQueries`, all but the top bar's, the forms' choices and the photo
+  credits), so no window shows the previous preset's person under a reused id; its later reset
+  messages (S1 sends one per change until the scenario is recorded) only refetch, or each would
+  blank the windows again (review round 3).
 - 2026-12-06 · S4 · Status colors as text use darker shades (`--sage-ink`, `--amber-ink`,
   `--brick-ink`, `--sky-ink`) on tints (`--*-tint`), because the spec's fills fail AA as text on
   white (sage 3.3:1, amber 2.2:1, sky 3.5:1); the fills stay for dots, bars and borders. Coral
@@ -1408,3 +1411,8 @@ reads this after the run.
   exists, so **View as strong match (A)** / **View as weak match (B)** are always visible (web
   6.1); the other narrow windows' bars scroll away (review round 2). Opening the bell clears the
   toasts, since they would cover its list.
+- 2026-12-06 · S4 · Notification toasts are cleared when the window's persona changes and when a
+  scenario loads (a toast for A's sublessor must not linger after **View as weak match (B)**);
+  result toasts, such as Demo Control's "Loaded ...", stay their 5 s (review round 3).
+- 2026-12-06 · S4 · An unverified student shows an amber "Not verified" badge with "Simulated
+  check", red only when locked, as the Streamlit backup does (review round 3).
