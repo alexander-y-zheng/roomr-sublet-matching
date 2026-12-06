@@ -59,7 +59,9 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
   const [reviewing, setReviewing] = useState<(Reviewing & { listingId: number }) | null>(null);
   // A match made in the subletter's window (they liked back) gets a banner here; one made in this
   // window gets the overlay (root step 7 decision 4, web 5.3).
-  const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.data);
+  // Only a read made since this window mounted counts as "already seen", so a match made while the
+  // window showed someone else (A -> B -> A) still gets its banner.
+  const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.isFetchedAfterMount ? matches.data : undefined);
   const pair = contrast.data;
   const listing = listings.data ? pickListing(listings.data, picked, pair ? [pair.a_listing_id, pair.b_listing_id] : []) : null;
   const live = Boolean(listing?.is_live);
@@ -139,8 +141,10 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
           List another room
         </Button>
       </div>
-      <StatusCard key={listing.id} listing={listing} />
+      {/* Live: the audience spotlight comes first (L8-L9: in view without scrolling at 640 px), then
+          a compact status card; otherwise the status card is the news. */}
       {live && (held?.from === "spotlight" ? panel(held) : <Spotlight listingId={listing.id} onReview={review("spotlight")} />)}
+      <StatusCard key={listing.id} listing={listing} compact={live} />
       {live ? (
         <Tabs
           tabs={TABS.map((t) => ({ ...t, count: t.key === "likes" ? likes.data?.length : t.key === "matches" ? openMatches : undefined }))}
@@ -155,6 +159,11 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
               )
             ) : active === "matches" ? (
               <Matches userId={userId} personaKey={personaKey} />
+            ) : held?.from === "spotlight" ? (
+              // One set of ♥ Like / ✕ Pass on screen: the deck waits while a profile is held above.
+              <p className="sublessor__paused" role="note">
+                <Users aria-hidden="true" /> Reviewing {held.card.first_name} above. Your deck continues after that.
+              </p>
             ) : (
               <SubletterDeck
                 key={listing.id}
@@ -178,9 +187,13 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
               <>
                 <Heart aria-hidden="true" /> Your room is in a deal, so it&apos;s out of every deck. Follow it here.
               </>
-            ) : (
+            ) : listing.status === "pending_landlord" ? (
               <>
                 <Users aria-hidden="true" /> Subletters can swipe on your room once it&apos;s live.
+              </>
+            ) : (
+              <>
+                <Users aria-hidden="true" /> Subletters can&apos;t see your room right now. The card above says what to do next.
               </>
             )}
           </p>

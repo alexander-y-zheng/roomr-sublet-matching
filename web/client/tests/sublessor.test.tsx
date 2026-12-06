@@ -324,10 +324,14 @@ describe("S6 status card", () => {
     expect(resent).toEqual({ sublessor_id: 9 });
   });
 
-  it("a live listing has no Resend", () => {
-    wrap(<StatusCard listing={listing()} />);
-    expect(screen.getByText("Live")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Resend" })).toBeNull();
+  it("a live listing has no Resend; compact, its dates, landlord and lease move under Listing details", () => {
+    wrap(<StatusCard listing={listing()} compact />);
+    const card = screen.getByRole("article", { name: "Your listing in Mission Hill" });
+    expect(card).toHaveClass("status--compact");
+    expect(within(card).getByText("Live")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Resend" })).toBeNull();
+    expect(within(card).getByRole("button", { name: /Chain of trust/ })).toBeInTheDocument();
+    expect(within(card).getByText(/Lease on file · ends Aug 31, 2027/).closest("details")).not.toBeNull();
   });
 });
 
@@ -395,6 +399,7 @@ describe("S6 Likes you (L10, F9)", () => {
     const view = wrap(<LikesYou listingId={5} onReview={onReview} />);
     const list = await screen.findByRole("list", { name: "Subletters who liked your room" });
     expect(within(list).getByText("“Hi!”")).toBeInTheDocument();
+    expect(within(list).getAllByText("Synthetic")).toHaveLength(2); // R-DATA-02 on every person
     expect(within(list).getByText("Audience profile")).toBeInTheDocument();
     await userEvent.click(within(list).getByRole("button", { name: "Review Jordan" }));
     expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Jordan" }));

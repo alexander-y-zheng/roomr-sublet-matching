@@ -116,7 +116,6 @@ export function DealCard({ match: m, userId, reminderHours, timeoutHours }: Prop
                   {sublessor && m.status === "proposed" && r.decision === "pending" && (
                     <span className="deal__decide">
                       <Button
-                        size="sm"
                         aria-label={`Approve ${r.name}`}
                         busy={busy === `ok-${r.id}`}
                         disabled={busy !== null}
@@ -125,7 +124,6 @@ export function DealCard({ match: m, userId, reminderHours, timeoutHours }: Prop
                         Approve
                       </Button>
                       <Button
-                        size="sm"
                         variant="danger"
                         aria-label={`Reject ${r.name}`}
                         busy={busy === `no-${r.id}`}

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Heart } from "lucide-react";
 import { api, keys, type SubletterCard } from "../../api/client";
-import { Badge } from "../../design/Badge";
+import { Avatar } from "../../design/Avatar";
+import { Badge, SyntheticBadge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
@@ -31,12 +32,13 @@ export function LikesYou({ listingId, onReview }: Props) {
     <ul className="likes__list" aria-label="Subletters who liked your room">
       {likes.data.map((c) => (
         <li key={c.user_id} className="likes__row">
-          <span className="likes__pct">{c.match_pct}%</span>
-          <span className="likes__what">
+          <Avatar name={c.first_name} size="sm" />
+          <span className="likes__what likes__what--person">
             <strong>{c.first_name}</strong>
-            {c.school ? ` · ${c.school}` : ""} {c.is_audience && <Badge tone="sky">Audience profile</Badge>}
+            {c.school ? ` · ${c.school}` : ""} <SyntheticBadge /> {c.is_audience && <Badge tone="sky">Audience profile</Badge>}
             {c.note && <span className="likes__note">“{c.note}”</span>}
           </span>
+          <span className="likes__pct">{c.match_pct}%</span>
           <Button size="sm" onClick={() => onReview(c)} aria-label={`Review ${c.first_name}`}>
             Review
           </Button>

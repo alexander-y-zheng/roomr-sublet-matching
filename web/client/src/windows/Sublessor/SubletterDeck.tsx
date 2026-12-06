@@ -224,6 +224,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
             {refusal && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
           </div>
           <UpNext
+            stacked
             items={rest.map((c) => ({ id: c.user_id, title: c.first_name, detail: c.school ?? "", spoken: c.school ?? "school not given", pct: c.match_pct }))}
             moves={moves}
             emptyText="No more subletters after this one."

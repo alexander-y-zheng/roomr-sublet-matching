@@ -235,6 +235,12 @@
   font-weight: 650;
 }
 
+.matches__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 .matches__open {
   display: grid;
   gap: 1rem;
@@ -247,8 +253,13 @@
   box-shadow: var(--shadow-card);
 }
 
-/* "It's a match!" when the other window made the match (web 5.3: a banner and a toast there). */
+/* "It's a match!" when the other window made the match (web 5.3: a banner and a toast there). It
+   sticks under the top bar, so it shows wherever the driver has scrolled to (S6 review round 1). */
 .match-banner {
+  position: sticky;
+  top: calc(var(--topbar-h, 0px) + 0.5rem);
+  z-index: 15;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -258,6 +269,17 @@
   border-radius: 1rem;
   background: var(--sage-tint);
   color: var(--sage-ink);
+}
+
+/* Below 760 px the top bar scrolls away unless it is kept (the sublessor's A/B buttons). */
+@media (max-width: 760px) {
+  .match-banner {
+    top: 0.5rem;
+  }
+
+  body:has(.topbar--keep) .match-banner {
+    top: calc(var(--topbar-h, 0px) + 0.5rem);
+  }
 }
 
 .match-banner > svg {

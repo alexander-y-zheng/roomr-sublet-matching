@@ -84,6 +84,11 @@ test("L8 L9 the spotlight: A shows a high match % and top rank with reasons; B a
   await expect(pct).toBeVisible();
   expect(Number.parseFloat(await pct.getByText(/^\d+%$/).evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(64);
   expect(a.rank).toBeLessThanOrEqual(Math.ceil(a.of / 2));
+  // In view at first look in a 640 x 1000 window, with no scrolling: the rank line and the match %.
+  for (const box of [await spotlight(page).getByText(a.message).boundingBox(), await pct.boundingBox()]) {
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(1000);
+  }
   expect(await spotlight(page).getByRole("list", { name: "Why it fits" }).getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
   await expect(spotlight(page).getByText("Audience profile", { exact: true }).last()).toBeVisible();
   await expect(spotlight(page).getByRole("button", { name: "Swipe on this profile" })).toBeVisible();
@@ -125,12 +130,15 @@ test("L10 the audience liked A first: A's like makes the match, the overlay here
   // R-PRIV-01: no email address, budget, work area or commute before a match.
   await expect(review.getByText(/@/)).toHaveCount(0);
   await expect(review.getByText(/budget|work area|commute/i)).toHaveCount(0);
+  // One set of ♥ Like / ✕ Pass on screen: the deck waits while a profile is held.
+  await expect(sublessor.getByRole("button", { name: "♥ Like" })).toHaveCount(1);
+  await expect(sublessor.getByText("Reviewing Quinn above. Your deck continues after that.")).toBeVisible();
   await sublessor.screenshot({ path: `${SHOTS}/l10-review-640.png`, fullPage: true });
+  const at = Date.now();
   await review.getByRole("button", { name: "♥ Like" }).click();
   const overlay = sublessor.getByRole("dialog", { name: "It's a match!" });
   await expect(overlay).toBeVisible();
   await expect(overlay.getByText(`You and Quinn both said yes to the room in ${room.neighborhood}. Chat is open.`)).toBeVisible();
-  const at = Date.now();
   const banner = subletter.getByRole("status").filter({ hasText: `It's a match! ${aName} liked you back for the room in ${room.neighborhood}.` });
   await expect(banner).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - at).toBeLessThanOrEqual(2_000);
@@ -174,18 +182,20 @@ test("L10 A likes first, then the audience likes back from Likes you: the overla
   await sublessor.getByRole("region", { name: "Reviewing Quinn" }).getByRole("button", { name: "♥ Like" }).click();
   await expect(spotlight(sublessor).getByText("You liked this profile.")).toBeVisible();
   await expect(sublessor.getByRole("dialog", { name: "It's a match!" })).toHaveCount(0);
+  await expect(anyCard(sublessor)).toHaveCount(1); // the deck's card on top, nothing fading
   await sublessor.screenshot({ path: `${SHOTS}/l10b-liked-first-640.png`, fullPage: true });
   await expect(subletter.getByRole("tab", { name: /Likes you\s*1/ })).toBeVisible({ timeout: 2_000 });
   await subletter.getByRole("tab", { name: /Likes you/ }).click();
   await subletter.getByRole("button", { name: /^Review / }).click();
+  const at = Date.now();
   await subletter.getByRole("button", { name: "♥ Like" }).click();
   await expect(subletter.getByRole("dialog", { name: "It's a match!" })).toBeVisible();
-  const at = Date.now();
   const banner = sublessor.getByRole("status").filter({ hasText: `It's a match! Quinn said yes to your room in ${room.neighborhood} too.` });
   await expect(banner).toBeVisible({ timeout: 2_000 });
   await expect(toasts(sublessor).getByText("It's a match! Chat is open.")).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - at).toBeLessThanOrEqual(2_000);
   await expect(sublessor.getByRole("dialog", { name: "It's a match!" })).toHaveCount(0);
+  await expect(banner).toBeInViewport(); // sticky under the top bar, wherever the driver scrolled
   await sublessor.screenshot({ path: `${SHOTS}/l10b-banner-640.png` });
   await banner.getByRole("button", { name: "Open chat" }).click();
   await expect(sublessor.getByRole("region", { name: "Chat with Quinn" })).toBeVisible();
@@ -275,7 +285,9 @@ test("F9 Maya passes on Jordan: no match, no chat, and Jordan sees nothing", asy
   const jordan = await personaId(request, "subletter");
   const page = await open(browser, "sublessor");
   await page.getByRole("tab", { name: /Likes you\s*1/ }).click();
-  await expect(page.getByRole("list", { name: "Subletters who liked your room" }).getByText("Jordan")).toBeVisible();
+  const row = page.getByRole("list", { name: "Subletters who liked your room" }).getByRole("listitem").filter({ hasText: "Jordan" });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Synthetic", { exact: true })).toBeVisible(); // R-DATA-02 on every person
   await page.screenshot({ path: `${SHOTS}/f9-likes-you-640.png`, fullPage: true });
   await page.getByRole("button", { name: "Review Jordan" }).click();
   const review = page.getByRole("region", { name: "Reviewing Jordan" });

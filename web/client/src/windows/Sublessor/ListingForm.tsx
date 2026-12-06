@@ -200,6 +200,7 @@ export function ListingForm({ userId, personaKey, onCreated, onCancel }: Props) 
       const result = await api.createListing(userId, listingBody(draft));
       const listingId = result.data?.listing_id;
       void queryClient.invalidateQueries({ queryKey: keys.listingsOf(userId) });
+      void queryClient.invalidateQueries({ queryKey: keys.personas("sublessor") }); // "Acting as" names the room
       if (typeof listingId === "number") {
         // The listing exists, whatever its status (a flagged one waits for staff, a blocked one for
         // its landlord's verification): its status card says what happens next.
@@ -297,6 +298,7 @@ export function ListingForm({ userId, personaKey, onCreated, onCancel }: Props) 
           </Field>
           <Field label="Lease on file" hint="PDF or image. Simulated: only the file's name is kept.">
             <input
+              className="form__upload"
               type="file"
               accept={LEASE_TYPES}
               onChange={(e) => {

@@ -12,6 +12,18 @@
   pointer-events: none;
 }
 
+/* Three windows side by side: the two newest toasts only (the bell keeps every notification), in a
+   narrower stack, so they never bury the card the narrator points at (S6 review round 1). */
+@media (max-width: 760px) {
+  .toasts {
+    width: min(19rem, calc(100vw - 1.5rem));
+  }
+
+  .toasts > .toast:nth-child(n + 3) {
+    display: none;
+  }
+}
+
 .toast {
   display: flex;
   align-items: flex-start;

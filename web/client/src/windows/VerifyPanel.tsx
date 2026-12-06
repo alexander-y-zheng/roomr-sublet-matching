@@ -65,7 +65,7 @@ export function VerifyPanel({ user, retryEmail, last, onChecked }: Props) {
     } finally {
       setBusy(false);
       void queryClient.invalidateQueries({ queryKey: keys.user(user.id) });
-      void queryClient.invalidateQueries({ queryKey: keys.personas("subletter") });
+      void queryClient.invalidateQueries({ queryKey: keys.personas(user.role === "sublessor" ? "sublessor" : "subletter") });
     }
   };
 

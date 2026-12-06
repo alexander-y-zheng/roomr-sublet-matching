@@ -27,6 +27,9 @@ export const LISTING_STATUS: Record<string, string> = {
 
 interface Props {
   listing: Listing;
+  /** A live listing: a small photo beside the status, with dates, landlord and lease under
+   * **Listing details**, so the audience spotlight and the deck stay in view (L8-L9 at 640 px). */
+  compact?: boolean;
 }
 
 /**
@@ -36,7 +39,7 @@ interface Props {
  * of trust for this listing (owner verified -> tenant confirmed -> student verified, web 3.2). It
  * follows the landlord's and staff's decisions in other windows through the live stream.
  */
-export function StatusCard({ listing: l }: Props) {
+export function StatusCard({ listing: l, compact = false }: Props) {
   const queryClient = useQueryClient();
   const { push } = useToast();
   const [busy, setBusy] = useState(false);
@@ -62,8 +65,36 @@ export function StatusCard({ listing: l }: Props) {
     }
   };
 
+  const lines = (
+    <>
+      <p className="status__line">
+        <CalendarDays aria-hidden="true" />
+        <span>
+          {formatDateRange(l.start_date, l.end_date)}
+          {l.dates_adjusted && <em className="room__adjusted"> (dates set for the demo)</em>}
+        </span>
+      </p>
+      <p className="status__line">
+        <Building2 aria-hidden="true" />
+        <span>
+          Landlord: {l.landlord_company ?? "none"}{" "}
+          {l.landlord_company && (
+            <Badge tone={l.landlord_verified ? "sage" : "brick"}>{l.landlord_verified ? "Verified" : "Not verified"}</Badge>
+          )}
+        </span>
+      </p>
+      <p className="status__line">
+        <FileText aria-hidden="true" />
+        <span>
+          {l.lease_on_file ? "Lease on file" : "No lease on file"}
+          {l.lease_end ? ` · ends ${formatDate(l.lease_end)}` : ""} (simulated)
+        </span>
+      </p>
+    </>
+  );
+
   return (
-    <article className="status" aria-label={`Your listing in ${l.neighborhood}`}>
+    <article className={compact ? "status status--compact" : "status"} aria-label={`Your listing in ${l.neighborhood}`}>
       <PhotoGallery photos={l.photos} neighborhood={l.neighborhood} />
       <div className="status__body">
         <div className="status__head">
@@ -87,34 +118,13 @@ export function StatusCard({ listing: l }: Props) {
         )}
         {refusal && !refusal.ok && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
         <TrustChain chain={l.trust} />
-        <p className="status__line">
-          <CalendarDays aria-hidden="true" />
-          <span>
-            {formatDateRange(l.start_date, l.end_date)}
-            {l.dates_adjusted && <em className="room__adjusted"> (dates set for the demo)</em>}
-          </span>
-        </p>
-        <p className="status__line">
-          <Building2 aria-hidden="true" />
-          <span>
-            Landlord: {l.landlord_company ?? "none"}{" "}
-            {l.landlord_company && (
-              <Badge tone={l.landlord_verified ? "sage" : "brick"}>{l.landlord_verified ? "Verified" : "Not verified"}</Badge>
-            )}
-          </span>
-        </p>
-        <p className="status__line">
-          <FileText aria-hidden="true" />
-          <span>
-            {l.lease_on_file ? "Lease on file" : "No lease on file"}
-            {l.lease_end ? ` · ends ${formatDate(l.lease_end)}` : ""} (simulated)
-          </span>
-        </p>
+        {!compact && lines}
         <div className="status__badges">
           <Badge tone="neutral">{l.badge}</Badge>
         </div>
         <details className="status__details">
           <summary>Listing details</summary>
+          {compact && lines}
           {l.facts.length > 0 && (
             <ul className="person__chips" aria-label="Room facts">
               {l.facts.map((f) => (

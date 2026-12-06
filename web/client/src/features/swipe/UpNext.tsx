@@ -18,6 +18,9 @@ export interface UpNextItem {
 
 interface Props {
   items: UpNextItem[];
+  /** People (a household's deck): the school goes under the first name, since a long school name
+   * would crowd the name out of its column. */
+  stacked?: boolean;
   /** Places each room moved in the last re-rank (positive is up), shown briefly as ▲ / ▼. */
   moves: ReadonlyMap<number, number>;
 }
@@ -27,7 +30,7 @@ interface Props {
  * every swipe the server re-ranks, the rows slide to their new places (layout animation), and each
  * moved row shows ▲ or ▼ with how many places it moved.
  */
-export function UpNext({ items, moves, emptyText = "No more rooms after this one." }: Props & { emptyText?: string }) {
+export function UpNext({ items, moves, stacked = false, emptyText = "No more rooms after this one." }: Props & { emptyText?: string }) {
   const reduce = useReduceMotion();
   return (
     <section className="upnext" aria-labelledby="upnext-title">
@@ -45,13 +48,22 @@ export function UpNext({ items, moves, emptyText = "No more rooms after this one
                 key={item.id}
                 layout={reduce ? false : "position"}
                 transition={{ duration: 0.35, ease: "easeOut" }}
-                className="upnext__row"
+                className={stacked ? "upnext__row upnext__row--stacked" : "upnext__row"}
                 aria-label={`${item.title}, ${item.spoken}, ${item.pct}% match${
                   move ? `, moved ${move > 0 ? "up" : "down"} ${Math.abs(move)}` : ""
                 }`}
               >
-                <span className="upnext__place">{item.title}</span>
-                <span className="upnext__rent">{item.detail}</span>
+                {stacked ? (
+                  <span className="upnext__who">
+                    <span className="upnext__place">{item.title}</span>
+                    <span className="upnext__detail">{item.detail}</span>
+                  </span>
+                ) : (
+                  <>
+                    <span className="upnext__place">{item.title}</span>
+                    <span className="upnext__rent">{item.detail}</span>
+                  </>
+                )}
                 <span className="upnext__pct">{item.pct}%</span>
                 {move !== 0 && (
                   <motion.span

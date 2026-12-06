@@ -41,7 +41,7 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
 
   // A match made in another window (the household liked back) gets a banner here; one made in this
   // window gets the overlay instead (root step 7 decision 4, web 5.3).
-  const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.data);
+  const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.isFetchedAfterMount ? matches.data : undefined);
   const reasons = options.data?.pass_reasons ?? [];
   const toAround = useCallback(() => setParams({ tab: "around" }), []);
   const empty = useCallback(
