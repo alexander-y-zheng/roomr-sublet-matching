@@ -64,7 +64,18 @@ export function SignUpForm({ personaKey, label, onSignedUp }: Props) {
       // date before the start) is said here; the window then asks for the request again.
       const saved = await saveRequest(userId, draft);
       if (!saved.ok) push({ title: saved.message, body: saved.next_step || undefined, tone: "brick", kind: "result" });
-      onSignedUp(userId, await api.verify(userId, null));
+      let check: ApiResult;
+      try {
+        check = await api.verify(userId, null);
+      } catch (error) {
+        check = {
+          ok: false,
+          message: error instanceof ApiError ? error.message : "Something went wrong on our side.",
+          next_step: "Check your school email again below.",
+        };
+      }
+      // The account exists, so the window moves to it whatever happened next (it signs up once).
+      onSignedUp(userId, check);
     } catch (error) {
       setRefusal({
         ok: false,

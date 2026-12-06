@@ -73,13 +73,15 @@ test("L2 a non-school email fails with 2 tries left; the school email passes", a
   await page.screenshot({ path: `${SHOTS}/l2-failed-check-640.png`, fullPage: true });
   await page.getByRole("button", { name: "Check my school email" }).click();
   await expect(page.getByText("School email verified")).toBeVisible();
-  // At first view in a 640 x 1000 window, the card's match % is on screen, above the sticky
-  // ✕ Pass / ♥ Like bar (readable from the back row, web 5.2).
+  // At first view in a 640 x 1000 window, the card's match %, reasons and watch-outs are on screen,
+  // above the sticky ✕ Pass / ♥ Like bar (L4, readable from the back row, web 5.2).
   const pct = card(page).getByLabel(/^\d{1,3}% match$/);
   await expect(pct).toBeVisible();
   const bar = await page.getByRole("button", { name: "♥ Like" }).boundingBox();
   const pctBox = await pct.boundingBox();
   expect(pctBox && bar && pctBox.y + pctBox.height <= bar.y).toBe(true);
+  const why = await card(page).getByRole("list", { name: "Watch out" }).boundingBox(); // and the reasons above it
+  expect(why && bar && why.y + why.height <= bar.y).toBe(true);
   await page.screenshot({ path: `${SHOTS}/l2-first-view-640.png` });
   await expect(page.getByText("Synthetic", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("tab", { name: /Swipe/ })).toBeVisible();
@@ -152,8 +154,10 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
   let reordered = 0;
   let arrows = 0;
   for (const [i, move] of [...LIVE_BACKUP_SWIPES].entries()) {
-    const before = (await deckOf(request, uid)).cards.map((c) => c.listing_id);
-    const shown = await card(page).getByRole("heading", { level: 2 }).textContent();
+    const deckBefore = (await deckOf(request, uid)).cards;
+    const before = deckBefore.map((c) => c.listing_id);
+    // The card on screen is the deck's best room (the one this swipe takes out).
+    await expect(card(page)).toHaveAccessibleName(`Swipe card: ${deckBefore[0]?.neighborhood}`);
     if (move === "L") {
       await page.getByRole("button", { name: "♥ Like" }).click();
     } else {
@@ -172,7 +176,6 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
       // The Up next rows show the move (▲ / ▼), as the narrator points at "watch the order change".
       if ((await page.getByRole("list", { name: "Up next" }).getByRole("listitem", { name: /moved (up|down)/ }).count()) > 0) arrows += 1;
     }
-    expect(shown).toBeTruthy();
     if (i === 3) await page.screenshot({ path: `${SHOTS}/l5-after-4-swipes-1280.png`, fullPage: true });
   }
   expect(weights).toHaveLength(8);
@@ -191,7 +194,7 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
     await expect(card(page)).toHaveCount(1);
   }
   await expect(cfReason).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/l5-cf-reason-1280.png`, fullPage: true });
+  await card(page).screenshot({ path: `${SHOTS}/l5-cf-reason-card-1280.png` });
   await page.setViewportSize({ width: 640, height: 1000 });
   await noHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/l5-deck-640.png`, fullPage: true });
@@ -209,6 +212,7 @@ test("L5b Around Boston shows rooms elsewhere, unverified, with the fit label, t
   const first = page.getByRole("article", { name: /^Room elsewhere in / }).first();
   await expect(first.getByText("Unverified · not on Roomr")).toBeVisible();
   await expect(first.getByText("Real listing · room facts only")).toBeVisible();
+  await expect(first.getByText(/^(Craigslist|.+ portal)$/).first()).toBeVisible(); // its source badge
   await expect(first.getByText("Fit on dates, price and commute only")).toBeVisible();
   await expect(first.getByText(/Price check passed|possible scam|Price check: not enough/)).toBeVisible();
   await expect(first.getByText(/Original post on .+ \(link hidden in the demo\)/)).toBeVisible();

@@ -96,6 +96,13 @@
   max-height: min(26vh, 18rem);
 }
 
+@media (max-width: 760px) {
+  .swipecard .gallery,
+  .likes__review .gallery {
+    max-height: min(20vh, 11rem);
+  }
+}
+
 /* ✕ Pass / ♥ Like stay in view while the card scrolls (three windows side by side are short). Only
    the buttons stick, so the bar stays about 80 px tall; the note sits above it in the flow. */
 .deck__actions {

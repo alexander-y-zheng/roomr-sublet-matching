@@ -21,9 +21,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  align-self: flex-start;
-  margin: 0;
-  padding: 0.2rem 0.75rem;
+  margin-left: 0.6rem;
+  padding: 0.15rem 0.7rem;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  vertical-align: middle;
   border-radius: var(--radius-pill);
   background: var(--coral);
   color: var(--on-coral);
@@ -54,12 +56,16 @@
 }
 
 .room__rent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0.25rem;
   margin: 0.15rem 0 0;
   font-size: 1.5rem;
   font-weight: 750;
 }
 
-.room__rent span {
+.room__rent > span:first-child {
   font-size: 1rem;
   font-weight: 500;
   color: var(--ink-muted);

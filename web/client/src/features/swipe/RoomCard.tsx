@@ -102,21 +102,28 @@ export function RoomCard({ card, photoStart, likedDetail = null, onToggleDetail,
     <article className={card.top_pick ? "room room--pick" : "room"} aria-label={`Room in ${card.neighborhood}`}>
       <PhotoGallery photos={card.photos} neighborhood={card.neighborhood} start={photoStart ?? card.photo_start} />
       <div className="room__body">
-        {card.top_pick && (
-          <p className="room__pick">
-            <Star aria-hidden="true" /> Top pick today
-          </p>
-        )}
         <div className="room__head">
           <div className="room__title">
             <h2 className="room__place">{card.neighborhood}</h2>
             <p className="room__rent">
               {formatMoney(card.rent)}
               <span>/month</span>
+              {card.top_pick && (
+                <span className="room__pick">
+                  <Star aria-hidden="true" /> Top pick today
+                </span>
+              )}
             </p>
           </div>
           <MatchPct pct={card.match_pct} />
         </div>
+        {/* The reasons come right under the match %, so they're in view with it (L4, web 5.2). */}
+        <ReasonChips reasons={card.reasons} watchouts={card.watchouts} cfFresh={fresh} />
+        {card.warning && (
+          <p className="room__warning" role="note">
+            {card.warning}
+          </p>
+        )}
         <p className="room__line">
           <CalendarDays aria-hidden="true" />
           <span>
@@ -130,12 +137,6 @@ export function RoomCard({ card, photoStart, likedDetail = null, onToggleDetail,
           <TrainFront aria-hidden="true" />
           <span>{card.commute_label}</span>
         </p>
-        <ReasonChips reasons={card.reasons} watchouts={card.watchouts} cfFresh={fresh} />
-        {card.warning && (
-          <p className="room__warning" role="note">
-            {card.warning}
-          </p>
-        )}
         <TrustChain chain={card.trust} />
         <div className="room__badges">
           <Badge tone="neutral">{card.badge}</Badge>

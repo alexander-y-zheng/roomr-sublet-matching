@@ -77,17 +77,13 @@ export function DealCard({ match: m, userId, reminderHours, timeoutHours }: Prop
           <div>
             <h3 className="deal__title">
               {m.other_name}
-              {m.other_school ? <span className="deal__school"> · {m.other_school}</span> : null}
+              {m.other_school ? <span className="deal__school"> · {m.other_school}</span> : null} <SyntheticBadge />
             </h3>
             <p className="deal__room">
-              {m.neighborhood} · {formatMoney(m.rent)}/month
+              {m.neighborhood} · {formatMoney(m.rent)}/month {room.data && <Badge tone="neutral">{room.data.badge}</Badge>}
             </p>
           </div>
           <StatusBadge status={m.status} label={m.status_label} />
-        </div>
-        <div className="deal__badges">
-          <SyntheticBadge />
-          {room.data && <Badge tone="neutral">{room.data.badge}</Badge>}
         </div>
         {chain && <TrustChain chain={chain} />}
         <Timeline steps={m.steps} cancelText={cancelled ? (m.cancel_text ?? "This match was cancelled.") : null} />

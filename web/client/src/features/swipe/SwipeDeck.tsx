@@ -5,7 +5,6 @@ import { api, ApiError, keys, type ListingCard, type ListingDeck } from "../../a
 import { Refusal } from "../../design/Refusal";
 import { useReduceMotion } from "../../design/motion";
 import { holdBack, releaseHoldBack } from "../notifications/holdBack";
-import { plural } from "../../format";
 import { LearningBar } from "./LearningBar";
 import { RoomCard } from "./RoomCard";
 import { SwipeButtons, type PassReason } from "./SwipeButtons";
@@ -141,11 +140,17 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
   const [refusal, setRefusal] = useState<{ message: string; next_step: string } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [note, setNote] = useState(noteDefault);
+  const [noteSeed, setNoteSeed] = useState(noteDefault);
   const [lastPhoto, setLastPhoto] = useState<string | null>(null);
   const [seenCf] = useState(() => new Set<number>());
   const [order, setOrder] = useState<{ ids: number[]; at: number } | null>(null);
   const [moves, setMoves] = useState<ReadonlyMap<number, number>>(() => new Map());
 
+  if (noteDefault !== noteSeed) {
+    // The demo values arrived after the deck: prefill the note unless it was already typed in.
+    setNoteSeed(noteDefault);
+    if (note === noteSeed) setNote(noteDefault);
+  }
   const data = deck.data;
   const cards = (data?.cards ?? []).filter((c) => !gone.has(c.listing_id));
 
@@ -190,10 +195,26 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
     const key = `${userId}:${pick}`;
     if (posted.current === key) return;
     posted.current = key;
-    void api.topPick("subletter", userId, pick).catch(() => undefined);
-  }, [data, userId]);
+    // A refused or failed post is tried again on the next deck read (root 11.4: kept for the day).
+    const forget = () => {
+      if (posted.current === key) posted.current = null;
+    };
+    api
+      .topPick("subletter", userId, pick)
+      .then((result) => {
+        if (!result.ok) forget();
+      })
+      .catch(forget);
+    // Every deck read (not only a changed one) retries a post that didn't stick.
+  }, [data, userId, deck.dataUpdatedAt]);
 
-  const start = top ? openingPhoto(top.photos.map((p) => p.src), top.photo_start, lastPhoto) : 0;
+  // The photo a card opens on is fixed when it reaches the top, so a live re-rank under the held card
+  // never changes its photo (S11's photo_start depends on the card before it).
+  const [opened, setOpened] = useState<{ id: number; start: number } | null>(null);
+  if (top && opened?.id !== top.listing_id) {
+    setOpened({ id: top.listing_id, start: openingPhoto(top.photos.map((p) => p.src), top.photo_start, lastPhoto) });
+  }
+  const start = top && opened?.id === top.listing_id ? opened.start : 0;
 
   const commit = async (dir: SwipeDirection, reason: string | null = null) => {
     if (!top || busy) return;
@@ -264,7 +285,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (pausedRef.current || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (pausedRef.current || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [role="tablist"], [role="radiogroup"], [role="dialog"]'))
@@ -285,13 +306,12 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
   const rest = cards.filter((c) => c.listing_id !== top?.listing_id);
   return (
     <div className="deck">
-      <LearningBar nSwipes={data.n_swipes} cfWeight={data.cf_weight} modeLabel={data.mode_label} />
+      <LearningBar nSwipes={data.n_swipes} cfWeight={data.cf_weight} modeLabel={data.mode_label} roomsLeft={cards.length} />
       {top === null && !waiting ? (
         empty(data)
       ) : (
         <div className="split">
           <div className="deck__main">
-            <p className="deck__count">{plural(cards.length, "room")} in your deck</p>
             <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
               <AnimatePresence initial={false} custom={motionState} mode="popLayout">
                 {top && (
@@ -331,8 +351,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
             <div className="deck__actions">
               <SwipeButtons
                 reasons={reasons}
-                busy={busy}
-                disabled={!top}
+                busy={busy || !top}
                 onPass={(reason) => void commit("pass", reason)}
                 onLike={() => void commit("like")}
                 hint="Drag the card, or use the ← and → keys."

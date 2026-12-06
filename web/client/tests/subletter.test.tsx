@@ -413,6 +413,40 @@ describe("S5 swipe deck", () => {
     expect(screen.getByRole("button", { name: "Furnished" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("a refused top-pick post is tried again on the next deck read", async () => {
+    let answers = 0;
+    fakeApi({
+      "/api/subletters/7/deck": deck([room(1, { top_pick: true })], { top_pick_id: 1, top_pick_is_new: true }),
+      "/api/top-pick": () => {
+        answers += 1;
+        return answers === 1 ? { ok: false, message: "A scenario is loading right now.", next_step: "" } : { ok: true, message: "ok", next_step: "", data: {} };
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SwipeDeck userId={7} reasons={REASONS} noteMax={140} noteDefault="" onMatch={vi.fn()} empty={() => null} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(answers).toBe(1));
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(answers).toBe(2));
+  });
+
+  it("a like note default that arrives after the deck still prefills the untouched note", async () => {
+    fakeApi({ "/api/subletters/7/deck": deck([room(1)]) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const deckWith = (note: string) => (
+      <QueryClientProvider client={client}>
+        <SwipeDeck userId={7} reasons={REASONS} noteMax={140} noteDefault={note} onMatch={vi.fn()} empty={() => null} />
+      </QueryClientProvider>
+    );
+    const view = render(deckWith(""));
+    const input = await screen.findByRole("textbox", { name: /Note with your like/ });
+    view.rerender(deckWith("Quiet, tidy, on co-op at a biotech."));
+    expect(input).toHaveValue("Quiet, tidy, on co-op at a biotech.");
+  });
+
   it("prefills a cast persona's like note (Fill demo values)", async () => {
     fakeApi({ "/api/subletters/7/deck": deck([room(1)]) });
     renderDeck(vi.fn(), "Quiet, tidy, on co-op at a biotech.");
@@ -442,6 +476,16 @@ describe("S5 hold back and the match overlay", () => {
     expect(chat).toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(keep).toHaveBeenCalled();
+  });
+
+  it("with motion on, the overlay fires a coral and sage confetti burst (reduced motion: none)", async () => {
+    const confetti = (await import("canvas-confetti")).default as unknown as ReturnType<typeof vi.fn>;
+    confetti.mockClear();
+    wrap(<MatchOverlay me="Leo" other="Maya" place="Mission Hill" onOpenChat={vi.fn()} onKeepSwiping={vi.fn()} />, "never");
+    expect(confetti).toHaveBeenCalledWith(expect.objectContaining({ colors: expect.arrayContaining(["#e8735a", "#5e9b6e"]) }));
+    confetti.mockClear();
+    wrap(<MatchOverlay me="Leo" other="Maya" place="Mission Hill" onOpenChat={vi.fn()} onKeepSwiping={vi.fn()} />, "always");
+    expect(confetti).not.toHaveBeenCalled();
   });
 
   it("SwipeButtons: the pass tray can be cancelled", async () => {

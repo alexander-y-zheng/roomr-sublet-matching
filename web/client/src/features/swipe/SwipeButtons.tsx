@@ -35,13 +35,14 @@ export function SwipeButtons({ onPass, onLike, reasons, busy = false, disabled =
         <Button
           variant="secondary"
           size="lg"
-          disabled={disabled || busy}
+          busy={busy}
+          disabled={disabled}
           aria-expanded={open}
           onClick={() => (open ? pass(null) : setOpen(true))}
         >
           ✕ Pass
         </Button>
-        <Button size="lg" disabled={disabled || busy} onClick={onLike}>
+        <Button size="lg" busy={busy} disabled={disabled} onClick={onLike}>
           ♥ Like
         </Button>
       </div>

@@ -77,7 +77,8 @@ export function NoMatch({ userId, deck, request, onAroundBoston }: Props) {
   };
 
   const steps = deck.next_steps;
-  const elsewhere = around.data && around.data.has_request ? around.data.deck_end_text : null;
+  // Rooms elsewhere help when nothing fits, not when the deck is paused for an active sublet.
+  const elsewhere = steps.length > 0 && around.data && around.data.has_request ? around.data.deck_end_text : null;
   return (
     <div className="nomatch">
       <EmptyState
