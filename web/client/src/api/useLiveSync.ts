@@ -7,9 +7,10 @@ function signature(change: Change): string {
 }
 
 /** Refetch every cached read whenever another window changes anything (web/CLAUDE.md section 4.1:
- * other windows follow within about 1 s). The first signature is the baseline; after that, any
- * different signature (a change, a reset, or a reconnect that missed changes) invalidates the cache.
- * S4 adds the toasts for notifications addressed to this window's persona. */
+ * other windows follow within about 1 s). Any new signature (a change, a reset, or a reconnect that
+ * missed changes) invalidates the cache. The first one does too: a change can land between this
+ * window's first reads and its first signature (a reload during a scenario load), and one extra
+ * refetch per page load is cheap. S4 adds the toasts for notifications addressed to this persona. */
 export function useLiveSync(): void {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -17,9 +18,8 @@ export function useLiveSync(): void {
     return subscribeLive((change) => {
       const next = signature(change);
       if (next === last) return;
-      const baseline = last === null;
       last = next;
-      if (!baseline) void queryClient.invalidateQueries();
+      void queryClient.invalidateQueries();
     });
   }, [queryClient]);
 }

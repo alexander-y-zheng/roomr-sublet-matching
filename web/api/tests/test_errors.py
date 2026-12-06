@@ -172,3 +172,33 @@ def test_S1_household_cards_carry_only_the_household_side_scores(client, preset)
     room = queries.listings_of(queries.user_by_persona("maya"))[0].id
     for card in client.get(f"/api/listings/{room}/deck").json()["cards"] + client.get(f"/api/listings/{room}/likes").json():
         assert set(card["scores"]) <= {"match", "p_b", "model_mode"} and "match" in card["scores"]
+
+
+@needs_pool
+def test_S1_unknown_staff_actor_or_a_non_student_check_is_a_404(client, preset):
+    """Review round 3: an admin action naming no staff user is a 404 (not a 500 from the event's
+    foreign key), and the school-email check runs for students only."""
+    preset("F4_SCAM_LISTING")
+    events_before = queries.change_signature()[2]
+    for path, body in (("/api/admin/force-fail", {"on": True}), ("/api/admin/model-mode", {"mode": "rules"}),
+                       ("/api/admin/clock/advance", {"hours": 1}), ("/api/admin/add-listing", {}),
+                       ("/api/admin/scenario", {"name": "LIVE"})):
+        r = client.post(path, json={**body, "actor_id": 999999})
+        assert r.status_code == 404 and r.json()["message"] == "No staff with id 999999.", path
+    leo = queries.user_by_persona("leo")
+    assert client.post("/api/admin/force-fail", json={"on": True, "actor_id": leo}).status_code == 404
+    assert queries.change_signature()[2] == events_before
+    staff = queries.user_by_persona("staff")
+    assert client.post("/api/admin/force-fail", json={"on": True, "actor_id": staff}).json()["ok"] is True
+    northline = queries.user_by_persona("northline")
+    assert client.post(f"/api/users/{northline}/verify", json={}).status_code == 404
+    assert queries.user(northline).tries_left == config.MAX_VERIFY_TRIES
+
+
+def test_S1_strings_have_a_ceiling(client):
+    """Review round 3: a 100,000-character email is malformed (422); the services keep their own,
+    smaller limits with a refusal that says how long."""
+    r = client.post("/api/signup", json={"role": "subletter", "display_name": "Sam", "email": "a" * 100_000 + "@bu.edu"})
+    assert r.status_code == 422
+    r = client.post("/api/matches/1/messages", json={"sender_id": 1, "text": "x" * 6_000})
+    assert r.status_code == 422

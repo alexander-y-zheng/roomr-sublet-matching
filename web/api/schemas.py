@@ -663,17 +663,22 @@ Dollars = Annotated[int, Field(ge=0, le=1_000_000)]  # a monthly rent or budget 
 Count = Annotated[int, Field(ge=0, le=100)]  # bedrooms
 Baths = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
 Coordinate = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+# Strings: a hard ceiling against junk. The services keep their own, smaller limits with a
+# refusal that says how long (R-UX-01), so these sit well above them.
+Name = Annotated[str, Field(max_length=100)]  # first names, keys, neighborhoods, reasons
+Email = Annotated[str, Field(max_length=254)]
+Text = Annotated[str, Field(max_length=5_000)]  # chat, notes, listing text
 
 
 class SignUpIn(BaseModel):
     role: Literal["sublessor", "subletter"]
-    display_name: str
-    email: str
-    persona_key: str | None = None
+    display_name: Name
+    email: Email
+    persona_key: Name | None = None
 
 
 class VerifyIn(BaseModel):
-    email: str | None = None  # replaces the address first (a retry)
+    email: Email | None = None  # replaces the address first (a retry)
 
 
 class TopPickIn(BaseModel):
@@ -683,49 +688,49 @@ class TopPickIn(BaseModel):
 
 
 class AudienceIn(BaseModel):
-    display_name: str
-    email: str
-    period_key: str
+    display_name: Name
+    email: Email
+    period_key: Name
     budget: Dollars
-    work_area: str
-    answers: dict[str, str]
-    needs_furnished: str = "any"
+    work_area: Name
+    answers: dict[Name, Name]
+    needs_furnished: Name = "any"
     wants_private_bath: bool = False
 
 
 class AnswersIn(BaseModel):
-    answers: dict[str, str]
+    answers: dict[Name, Name]
 
 
 class RequestIn(BaseModel):
     start_date: date
     end_date: date
     budget: Dollars
-    work_area: str
-    needs_furnished: str = "any"
+    work_area: Name
+    needs_furnished: Name = "any"
     wants_private_bath: bool = False
     needs_step_free: bool = False
-    free_text: str | None = None
+    free_text: Text | None = None
 
 
 class ListingSwipeIn(BaseModel):
     listing_id: Id
     liked: bool
-    note: str | None = None
-    target_detail: str | None = None
-    pass_reason: str | None = None
+    note: Text | None = None
+    target_detail: Name | None = None
+    pass_reason: Name | None = None
 
 
 class ListingIn(BaseModel):
     landlord_id: Id | None
-    neighborhood: str
+    neighborhood: Name
     rent: Dollars
     start_date: date
     end_date: date
     household: dict[str, Any]
-    roommate_names: list[str]
-    room_type: str = "private_room"
-    zip_code: str | None = None
+    roommate_names: list[Name] = Field(default_factory=list, max_length=20)
+    room_type: Name = "private_room"
+    zip_code: Name | None = None
     lat: Coordinate | None = None
     lon: Coordinate | None = None
     beds: Count | None = None
@@ -735,7 +740,7 @@ class ListingIn(BaseModel):
     private_bath: bool = False
     step_free: bool = False
     elevator: bool = False
-    listing_text: str | None = None
+    listing_text: Text | None = None
 
 
 class SublessorIn(BaseModel):
@@ -746,8 +751,8 @@ class SubletterSwipeIn(BaseModel):
     sublessor_id: Id
     subletter_id: Id
     liked: bool
-    note: str | None = None
-    pass_reason: str | None = None
+    note: Text | None = None
+    pass_reason: Name | None = None
 
 
 class ActorIn(BaseModel):
@@ -756,12 +761,12 @@ class ActorIn(BaseModel):
 
 class MessageIn(BaseModel):
     sender_id: Id
-    text: str
+    text: Text
 
 
 class RoommateDecisionIn(BaseModel):
     approve: bool
-    reason: str | None = None
+    reason: Name | None = None
 
 
 class OutcomeIn(BaseModel):
@@ -772,7 +777,7 @@ class OutcomeIn(BaseModel):
 class LandlordDecisionIn(BaseModel):
     landlord_user_id: Id
     approve: bool
-    reason: str | None = None
+    reason: Name | None = None
 
 
 class StaffActorIn(BaseModel):
@@ -780,7 +785,7 @@ class StaffActorIn(BaseModel):
 
 
 class ScenarioIn(StaffActorIn):
-    name: str
+    name: Name
 
 
 class ContrastIn(StaffActorIn):

@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 
 from core import config, db, matching, queries, services
 from core.models import ModelMode, Role, RoomType
-from routes.common import require_listing, require_user, result
+from routes.common import ApiNotFound, require_listing, require_user, result
 from schemas import (
     PathId,
     Choice,
@@ -145,7 +145,10 @@ def sign_up(body: SignUpIn) -> ResultOut:
 
 @router.post("/users/{user_id}/verify", response_model=ResultOut)
 def verify(user_id: PathId, body: VerifyIn) -> ResultOut:
-    """R-TRUST-02: the simulated school-email check; three failures lock the account."""
+    """R-TRUST-02: the simulated school-email check; three failures lock the account. Students
+    only: a landlord or staff account is never checked (404)."""
+    if require_user(user_id).role not in (Role.SUBLETTER.value, Role.SUBLESSOR.value):
+        raise ApiNotFound(f"No student with id {user_id}.")
     return result(services.verify_school_email(user_id, body.email))
 
 

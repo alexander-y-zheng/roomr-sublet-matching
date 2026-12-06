@@ -31,11 +31,16 @@ def test_S1_no_response_model_names_a_private_field():
 
 
 def test_S1_generated_types_are_current():
-    """`npm run gen:types` was run after the last API change: every schema path is in the file."""
+    """`npm run gen:types` was run after the last API change: the file carries the hash of the
+    current OpenAPI schema (so a changed field is caught too), and every path and schema is in it."""
+    import hashlib
+
     from server import create_app
 
     text = TYPES.read_text(encoding="utf-8")
     schema = create_app().openapi()
+    digest = hashlib.sha256(json.dumps(schema).encode("ascii")).hexdigest()
+    assert f"// openapi-sha256: {digest}" in text, "run `npm run gen:types` in web/client"
     for path in schema["paths"]:
         assert json.dumps(path) in text or f'"{path}"' in text, path
     for name in schema["components"]["schemas"]:

@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from core import matching, queries, services
 from core.models import Role
-from routes.common import ApiNotFound, require_user, result
+from routes.common import ApiNotFound, require_user, result, staff_actor
 from schemas import (
     PathId,
     QueryId,
@@ -38,7 +38,7 @@ router = APIRouter(prefix="/api", tags=["admin"])
 def load_scenario(body: ScenarioIn) -> ResultOut:
     """**Load scenario** → **Yes, erase and load**: erase the database and build the preset. Open
     windows follow its suggested personas through the live stream (root 15.4)."""
-    return result(services.load_scenario(body.name, body.actor_id))
+    return result(services.load_scenario(body.name, staff_actor(body.actor_id)))
 
 
 @router.get("/admin/audience", response_model=AudienceStatusOut | None)
@@ -52,7 +52,7 @@ def audience() -> AudienceStatusOut | None:
 def pick_contrast_pair(body: ContrastIn) -> ResultOut:
     """**Pick contrast pair** (L7, root 11.6): saves A and B and moves the sublessor and landlord
     windows to A's people."""
-    return result(services.save_contrast_pair(body.subletter_id, body.actor_id))
+    return result(services.save_contrast_pair(body.subletter_id, staff_actor(body.actor_id)))
 
 
 @router.get("/admin/contrast", response_model=ContrastSummaryOut | None)
@@ -79,13 +79,13 @@ def clock_deals() -> list[DealOptionOut]:
 @router.post("/admin/clock/advance", response_model=ResultOut)
 def advance_clock(body: AdvanceClockIn) -> ResultOut:
     """**+1 day** / **+72 hours**: move the demo clock and run what fell due (R-TRUST-03)."""
-    return result(services.advance_clock(days=body.days, hours=body.hours, actor_id=body.actor_id))
+    return result(services.advance_clock(days=body.days, hours=body.hours, actor_id=staff_actor(body.actor_id)))
 
 
 @router.post("/admin/clock/jump", response_model=ResultOut)
 def jump_clock(body: JumpClockIn) -> ResultOut:
     """**Jump to move-in** / **Jump to move-out** for the picked deal (move-out waits for move-in)."""
-    return result(services.jump_clock(body.match_id, body.to, actor_id=body.actor_id))
+    return result(services.jump_clock(body.match_id, body.to, actor_id=staff_actor(body.actor_id)))
 
 
 @router.get("/admin/switches", response_model=SwitchesOut)
@@ -98,13 +98,13 @@ def switches() -> SwitchesOut:
 @router.post("/admin/model-mode", response_model=ResultOut)
 def set_model_mode(body: ModelModeIn) -> ResultOut:
     """Ranking mode: hybrid / content / rules (R-ML-01, F11)."""
-    return result(services.set_model_mode(body.mode, body.actor_id))
+    return result(services.set_model_mode(body.mode, staff_actor(body.actor_id)))
 
 
 @router.post("/admin/force-fail", response_model=ResultOut)
 def set_force_fail(body: ForceFailIn) -> ResultOut:
     """Force the school-email check to fail (root section 10)."""
-    return result(services.set_force_fail(body.on, body.actor_id))
+    return result(services.set_force_fail(body.on, staff_actor(body.actor_id)))
 
 
 def _add_listing_status() -> AddListingOut:
@@ -125,7 +125,7 @@ def add_listing_status() -> AddListingOut:
 @router.post("/admin/add-listing", response_model=ResultOut)
 def add_listing(body: StaffActorIn) -> ResultOut:
     """**Add listing** (F10): Elena's room goes live and alerts the waitlist; once per load."""
-    return result(services.add_demo_listing(body.actor_id))
+    return result(services.add_demo_listing(staff_actor(body.actor_id)))
 
 
 @router.get("/admin/staff-queue", response_model=list[StaffItemOut])
@@ -137,13 +137,13 @@ def staff_queue() -> list[StaffItemOut]:
 @router.post("/staff-items/{item_id}/clear", response_model=ResultOut)
 def clear(item_id: PathId, body: StaffActorIn) -> ResultOut:
     """**Clear**: nothing wrong; a never-approved listing goes on to its landlord (root 13.2)."""
-    return result(services.clear_staff_item(item_id, body.actor_id))
+    return result(services.clear_staff_item(item_id, staff_actor(body.actor_id)))
 
 
 @router.post("/staff-items/{item_id}/confirm-fraud", response_model=ResultOut)
 def confirm_fraud(item_id: PathId, body: StaffActorIn) -> ResultOut:
     """**Confirm fraud**: remove the listing or cancel the match, returning held money (R-FLAG-01)."""
-    return result(services.confirm_fraud(item_id, body.actor_id))
+    return result(services.confirm_fraud(item_id, staff_actor(body.actor_id)))
 
 
 @router.get("/admin/dashboard", response_model=DashboardOut)

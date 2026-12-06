@@ -33,3 +33,11 @@ def require_listing(listing_id: int) -> queries.ListingView:
     if found is None:
         raise ApiNotFound(f"No listing with id {listing_id}.")
     return found
+
+
+def staff_actor(actor_id: int | None) -> int | None:
+    """The staff persona acting in the admin window, or None. An id that names no staff user is a
+    404 (the services log the actor on every event, and an unknown one would fail its foreign key)."""
+    if actor_id is not None:
+        require_user(actor_id, Role.STAFF)
+    return actor_id
