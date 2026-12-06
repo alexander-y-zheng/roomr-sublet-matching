@@ -795,3 +795,35 @@ section 11. Each entry is written by the unattended session that built the secti
     scrolls once.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 · S7: Landlord window
+- Prompt (summary): unattended run of section S7 (web/CLAUDE.md 6.4 and 11): the landlord window in
+  full (the account panel with its ownership evidence, the Verify ownership form with upload and
+  Fill demo values, the approval queue with both item kinds, the tenant confirmation line and every
+  reject reason, the units list), with its e2e lines (L1, L1b, L12, F2, F3 with the clock, F6, F8
+  Northline's refusal, F12 fail -> pass -> approve -> in a subletter's deck) and an API test that an
+  uploaded file is never retrievable over HTTP; follow section 10 (branch, plan, build, review loop,
+  PR, merge, logs).
+- Plan:
+  - Client mostly; the S1/S2 endpoints cover the window (`/api/landlords/{id}/account`, `/queue`,
+    `/units`, the multipart `/ownership`, `/api/landlord-approvals/{id}/listing|subletter`,
+    `/api/demo-values` with `ownership` and `samples`). No core change planned.
+  - `src/windows/Landlord/`: `LandlordWindow` (persona card, account panel, queue, units),
+    `AccountPanel` (verified: the badge and its evidence: document kind, file name, parcel, record
+    owner, date, the owner step of the `TrustChain` and the "Simulated check" caption; not verified:
+    the reason and next step and the **Verify ownership** form), `OwnershipForm` (document kind,
+    owner name as on the document, parcel ID, file upload, **Fill demo values** that fetches the
+    sample SVG for the next attempt and attaches it as a File, **Submit for verification**, the
+    check result with its badge, reason and next step), `Queue` + `QueueItem` (Listing: photos, facts,
+    dates, sublessor, lease on file and lease end, household, the sublessor's own text, the three-step
+    chain, "Approving confirms {name} is your current tenant."; Subletter for unit: first name,
+    school, badges, their dates and the sublet's with coverage, the six answers, match date, the
+    roommates who approved, the chain with the subletter's student step; **Approve**, a reason select
+    with every reject reason, **Reject**, a `Refusal` on a refusal; new items animate in), `Units`
+    (rows with status pill and deal; background units in a collapsed section).
+  - API: `api.landlordAccount/queue/units/submitOwnership/decideListing/decideSubletter` in
+    `src/api/client.ts`; an S7 API test that uploads the sample SVG through the endpoint and checks
+    that no GET (every route the windows read, the static client, the SPA fallback, traversal paths)
+    returns its bytes or names its stored file.
+  - Tests: vitest `tests/landlord.test.tsx`; Playwright `e2e/s7-landlord.spec.ts` (L1, L1b, L12, F2,
+    F3, F6, F8, F12, cross-window timing within 2 s), screenshots to `test-results/screens/S7/`.
