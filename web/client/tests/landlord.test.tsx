@@ -181,7 +181,7 @@ const SUBLETTER_ITEM = item({
 });
 
 describe("Verify ownership: Fill demo values order (F12)", () => {
-  it("RT_OWN_02 fills the deed first, then the management agreement after the deed failed", () => {
+  it("F12 Fill demo values fills the deed first, then the management agreement after the deed failed", () => {
     expect(nextAttempt([DEED, AGREEMENT], null)).toBe(DEED);
     expect(nextAttempt([DEED, AGREEMENT], doc({ kind: "deed", owner_name: DEED.owner_name, parcel_id: DEED.parcel_id, status: "fail" }))).toBe(AGREEMENT);
     expect(nextAttempt([DEED, AGREEMENT], doc({ kind: "management_agreement", owner_name: AGREEMENT.owner_name, parcel_id: AGREEMENT.parcel_id }))).toBe(AGREEMENT);
@@ -292,7 +292,7 @@ describe("OwnershipForm (F12)", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("RT_OWN_01 a refusal that records nothing (a blank field) shows here with its next step", async () => {
+  it("R-UX-01 a refusal that records nothing (a blank field) shows here with its next step", async () => {
     fakeApi({
       "/api/form-options": OPTIONS,
       "/api/demo-values": DEMO,
@@ -323,7 +323,7 @@ describe("Queue (L1, L12, F8)", () => {
     expect(within(card).getByText("Requested Tue, Dec 8, 9:00 AM · reminder Thu, Dec 10, 9:00 AM · expires Fri, Dec 11, 9:00 AM")).toBeInTheDocument();
     const options = within(within(card).getByLabelText("Reason to reject")).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["Pick a reason to reject", ...REASONS]);
-    expect(within(card).getByText("Synthetic")).toBeInTheDocument();
+    expect(within(card).getAllByText("Synthetic")).toHaveLength(2); // the listing and its sublessor (R-DATA-02)
   });
 
   it("L1 Approve and Reject send one decision each, with the reason picked", async () => {
@@ -363,7 +363,7 @@ describe("Queue (L1, L12, F8)", () => {
       "/api/landlord-approvals/8/subletter": {
         ok: false,
         message: "This subletter already has an active sublet.",
-        next_step: "Reject this request, or wait until the other deal ends.",
+        next_step: "Reject this request with a reason; their other sublet is already approved.",
         data: {},
       },
     });
@@ -371,7 +371,7 @@ describe("Queue (L1, L12, F8)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("This subletter already has an active sublet.")).toBeInTheDocument();
-    expect(within(alert).getByText("Reject this request, or wait until the other deal ends.")).toBeInTheDocument();
+    expect(within(alert).getByText("Reject this request with a reason; their other sublet is already approved.")).toBeInTheDocument();
     expect(screen.getByRole("article", { name: /^Subletter for unit: Leo/ })).toBeInTheDocument();
   });
 

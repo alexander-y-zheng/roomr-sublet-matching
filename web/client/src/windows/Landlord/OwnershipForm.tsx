@@ -6,6 +6,7 @@ import { Badge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { Refusal } from "../../design/Refusal";
 import { useToast } from "../../design/Toast";
+import { plural } from "../../format";
 import { Field, Segmented } from "../fields";
 
 export interface OwnershipDraft {
@@ -90,6 +91,7 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
 
   const attempts = (personaKey && demo.data?.ownership[personaKey]) || [];
   const attempt = nextAttempt(attempts, latest);
+  const attemptNo = attempt ? attempts.indexOf(attempt) + 1 : 0;
 
   const fill = async () => {
     if (!attempt || !demo.data) return;
@@ -118,7 +120,11 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
     if (draft.file) form.set("file", draft.file, draft.file.name);
     try {
       const result = await api.submitOwnership(userId, form);
-      if (result.ok) push({ title: result.message, tone: "sage", kind: "result" });
+      if (result.ok) {
+        // Short at 640 px: the account panel shows the full reason (S7 review round 1).
+        const moved = typeof result.data?.moved_listings === "number" ? result.data.moved_listings : 0;
+        push({ title: "Ownership verified.", body: moved > 0 ? `${plural(moved, "listing")} moved to your approval queue.` : undefined, tone: "sage", kind: "result" });
+      }
       // A check's own failure or pending review is recorded: the account panel shows it. Anything
       // else (a blank field, a bad file) recorded nothing, so it shows here.
       else if (!result.data || !("check" in result.data)) setRefusal(result);
@@ -150,11 +156,17 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
           <ShieldCheck aria-hidden="true" /> Verify ownership
         </h3>
         {attempt && (
-          <Button variant="secondary" size="sm" icon={<Sparkles />} busy={filling} onClick={() => void fill()}>
+          <Button variant="secondary" size="sm" icon={<Sparkles />} busy={filling} disabled={busy} onClick={() => void fill()}>
             Fill demo values
           </Button>
         )}
       </div>
+      {attempt && attempts.length > 1 && (
+        <p className="ownership-form__attempt">
+          Demo attempt {attemptNo} of {attempts.length}: the {attempt.kind === "management_agreement" ? "management agreement" : "deed"}
+          {attemptNo < attempts.length ? " (this one fails on purpose)" : ""}
+        </p>
+      )}
       <p className="landlord__muted">
         Upload your deed, or a management agreement signed by the record owner, and type the owner name and parcel ID exactly as
         they appear on it. We match them against city property records.

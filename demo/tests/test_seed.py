@@ -258,6 +258,7 @@ def _check_f8(b: scenarios.Build) -> None:
     assert not refused.ok and refused.message.startswith("This room is on hold")
     refused = services.landlord_decide_match(scenarios.landlord_approval_id(second), b.users["northline"], approve=True)
     assert not refused.ok and refused.message == "This subletter already has an active sublet."
+    assert refused.next_step == services.SUBLETTER_BUSY_LANDLORD[1]  # the landlord's own next step (S7)
     assert _one(Match, Match.id == second).status == MatchStatus.LANDLORD_PENDING
     assert not _all(Agreement, Agreement.match_id == second)
 

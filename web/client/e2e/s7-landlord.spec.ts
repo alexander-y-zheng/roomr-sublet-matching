@@ -245,8 +245,13 @@ test("F3 Leo's request waits with its reminder and expiry; +72 h on the clock ex
   await expect(item.getByText(/^Requested Tue, Dec 8, 9:00 AM · reminder Thu, Dec 10, 9:00 AM · expires Fri, Dec 11, 9:00 AM$/)).toBeVisible();
   await expect(unitRow(page, "Mission Hill").getByText(/^Deal: Leo · /)).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/f3-waiting-640.png`, fullPage: true });
-  // Nobody answers (demo_response none): the admin clock jumps 72 hours.
-  expect((await post(request, "/api/admin/clock/advance", { hours: 72 })).ok).toBe(true);
+  await expect(item.getByText("Reminder sent")).toHaveCount(0);
+  // Nobody answers (demo_response none). At +48 h the reminder goes out; at +72 h the request expires.
+  expect((await post(request, "/api/admin/clock/advance", { hours: 48 })).ok).toBe(true);
+  await expect(item.getByText("Reminder sent")).toBeVisible({ timeout: 2_000 });
+  await expect(item.getByText(/^Requested .* · reminder Thu, Dec 10, 9:00 AM \(sent\) · expires /)).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/f3-reminded-640.png`, fullPage: true });
+  expect((await post(request, "/api/admin/clock/advance", { hours: 24 })).ok).toBe(true);
   const at = Date.now();
   await expect(subletterItem(page, "Leo")).toHaveCount(0, { timeout: 2_000 });
   await expect(unitRow(page, "Mission Hill").getByText("Live", { exact: true })).toBeVisible({ timeout: 2_000 });
@@ -287,7 +292,7 @@ test("F8 Northline's approval of Leo for his second room is refused: he already 
   await item.getByRole("button", { name: "Approve" }).click();
   const refusal = item.getByRole("alert");
   await expect(refusal.getByText("This subletter already has an active sublet.")).toBeVisible();
-  await expect(refusal.locator(".refusal__next")).not.toBeEmpty();
+  await expect(refusal.getByText("Reject this request with a reason; their other sublet is already approved.")).toBeVisible();
   await expect(subletterItem(page, "Leo")).toBeVisible(); // nothing changed: still waiting
   await page.screenshot({ path: `${SHOTS}/f8-refused-640.png`, fullPage: true });
   await page.context().close();
@@ -308,6 +313,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
 
   // 1. The sample deed: fails with the mismatch reason.
   await panel.getByRole("button", { name: "Fill demo values" }).click();
+  await expect(panel.getByText("Demo attempt 1 of 2: the deed (this one fails on purpose)")).toBeVisible();
   await expect(panel.getByText("Attached:")).toContainText("deed_SAMPLE.svg");
   await expect(panel.getByLabel("Owner name (as on the document)")).toHaveValue("Beacon Row Realty");
   await expect(panel.getByLabel("Parcel ID")).toHaveValue("RP-02130-031");
@@ -323,6 +329,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
 
   // 2. The management agreement signed by the record owner: passes; the badge turns green and the
   // blocked listing moves to the queue.
+  await expect(panel.getByText("Demo attempt 2 of 2: the management agreement")).toBeVisible();
   await panel.getByRole("button", { name: "Fill demo values" }).click();
   await expect(panel.getByText("Attached:")).toContainText("management_agreement_SAMPLE.svg");
   await expect(panel.getByLabel("Owner name (as on the document)")).toHaveValue("Elmwood Court Holdings LLC");
@@ -330,7 +337,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
   await panel.getByRole("button", { name: "Submit for verification" }).click();
   await expect(panel.getByText("Ownership verified · management agreement + city record (simulated)")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Submit for verification" })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: /Chain of trust/ })).toHaveAccessibleName(/Owner verified \(deed \+ city record\): passed/);
+  await expect(panel.getByRole("button", { name: /Chain of trust/ })).toHaveAccessibleName(/Owner verified \(management agreement \+ city record\): passed/);
   const item = listingItem(page, "Jamaica Plain");
   await expect(item).toBeVisible();
   await expect(item.getByText("Approving confirms Hana is your current tenant.")).toBeVisible();

@@ -51,6 +51,7 @@ def owner_step(landlord: Landlord | None, document: OwnershipDocument | None) ->
             detail = f"{landlord.company}: deed matched to city property records."
         elif landlord.verified_via == OwnershipDocKind.MANAGEMENT_AGREEMENT.value:
             detail = f"{landlord.company}: management agreement signed by the record owner, matched to city records."
+            return TrustStep("owner", config.TRUST_OWNER_AGREEMENT_LABEL, PASS, detail)
         else:
             detail = f"{landlord.company}: account verified."
         return _step("owner", PASS, detail)

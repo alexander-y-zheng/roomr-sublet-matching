@@ -84,6 +84,7 @@ function ListingBody({ item }: { item: Item }) {
           Sublessor: <strong>{item.sublessor_name}</strong>
           {item.sublessor_school ? `, ${item.sublessor_school}` : ""}
         </p>
+        <SyntheticBadge />
         <StudentBadge verified={item.sublessor_verified} />
       </div>
       <p className="queue__line">
@@ -207,7 +208,7 @@ function QueueCard({ item, landlordUserId, reasons }: ItemProps) {
       {item.kind === "listing" && <PhotoGallery photos={l.photos} neighborhood={l.neighborhood} />}
       <div className="queue__body">
         <div className="queue__head">
-          <Badge tone={item.kind === "listing" ? "sky" : "amber"}>{kind}</Badge>
+          <Badge tone="sky">{kind}</Badge>
           {item.reminded && <Badge tone="amber" icon={<Clock3 />}>Reminder sent</Badge>}
         </div>
         <h3 className="queue__title">{title}</h3>

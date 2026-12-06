@@ -189,6 +189,8 @@ def test_RT_OWN_02_account_shows_the_evidence(world):
     assert account.verified and account.badge == "Ownership verified · management agreement + city record (simulated)"
     assert account.document.file_name == "management_agreement_SAMPLE.svg" and account.document.parcel_id == "RP-02130-031"
     assert account.verified_at == config.DEMO_START and account.trust.passed
+    # The owner step names the document that verified it (S7 review round 1), as the badge does.
+    assert account.trust.steps[0].label == config.TRUST_OWNER_AGREEMENT_LABEL
 
 
 # --- RT-OWN-03: staff review of a parcel the records don't hold -------------------------------

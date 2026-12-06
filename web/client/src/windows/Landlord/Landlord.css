@@ -178,6 +178,12 @@
   border-top: 1px solid var(--surface-2);
 }
 
+.ownership-form__attempt {
+  margin: -0.4rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--sky-ink);
+}
+
 .ownership-form input[type="file"] {
   min-height: 2.75rem;
   padding: 0.45rem 0.6rem;
@@ -234,10 +240,6 @@
   box-shadow: var(--shadow-card);
 }
 
-.queue__item--subletter {
-  border-top: 6px solid var(--amber);
-}
-
 .queue__item .gallery {
   max-height: min(24vh, 15rem);
 }
@@ -252,6 +254,10 @@
 
 .queue__body > * {
   max-width: 100%;
+}
+
+.queue__body > .refusal {
+  align-self: stretch;
 }
 
 .queue__head,

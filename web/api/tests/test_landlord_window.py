@@ -41,6 +41,7 @@ def test_S7_uploaded_document_is_never_retrievable_over_http(client, preset):
         if url is None:
             continue
         response = client.get(url)
+        assert response.status_code == 200, (url, response.text)  # a 404 would pass the scan trivially
         seen += 1
         assert stored.name not in response.text, url
         assert stored.stem not in response.text, url

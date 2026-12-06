@@ -101,6 +101,9 @@ TRUST_STEP_LABELS = {
     "tenant": "Tenant confirmed by owner",
     "student": "Student verified",
 }
+# An owner step passed on a property manager's management agreement says so (S7 review round 1: the
+# deed wording contradicted the account's own badge).
+TRUST_OWNER_AGREEMENT_LABEL = "Owner verified (management agreement + city record)"
 SIMULATED_TRUST_CAPTION = ("Simulated checks. In production: the owner's deed or management agreement matched "
                            "against city property records, the owner confirming the tenant, and a school-email "
                            "check. Here they run offline on fictional data.")
