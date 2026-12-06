@@ -528,6 +528,23 @@ def _(api, preset):
     assert "generate_training_data" in body["next_step"]
 
 
+# --- Photos (S11, R-IMG-01) -------------------------------------------------------------------
+
+
+@case("GET", "/api/photo-credits", "happy")
+def _(api, preset):
+    """The Photo credits page: every reviewed photo with its author, license and source page."""
+    body = get(api, "/api/photo-credits")
+    assert "illustrative" in body["note"] and len(body["photos"]) >= 40
+    assert all(p["author"] and p["license"] and p["source_url"].startswith("https://") for p in body["photos"])
+    assert api.get(body["photos"][0]["src"]).status_code == 200
+
+
+@case("GET", "/api/photo-credits", "refusal")
+def _(api, preset):
+    not_allowed(api, "/api/photo-credits")
+
+
 # --- Sublessor --------------------------------------------------------------------------------
 
 

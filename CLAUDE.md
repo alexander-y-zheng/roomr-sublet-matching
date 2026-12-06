@@ -362,7 +362,8 @@ enforces it.
 | R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". Around Boston rooms (R-AGG-01) are not Roomr listings: real posts shown as room facts, labeled "Unverified · not on Roomr" and "Real listing · room facts only". |
 | R-LOG-01 | Every state change writes an `event`. Dashboard metrics are computed only from events. |
 | R-UX-01 | Every failed check or refusal tells the user what happened and what they can do next. |
-| R-AGG-01 | A room the scrapers found elsewhere ("Around Boston", section 13.3) is shown only as an external, unverified listing: it never enters a swipe deck, never matches and never gets a chat, and it has no household or landlord on Roomr. It shows room facts only (R-DATA-01; "Original post on {source} (link hidden in the demo)"), runs the R-FLAG-01 price check (a failing room shows "Price far below area median: possible scam" and sorts last), and is ranked only on facts we have (dates, price, commute), labeled "Fit on dates, price and commute only", never "match %". |
+| R-AGG-01 | A room the scrapers found elsewhere ("Around Boston", section 13.3) is shown only as an external, unverified listing: it never enters a swipe deck, never matches and never gets a chat, and it has no household or landlord on Roomr. It shows room facts only (R-DATA-01; "Original post on {source} (link hidden in the demo)"), plus illustrative photos that are never the poster's own (R-IMG-01), runs the R-FLAG-01 price check (a failing room shows "Price far below area median: possible scam" and sorts last), and is ranked only on facts we have (dates, price, commute), labeled "Fit on dates, price and commute only", never "match %". |
+| R-IMG-01 | Room cards in the React client show illustrative, openly licensed photos (web/CLAUDE.md 3.4), never the listing's own: each photo carries the always-visible label and alt text "Illustrative photo · not this room" ("Illustrative photo of {neighborhood}" on a neighborhood photo). Licenses CC0, Public Domain Mark, CC BY or CC BY-SA only; author, license and source page on the **Photo credits** page. No people, faces or photos of people, no readable numbers, signs, plates, logos or watermarks. No title giving a street address or naming a street where a scraped post sits; file names are content hashes. Fetched once at build time (`web/scripts/fetch_photos.py`), every shipped file opened and reviewed, committed with `web/api/static/photos/manifest.json`; only reviewed entries are served, nothing is fetched at runtime. Assigned by SHA-256 of the listing id (or Around Boston key), so a room looks the same in every view. People never get photos (initials art). The Streamlit backup keeps its placeholder block (section 14.6). |
 
 ## 10. Simulated checks (`core/verification.py`)
 
@@ -892,6 +893,9 @@ readable from the back of a room (big match %, short reasons, big buttons). Cons
 "Synthetic" (or "Synthetic · real room facts" on a listing with `source="scraped"`),
 "Simulated check", "Verified", status colors (green pass, amber pending or
 warning, red fail). No photos: use a neutral placeholder block with the neighborhood name.
+(The React client overrides this for room cards: illustrative, openly licensed photos, always
+labeled "Illustrative photo · not this room", rule R-IMG-01 and web/CLAUDE.md 3.4. The Streamlit
+backup keeps the placeholder, and people never get photos in either.)
 
 ## 15. Demo data and scenarios
 
@@ -1064,6 +1068,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_AGG_03_invite_idempotent` | one `external_invite_sent` per (subletter, room); refusals with a next step; the dashboard counts it |
 | `test_S3_default_live_audience_sees_rooms_elsewhere` | the default LIVE audience sees at least 5 rooms in Around Boston |
 | `test_S3_market_coverage_matches_the_snapshot` | 983 rows; Craigslist, 6 portals and the Internet Archive live; planned sources with no listings |
+| `test_RT_IMG_01_*` (`web/api/tests/test_photos.py`) | the reviewed photo set (R-IMG-01): allowed licenses, credits, files matching their SHA-256, at least 20 / 8 / 12 photos, about 8 MB at most; only manifest files served (traversal is a 404); assignment stable across processes and the same in every view; every photo labeled "Illustrative"; no address or snapshot street in a title; content-hash file names; adaptations stated on the credits page; the empty-manifest fallback |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
 | `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
 | `test_scenarios_load` | every preset in section 15.4 (F12 included) loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
@@ -1446,4 +1451,11 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   `origin` and `source_hosts`. Identical Craigslist reposts are merged; a post without a start date
   never passes the date filter. The Streamlit backup is unchanged. Spec sheet: B5 (R-AGG-01), B2
   (the scraped sources as a supply story), B8 and Part C (L5b).
+- Decided 2026-12-06 (React refactor S11, unattended; `web/CLAUDE.md` 3.4 and section 14): rule
+  R-IMG-01 (illustrative, openly licensed room photos in the React client; section 14.6's "no
+  photos" still holds for the Streamlit backup). 40 photos shipped (20 bedrooms, 8 common spaces,
+  12 neighborhoods, 3.8 MB) after reviewing about 515 candidates; file names carry no title text,
+  and no photo title gives an address or names a street where a scraped post sits. Spec sheet: B4b or B8
+  may add a line ("room cards show illustrative photos, labeled as such, with credits"); B5 may add
+  R-IMG-01.
 - A move-out dispute path to staff is out of scope unless time allows.

@@ -9,9 +9,9 @@ Status: TODO, IN_PROGRESS, DONE, BLOCKED, SKIPPED. Spec: `web/CLAUDE.md` section
 | S1 | 1 | API layer and live sync | DONE | web/s1-api | #13 | 5 | |
 | S2 | 1 | Trust chain backend | DONE | web/s2-trust | #14 | 2 | |
 | S3 | 1 | Aggregation backend | DONE | web/s3-aggregation | #15 | 1 | pool has 3 Craigslist repost pairs (same room twice in decks); pool not regenerated |
-| S11 | 1 | Illustrative photos | TODO | | | | runs before S4 (table order) |
-| S4 | 1 | Client foundation | TODO | | | | S1: build on src/api/live.ts + useLiveSync (one stream per browser); read private fields for the acting persona only; S3: footer must not call Around Boston rooms synthetic (real room facts) |
-| S5 | 1 | Subletter window | TODO | | | | S1: POST /api/top-pick when a deck says top_pick_is_new (S6 too); S3: Around Boston = GET /api/subletters/{id}/around-boston (deck end + F10 use its deck_end_text), invite = POST .../external-invites {external_key} |
+| S11 | 1 | Illustrative photos | DONE | web/s11-photos | #16 | 5 | 40 photos at the floor (20/8/12); no Brighton or Mission Hill neighborhood photo yet |
+| S4 | 1 | Client foundation | TODO | | | | S11: PhotoGallery/RoomArt read photos[].{src,kind,label,credit_id}, footer Photo credits page = GET /api/photo-credits (photos may be []); S1: build on src/api/live.ts + useLiveSync (one stream per browser); read private fields for the acting persona only; S3: footer must not call Around Boston rooms synthetic (real room facts) |
+| S5 | 1 | Subletter window | TODO | | | | S11: PhotoGallery opens on card.photos[card.photo_start], and on the next photo when that is the photo the card just swiped opened on; S1: POST /api/top-pick when a deck says top_pick_is_new (S6 too); S3: Around Boston = GET /api/subletters/{id}/around-boston (deck end + F10 use its deck_end_text), invite = POST .../external-invites {external_key} |
 | S6 | 1 | Sublessor window | TODO | | | | S2: listing form must send lease_end + lease_file_name (Fill demo values: lease_SAMPLE.svg); status card shows listing.trust |
 | S7 | 1 | Landlord window | TODO | | | | S2: Verify ownership = multipart POST /api/landlords/{id}/ownership; Fill demo values fetches demo-values.samples (/samples/*.svg) in ownership.beacon_row order; queue items: tenant_confirmation, subletter_trust |
 | S8 | 1 | Admin window | TODO | | | | S2: staff item decided_by=approve_reject -> POST approve-ownership / reject-ownership; S3: Market coverage card = GET /api/market/coverage (label on_roomr as scraped rooms now on Roomr), dashboard.market row |
