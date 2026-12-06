@@ -1272,3 +1272,30 @@ reads this after the run.
   account the owner step, room cards owner + tenant, subletter cards the student step. Pool rooms
   that start live, on hold or filled have the tenant confirmed at the demo start; their lease ends
   on the first Aug 31 on or after the sublet's end (Boston leases mostly run Sep 1 to Aug 31).
+- 2026-12-06 · S3 · The snapshot loader also reads `origin` and `source_hosts` (where a row was
+  found; no identifying content), so market coverage can count rows per source. Around Boston
+  rooms are usable active rows with a monthly price for what is offered (root 13.1's price-basis
+  rule: a private room priced for the whole unit, or a unit priced per bedroom, has no rent for
+  what is offered), minus the pool's rooms by the pool file's `source_listing_id`; a merged entry
+  with any pool row counts as on Roomr.
+- 2026-12-06 · S3 · Deduplication: `possible_duplicate_of` links (none in this snapshot) and
+  identical Craigslist reposts (same place to about 10 m, price, room type, dates, size and facts:
+  6 merges) become one entry; portal rows are never merged on facts, since two identical rooms in
+  one building are two rooms. Three of the reposts are pairs inside the Roomr pool (both rows are
+  pool rooms); the pool is unchanged (no regeneration, section 1), so coverage counts 197 rooms on
+  Roomr for 200 pool rows.
+- 2026-12-06 · S3 · A post with no start date (64 of 222 Around Boston rooms) has no fit and never
+  passes the date filter (R-ML-02: never guessed); an open-ended room covers through the end of the
+  request. The fit percentage rounds half up like the match %, and the partial-overlap warning uses
+  the Roomr card's wording.
+- 2026-12-06 · S3 · Around Boston rooms are real posts shown as room facts, not synthetic: they
+  carry "Unverified · not on Roomr" and "Real listing · room facts only", never the "Synthetic"
+  badge. S4's footer should say Roomr's users and listings are synthetic and Around Boston shows
+  real room facts. The API sends no ZIP or coordinates for them (S1's rule for every response).
+- 2026-12-06 · S3 · Routes also read through `core/aggregation.py` (pure reads, like matching's
+  deck reads). The market routes answer 404 with the next step when the snapshot or pool is
+  missing; the server warms the entries at startup (about 1 s).
+- 2026-12-06 · S3 · **Ask them to join Roomr** needs a verified subletter (as swiping does,
+  R-TRUST-02). A repeat is ok with `data.already_sent: true` and logs nothing; the event's ref is the
+  subletter's user row and its payload carries the entry key, sources, neighborhood and rent only.
+  The dashboard gains a `market` row ("Invites sent to posters outside Roomr").
