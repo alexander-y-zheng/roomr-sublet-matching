@@ -309,7 +309,7 @@ section 11. Each entry is written by the unattended session that built the secti
     `POST /api/subletters/{user_id}/external-invites`, `GET /api/market/coverage`; `schemas.py`
     (five new response models in `MIRRORS`, `ExternalInviteIn`, `DashboardOut.market`); `server.py`
     (router, entries warmed at startup); `web/client/src/api/types.gen.ts` regenerated.
-  - Tests: `demo/tests/test_aggregation.py` (new, 11 tests), `web/api/tests/test_market.py` (new,
+  - Tests: `demo/tests/test_aggregation.py` (new, 10 tests), `web/api/tests/test_market.py` (new,
     2 tests), six route cases in `web/api/tests/test_routes.py` and a dashboard assertion.
   - Docs: root `CLAUDE.md` (section 3 and R-DATA-02 carve-out for Around Boston rooms, R-AGG-01,
     section 13.3, L5b, section 17 tests, layout, snapshot columns, section 22),
