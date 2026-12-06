@@ -286,8 +286,8 @@ possible answer still has rooms to show:
 | Table | Key columns |
 |---|---|
 | `user` | id, role (`sublessor`/`subletter`/`landlord`/`staff`), display_name (first name only), email, school, verification_status, verify_tries, synthetic, is_audience, persona_key |
-| `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`) |
-| `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, listing_text (nullable, sublessor-written, display-only, scanned by R-FLAG-01), status, flag_reasons (JSON), price_reference (JSON), synthetic |
+| `landlord` | id, user_id, company (fictional), account_verified, demo_response (`approve`/`reject`/`none`), verified_via (nullable: `deed`/`management_agreement`, R-TRUST-04), verified_at |
+| `listing` | id, sublessor_id, landlord_id, pool_id (row in the shared pool), source (`scraped`/`synthetic`), source_listing_id (nullable, from scrape), dates_adjusted, neighborhood_filled, neighborhood, zip, lat, lon, room_type, beds, baths, rent, start_date, end_date, furnished, laundry_in_unit, private_bath, step_free, elevator, generated_description, listing_text (nullable, sublessor-written, display-only, scanned by R-FLAG-01), status, flag_reasons (JSON), price_reference (JSON), synthetic, lease_on_file, lease_end (CHECK end_date <= lease_end), tenant_confirmed_at (R-TRUST-05) |
 | `household` | listing_id, roommate_names (JSON, fictional first names), bedtime, cleanliness, guests, noise, smoking_ok, pets_ok |
 | `request` | id, subletter_id, start_date, end_date, budget, work_area, needs_furnished, wants_private_bath, needs_step_free, free_text, active, waitlisted (F10; carried to a widened request; step 7 decision 2) |
 | `profile_answer` | id, user_id, question, answer |
@@ -297,7 +297,8 @@ possible answer still has rooms to show:
 | `agreement` | match_id, rent, deposit, fee, start_date, end_date, address (fictional, generated when the agreement is created; shown only on the signed agreement, R-PRIV-01), landlord_approval_id, signed_by_sublessor_at, signed_by_subletter_at |
 | `payment` | id, match_id, kind (`first_month`/`deposit`/`fee`), amount, status |
 | `message` | id, match_id, sender_id, text, flagged, flag_reason, created_at |
-| `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`; a `note_flag` refers to a swipe whose like note was flagged), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`) |
+| `staff_item` | id, kind (`listing_flag`/`message_flag`/`note_flag`/`ownership_review`; a `note_flag` refers to a swipe whose like note was flagged, an `ownership_review` to an `ownership_document` whose parcel the records don't hold), ref_id, reasons, status (`open`/`cleared`/`fraud_confirmed`; an ownership review `approved`/`rejected`) |
+| `ownership_document` | id, landlord_id, kind (`deed`/`management_agreement`), file_name, stored_path (nullable; the stored upload's name, never served), owner_name, parcel_id, uploaded_at, status (`pass`/`fail`/`pending`), reason, next_step (R-TRUST-04) |
 | `outcome` | id, match_id, worked_out (bool), answered_by |
 | `event` | id, at (demo clock), actor_id, kind, ref_table, ref_id, payload (JSON) |
 | `setting` | key, value: `demo_now`, `model_mode` (`hybrid`/`content`/`rules`), `force_fail_student_check`, `scenario`, `suggested_persona_<role>` (a user id, `signup:<persona>` for a cast member not signed up yet, or `new_audience`; step 6 decision 3), `audience_user_id`, `contrast_a_listing`, `contrast_b_listing`, `reset_generation` (new on every reset; a cache key, no event) |
@@ -307,6 +308,11 @@ A due-time event (the 48 h reminder, the 72 h expiry) is stamped with its due ti
 time the clock jump found it, so one +72 h jump logs the reminder at +48 h (`log_event(at=...)`,
 step 5 decision 3).
 Timestamps are naive datetimes in Boston local time (the demo runs in one place).
+
+Added in S2 of the React refactor (2026-12-06, `web/CLAUDE.md` 3.1-3.2): the `ownership_document`
+table, `landlord.verified_via` and `verified_at`, `listing.lease_on_file`, `lease_end` and
+`tenant_confirmed_at`, and the staff item kind `ownership_review` with the statuses `approved` and
+`rejected`. The schema fingerprint changed, so `reset_db` rebuilds an older file.
 
 Schema decision E (2026-12-02): `agreement.address` and `swipe.synthetic` were added (R-PRIV-01,
 R-DATA-02), `payment`, `outcome` and `profile_answer` got their own `id`, and `user.role` includes
@@ -327,9 +333,11 @@ enforces it.
 
 | ID | Rule |
 |---|---|
-| R-TRUST-01 | A listing goes live only after a **verified** landlord account approves it. Unverified landlord means status `blocked` with a reason. |
+| R-TRUST-01 | A listing goes live only after a **verified** landlord account approves it. Unverified landlord means status `blocked` with a reason. "Verified" rests on R-TRUST-04. |
 | R-TRUST-02 | Both students pass the simulated school-email check before they can list, swipe or like. 3 failed tries locks the account. |
 | R-TRUST-03 | The landlord approves the **specific subletter** before the agreement can be signed. Reminder at `LANDLORD_REMINDER_HOURS = 48`, expiry at `LANDLORD_TIMEOUT_HOURS = 72`: the match is cancelled (`landlord_timeout`) and the listing returns to `live`. The same timings apply to listing approval (expiry sets `landlord_no_response`). |
+| R-TRUST-04 | A landlord account is verified only after the simulated two-part ownership check passes: a document on file (a deed, or a management agreement signed by the record owner of a company-owned parcel) and the owner name and parcel ID typed from it matching a row of `demo/assets/property_records.csv` (fictional stand-in for city assessing and registry records). Nothing is parsed or sent online. A parcel the records don't hold goes to staff review (`ownership_review`: **Approve** / **Reject**). A pass, or a staff approval, verifies the account and sends its `blocked` listings to the landlord's queue. Uploads (PDF, PNG, JPEG or SVG, at most 5 MB) are stored only to say "Document on file" and are never served back; a scenario load deletes them. |
+| R-TRUST-05 | A sublessor must be the current tenant: a listing needs a lease on file (simulated) and a lease end, and its sublet may not end after the lease ("Your sublet can't run past your lease (ends {date})."). The landlord's listing approval confirms the tenant (`tenant_confirmed_at`); "Not a current tenant of this unit" is a reject reason. Pool rooms and live cast rooms start with the lease on file and the tenant confirmed (no event). |
 | R-ROOM-01 | All remaining roommates approve the subletter before the request goes to the landlord. Any rejection cancels the match (`roommate_rejected`). |
 | R-PAY-01 | Deposits and rent are paid only on the platform. Text asking for off-platform payment is flagged (section 13.2). |
 | R-FLAG-01 | A listing priced under 60% of the neighborhood median, or any listing text, like note or chat message asking for off-platform payment, is flagged and goes to staff review. A flagged listing is hidden from every deck until staff clear it (section 13.2). Every room in the demo passes the price check, seeded pool rooms included (Part 0 A, 2026-12-03, section 12.2). |
@@ -356,6 +364,7 @@ and Demo Control switches, never random.
 |---|---|---|
 | `check_student_email(email)` | ends with `.edu` and `force_fail_student_check` is off | otherwise. Increments `verify_tries`; locks at 3 |
 | `check_landlord_account(landlord)` | `account_verified` is True | False -> listing `blocked` |
+| `check_landlord_ownership(kind, owner_name, parcel_id, file_name, records)` (R-TRUST-04) | a deed naming the parcel's record owner, or a management agreement naming the record owner of an `llc` parcel (names compared case- and punctuation-insensitively, ignoring "LLC"/"Inc") | no document: "Attach your deed or a management agreement."; a name mismatch: "The document names {doc_owner}, but city records list {record_owner} as the owner of parcel {id}."; a parcel not in the records is `pending` (staff review). Every result shows the "Simulated check" badge and caption |
 | `landlord_decision(landlord)` | `demo_response` is `approve` (the landlord window can still click either button) | `reject` -> rejected with reason; `none` -> stays pending until timeout |
 
 Non-school demo emails use the reserved domain `example.com`.
@@ -849,9 +858,11 @@ warning, red fail). No photos: use a neutral placeholder block with the neighbor
 | Alex | subletter | alex@example.com (fails the student check) |
 | Riley | sublessor | riley.demo@suffolk.edu; the planted scam: Back Bay studio at $650 with "Zelle the deposit to hold it" |
 | Chris | sublessor | chris.demo@bc.edu; listing under an unverified landlord |
-| Northline Properties | landlord | verified; manages Maya's unit and the four opener listings |
-| Harbor Gate Rentals | landlord | verified; manages the background units and Riley's two listings |
-| Quick Keys Management | landlord | **not** verified; manages Chris's unit |
+| Northline Properties | landlord | verified by its deed (record owner Northline Properties LLC, parcel RP-02120-014); manages Maya's unit and the four opener listings |
+| Harbor Gate Rentals | landlord | verified by a management agreement signed by the record owner, Harbor Gate Holdings LLC (RP-02116-003); manages the background units and Riley's two listings |
+| Quick Keys Management | landlord | **not** verified: its seeded deed names Quick Keys Holdings LLC, but the records list Larkmoor Realty Trust LLC for RP-02134-022; manages Chris's unit |
+| Beacon Row Realty | landlord | **not** verified, no document yet (F12); manages Hana's Jamaica Plain unit (RP-02130-031, record owner Elmwood Court Holdings LLC) |
+| Hana | sublessor | hana.demo@northeastern.edu; private room in Jamaica Plain, $1,200, 2027-01-02 to 2027-06-30, under Beacon Row (F12) |
 
 Every fact lives in `seed/cast.py`, with the **Fill demo values** data for the forms. Facts this
 table doesn't state (step 6 decision 4, 2026-12-03): Maya's room is furnished, without in-unit
@@ -860,6 +871,10 @@ Jun 26, $1,250, bedtime before 11, average tidiness, guests sometimes, some nois
 use the spring dates and default answers; Riley's second listing is a Fenway room at $1,150; Chris's
 is an Allston room at $1,100; Noor's Brighton room at $1,200 (Northline) is Leo's second match in
 F8; Elena's West Medford room at $700 is the F10 **Add listing** room; the staff persona is Pat.
+Every cast listing carries the sample lease (`lease_SAMPLE.svg`) and a lease end on the first Aug 31
+on or after its sublet's end (R-TRUST-05). F12's **Fill demo values** are two attempts: Beacon
+Row's old deed naming itself (fails), then the management agreement signed by Elmwood Court
+Holdings LLC (passes); the samples are in `web/client/public/samples/`.
 Cast listings take their coordinates from their ZIP. Every cast listing passes the price check
 except Riley's studio, which fails it for both reasons (74% under the median, and "Zelle").
 
@@ -889,6 +904,8 @@ note). All four pass the price check.
 (`SCENARIO_LOAD_MAX_SECONDS`, from a warm process). Every preset step goes through
 `core/services.py` (so it writes its events) at `2026-12-08 09:00`; the clock never moves during a
 load. Loads are deterministic: the same ids and rows every time (only `reset_generation` differs).
+Every load verifies the cast landlords by submitting their ownership documents through services
+(R-TRUST-04): Northline and Harbor Gate pass, Quick Keys fails, Beacon Row has none.
 Each preset holds only the cast its section 16 line needs, plus the landlords and staff; the
 openers appear only in `LIVE` and `LIVE_BACKUP` (step 6 decision 5). `LIVE_BACKUP`'s Quinn has the
 default answers in a cell of the default grid (spring, $1,300, Kendall Square) and swipes the top
@@ -911,6 +928,7 @@ card 8 times (like, like, pass, like, pass, like, like, pass).
 | `F9_ONE_SIDED` | Jordan has liked Maya's room | Maya / Jordan / — |
 | `F10_NO_MATCHES` | Taylor signed up with the $700 Back Bay request | — / Taylor / — |
 | `F11_MODEL_OFF` | Same as `MAIN` after Leo's request, deck populated | Maya / Leo / — |
+| `F12_LANDLORD_OWNERSHIP` | Beacon Row Realty unverified with no document; Hana's listing `blocked` under it; Leo signed up | Hana / Leo / Beacon Row |
 
 ## 16. Acceptance checklist (the demo script)
 
@@ -939,12 +957,13 @@ The build is done when every item below works, run through the four windows with
 - [ ] F3: +72 h -> reminder event at 48 h, then cancelled at 72 h; Maya is notified; Leo sees "This room is available again".
 - [ ] F4: Riley's listing shows both flag reasons in the staff queue and is in no deck; **Confirm fraud** removes it.
 - [ ] F5: Riley sends "Zelle me the deposit to hold it" -> Leo's window shows the warning banner; staff item opened.
-- [ ] F6: Chris's listing shows "Can't go live: landlord account not verified".
+- [ ] F6: Chris's listing shows "Can't go live: landlord account not verified"; Quick Keys' account shows why (its deed names another owner than the records).
 - [ ] F7: a roommate rejects -> match cancelled; Leo is back in his deck; Maya's room is live for others.
 - [ ] F8: Jordan's proposal is refused ("This room is on hold"); Northline's approval of Leo for his second room is refused ("This subletter already has an active sublet"). (Step 6 decision 1: no service path reaches a second signing, so the signing guard, "You already have an active sublet", is covered by `test_RT_HOLD_01_double_booking` only.)
 - [ ] F9: Maya passes on Jordan -> no match, no chat, Jordan sees nothing.
 - [ ] F10: Taylor sees "No rooms match yet" with options; **Join waitlist**; admin **Add listing** -> Taylor gets an alert.
 - [ ] F11: ranking mode switched to rules -> the deck re-ranks with the "rules (model unavailable)" label and still works.
+- [ ] F12: Beacon Row's sample deed fails with the mismatch reason; the sample management agreement passes, the badge turns green and Hana's blocked listing moves to the queue; **Approve** puts it live, in Leo's deck. (React landlord window; the Streamlit backup only loads F12.)
 
 ### 16.3 Coverage guarantee (why the live demo can't dead-end)
 For every combination of `CO_OP_PERIODS` x budget steps x work areas (with the default habit answers
@@ -978,6 +997,11 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_TRUST_03_landlord_reject` | rejected listing is in no deck |
 | `test_RT_TRUST_04_timeout` | reminder at 48 h, cancel and reopen at 72 h |
 | `test_RT_ROOM_01_roommate_reject` | match cancelled, listing live |
+| `test_RT_OWN_01_ownership_check` | every row of the ownership check table (R-TRUST-04), the upload rules, a document row and event per outcome |
+| `test_RT_OWN_02_ownership_unblocks` | a pass verifies the account and moves its blocked listings to `pending_landlord`; the account shows its evidence |
+| `test_RT_OWN_03_staff_review` | an unknown parcel opens an `ownership_review`; **Approve** verifies like a pass, **Reject** fails the document |
+| `test_RT_TEN_01_lease_end` | a sublet past the lease end, or without a lease, is refused with the next step |
+| `test_RT_TEN_02_tenant_confirmed_on_approval` | the landlord's approval sets `tenant_confirmed_at`; the trust chain shows it |
 | `test_TC_PRICE_01_price_reference` | the reference shows the median and listing count; it is advice only (the saved rent is the one entered, checked at step 5) |
 | `test_RT_FRAUD_01_low_price` | price under 60% of median is flagged |
 | `test_RT_FRAUD_02_off_platform` | patterns flagged in listing text, notes and messages |
@@ -989,7 +1013,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
 | `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
-| `test_scenarios_load` | every preset in section 15.4 loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
+| `test_scenarios_load` | every preset in section 15.4 (F12 included) loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
 | `test_M1_main_end_to_end` | `MAIN` through services to `completed`, with the dashboard's events present |
 | `test_checklist` | every section 16 line (L1-L14, M1, F1-F11) through the windows in AppTest, two passes in one session over one database, each item loading its preset (step 9 checkpoint) |
 
@@ -1357,4 +1381,10 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   at a time (`services.load_scenario` refuses a second load while one runs: "A scenario is loading
   right now."), and a cast persona signs up once (`services.sign_up` refuses a second sign-up with the
   same persona key). Both also apply to the Streamlit backup. Below the spec sheet's level of detail.
+- Decided 2026-12-06 (React refactor S2, unattended; `web/CLAUDE.md` 3.1-3.2 and section 14):
+  rules R-TRUST-04 (ownership verification against the fictional property records) and
+  R-TRUST-05 (lease on file, sublet within the lease, tenant confirmed by the landlord's approval)
+  added; preset F12; schema additions in section 8; the Streamlit listing form gained "Your lease
+  ends" and "Lease on file" and its staff queue Approve / Reject for ownership reviews. Spec sheet:
+  B5 (R-TRUST-04, R-TRUST-05), B2 (property records as a fictional stand-in), B8 and Part C (F12).
 - A move-out dispute path to staff is out of scope unless time allows.
