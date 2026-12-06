@@ -210,6 +210,16 @@ def test_S1_tracker_reports_a_whole_load_as_one_reset_and_bounds_events():
     assert change["reset"] is False and [e["id"] for e in change["events"]] == [42, 43]
 
 
+def test_S1_tracker_reports_events_on_a_fresh_database_without_a_scenario():
+    """Review round 2: no scenario yet but no load either (a fresh file): events are news."""
+    from live import Tracker
+
+    t = Tracker()
+    t.next(("g0", None, 1), lambda after, up_to: [])
+    change = t.next(("g0", None, 3), lambda after, up_to: [_brief(2), _brief(3)])
+    assert change["reset"] is False and [e["id"] for e in change["events"]] == [2, 3]
+
+
 def test_S1_events_after_stops_at_the_reported_id(preset):
     from core import queries
 

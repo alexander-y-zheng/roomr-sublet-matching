@@ -5,7 +5,7 @@ sections 4.2 and 6.1)."""
 import dataclasses
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.encoders import jsonable_encoder
 
 from core import config, db, matching, queries, services
@@ -135,7 +135,11 @@ def matches(user_id: PathId) -> list[MatchOut]:
 
 @router.post("/signup", response_model=ResultOut)
 def sign_up(body: SignUpIn) -> ResultOut:
-    """A cast member signs up (unverified until the school-email check, R-TRUST-02)."""
+    """A cast member signs up (unverified until the school-email check, R-TRUST-02). The persona
+    key, if any, must be one this window can sign up (its **Fill demo values** cast); a second
+    sign-up of the same persona is refused by the service."""
+    if body.persona_key is not None and body.persona_key not in SIGNUPS[Role(body.role)]:
+        raise HTTPException(status_code=422, detail=f"No {body.role} sign-up for persona {body.persona_key!r}.")
     return result(services.sign_up(body.role, body.display_name, body.email, persona_key=body.persona_key))
 
 

@@ -3,7 +3,8 @@
 Each route below registers two cases. `test_S1_every_route_has_both_cases` fails when a route is
 added to the app without them. A business refusal is HTTP 200 with `ok: false`, a message and a
 next step (R-UX-01); an id that names nothing is a 404 and a malformed request a 422, both with the
-same shape (section 4.1). Routes that take no input refuse other methods with a 405 of that shape.
+same shape (section 4.1). A GET that takes no input has no way to refuse: its "refusal" case only
+checks that the wrong method gets a 405 of the refusal shape (the error contract, not the handler).
 Each case starts from a fresh copy of the preset it names (`preset`), so the cases are independent.
 """
 
@@ -224,6 +225,12 @@ def _(api, preset):
     refused(api.post("/api/signup", json={"role": "subletter", "display_name": "Leo Smith", "email": "x@bu.edu"}),
             "first name")
     error(api.post("/api/signup", json={"role": "landlord", "display_name": "Lee", "email": "x@bu.edu"}), 422)
+    # Review round 2: a cast member signs up once, and only from their own window.
+    leo = {"role": "subletter", "display_name": "Leo", "email": cast.LEO.email, "persona_key": "leo"}
+    ok(api.post("/api/signup", json=leo))
+    refused(api.post("/api/signup", json=leo), "Leo has already signed up.")
+    assert [o["label"] for o in get(api, "/api/personas/subletter")["options"]].count("Leo · Drexel University") == 1
+    error(api.post("/api/signup", json={**leo, "role": "sublessor", "persona_key": "northline"}), 422)
 
 
 @case("POST", "/api/users/{user_id}/verify", "happy")
@@ -318,6 +325,19 @@ def _(api, preset):
 def _(api, preset):
     preset("AFTER_MATCH")
     error(api.get(f"/api/subletters/{uid('maya')}/request"), 404)  # Maya is a sublessor
+
+
+@case("GET", "/api/subletters/{user_id}/answers", "happy")
+def _(api, preset):
+    """Review round 2: the saved answers, even without an active request (the form starts there)."""
+    preset("AFTER_MATCH")
+    assert get(api, f"/api/subletters/{uid('leo')}/answers") == cast.LEO.answers
+
+
+@case("GET", "/api/subletters/{user_id}/answers", "refusal")
+def _(api, preset):
+    preset("AFTER_MATCH")
+    error(api.get(f"/api/subletters/{uid('maya')}/answers"), 404)
 
 
 @case("POST", "/api/subletters/{user_id}/answers", "happy")

@@ -156,7 +156,9 @@ export interface paths {
         put?: never;
         /**
          * Sign Up
-         * @description A cast member signs up (unverified until the school-email check, R-TRUST-02).
+         * @description A cast member signs up (unverified until the school-email check, R-TRUST-02). The persona
+         *     key, if any, must be one this window can sign up (its **Fill demo values** cast); a second
+         *     sign-up of the same persona is refused by the service.
          */
         post: operations["sign_up_api_signup_post"];
         delete?: never;
@@ -301,7 +303,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Answers
+         * @description The six saved answers, request or not (the request form starts from them).
+         */
+        get: operations["answers_api_subletters__user_id__answers_get"];
         put?: never;
         /**
          * Save Answers
@@ -3066,6 +3072,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answers_api_subletters__user_id__answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -132,6 +132,10 @@ def _sign_up(s: Session, role: Role | str, display_name: str, email: str, *, sch
     problem = _first_name_problem(display_name)
     if problem:
         return _refuse(s, "sign_up", problem, "Type just the first name.")
+    if persona_key and s.exec(select(User.id).where(User.persona_key == persona_key)).first() is not None:
+        # A cast member signs up once (a double click on Sign up, or a second window).
+        return _refuse(s, "sign_up", f"{display_name.strip()} has already signed up.",
+                       "Pick them under Acting as.", persona_key=persona_key)
     user = User(role=role.value, display_name=display_name.strip(), email=(email or "").strip(),
                 school=school or _school_for(email), synthetic=True, is_audience=is_audience,
                 persona_key=persona_key)

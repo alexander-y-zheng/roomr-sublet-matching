@@ -41,15 +41,16 @@ def _change(signature: tuple, events: list[queries.EventBrief], *, reset: bool, 
 class Tracker:
     """Turns successive signatures into `change` messages (no I/O; `events_after` is passed in).
 
-    A scenario load is many commits: the erase (new generation, no scenario), every preset step,
-    then the scenario name last (root step 8). Polls land in the middle of it, so every change from
-    the new generation until the scenario is recorded is a `reset` with no events, the one that
-    records it included: a preset's setup events are the starting state, never toasts in a window
-    (whose persona ids the load reused)."""
+    A scenario load is many commits: the erase (a new generation, no scenario), every preset step,
+    then the scenario name last (root step 8). Polls land in the middle of it, so from the first
+    change with a new generation until the scenario is recorded, the recording one included, every
+    change is a `reset` with no events: a preset's setup is the starting state, never news to toast
+    in a window (whose persona ids the load reused). A database that has no scenario yet but never
+    changed generation (a fresh file) reports its events normally."""
 
     def __init__(self) -> None:
         self.signature: tuple | None = None
-        self.settled_generation: str | None = None  # the generation of the last signature with a scenario
+        self.loading = False  # a new generation whose scenario isn't recorded yet
 
     def next(self, signature: tuple, events_after: Callable[[int | None, int | None], list[queries.EventBrief]],
              ) -> dict[str, Any] | None:
@@ -58,11 +59,13 @@ class Tracker:
             return None
         generation, scenario, event_id = signature
         first = self.signature is None
-        reset = not first and (generation != self.settled_generation or scenario is None)
+        if not first and generation != self.signature[0]:
+            self.loading = True
+        reset = self.loading
         events = [] if first or reset else events_after(self.signature[2], event_id)
         self.signature = signature
         if scenario is not None:
-            self.settled_generation = generation
+            self.loading = False
         return _change(signature, events, reset=reset, initial=False)
 
 

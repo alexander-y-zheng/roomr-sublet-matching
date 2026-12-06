@@ -127,7 +127,7 @@ def test_S1_routes_never_touch_the_database_directly():
                         r"\bfrom core\.models import .*\b(User|Listing|Match|Event)\b")
     for path in ROUTE_FILES:
         text = path.read_text(encoding="utf-8")
-        found = [line for line in text.splitlines() if banned.search(line) and "db.session_scope() as s" not in line]
-        if path.name == "server.py":  # startup's model preload reads the CF counts once
-            found = [line for line in found if "matching.get_cf_state" not in line]
+        found = [line for line in text.splitlines() if banned.search(line)]
+        if path.name == "server.py":  # startup's model preload opens one read session for the CF counts
+            found = [line for line in found if line.strip() != "with db.session_scope() as s:"]
         assert not found, f"{path.name}: {found}"

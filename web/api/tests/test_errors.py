@@ -7,6 +7,7 @@
   rule score, which the top bar says (R-ML-01).
 """
 
+import json
 import logging
 
 from fastapi.testclient import TestClient
@@ -112,6 +113,14 @@ def test_S1_out_of_range_ids_and_amounts_are_malformed_not_server_errors(client)
         r = client.post("/api/admin/clock/advance", json=body)
         assert r.status_code == 422 and r.json()["ok"] is False, body
     assert client.post("/api/matches/1/sign", json={"user_id": 2**64}).status_code == 422
+    # Review round 2: money and counts are bounded too.
+    assert client.post("/api/subletters/1/request", json={"start_date": "2027-01-04", "end_date": "2027-06-26",
+                                                          "budget": 10**19, "work_area": "kendall"}).status_code == 422
+    form = {"landlord_id": 1, "neighborhood": "Fenway", "rent": 10**19, "start_date": "2027-01-04",
+            "end_date": "2027-06-26", "household": {}, "roommate_names": [], "lat": float("nan")}
+    r = client.post("/api/sublessors/1/listings", content=json.dumps(form).replace("NaN", '"nan"'),
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 422
 
 
 @needs_pool

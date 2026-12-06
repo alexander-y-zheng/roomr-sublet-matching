@@ -39,6 +39,13 @@ def request(user_id: PathId) -> RequestOut | None:
     return RequestOut.model_validate(found) if found is not None else None
 
 
+@router.get("/subletters/{user_id}/answers", response_model=dict[str, str])
+def answers(user_id: PathId) -> dict[str, str]:
+    """The six saved answers, request or not (the request form starts from them)."""
+    require_user(user_id, Role.SUBLETTER)
+    return queries.answers_of(user_id)
+
+
 @router.post("/subletters/{user_id}/answers", response_model=ResultOut)
 def save_answers(user_id: PathId, body: AnswersIn) -> ResultOut:
     """The six fixed profile answers (root section 7)."""

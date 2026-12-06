@@ -659,6 +659,10 @@ Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
 QueryId = Annotated[int, Query(ge=1, le=MAX_ID)]
 ClockAmount = Annotated[float, Field(ge=0, le=24 * 366, allow_inf_nan=False)]  # days or hours forward
+Dollars = Annotated[int, Field(ge=0, le=1_000_000)]  # a monthly rent or budget (services refuse 0 where it matters)
+Count = Annotated[int, Field(ge=0, le=100)]  # bedrooms
+Baths = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+Coordinate = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 
 
 class SignUpIn(BaseModel):
@@ -682,7 +686,7 @@ class AudienceIn(BaseModel):
     display_name: str
     email: str
     period_key: str
-    budget: int
+    budget: Dollars
     work_area: str
     answers: dict[str, str]
     needs_furnished: str = "any"
@@ -696,7 +700,7 @@ class AnswersIn(BaseModel):
 class RequestIn(BaseModel):
     start_date: date
     end_date: date
-    budget: int
+    budget: Dollars
     work_area: str
     needs_furnished: str = "any"
     wants_private_bath: bool = False
@@ -715,17 +719,17 @@ class ListingSwipeIn(BaseModel):
 class ListingIn(BaseModel):
     landlord_id: Id | None
     neighborhood: str
-    rent: int
+    rent: Dollars
     start_date: date
     end_date: date
     household: dict[str, Any]
     roommate_names: list[str]
     room_type: str = "private_room"
     zip_code: str | None = None
-    lat: float | None = None
-    lon: float | None = None
-    beds: int | None = None
-    baths: float | None = None
+    lat: Coordinate | None = None
+    lon: Coordinate | None = None
+    beds: Count | None = None
+    baths: Baths | None = None
     furnished: bool = False
     laundry_in_unit: bool = False
     private_bath: bool = False
