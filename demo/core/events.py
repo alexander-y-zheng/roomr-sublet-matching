@@ -31,10 +31,15 @@ class EventKind(StrEnum):
     AUDIENCE_PROFILE_CREATED = "audience_profile_created"
     WAITLIST_JOINED = "waitlist_joined"  # F10 (step 7)
     WAITLIST_ALERT = "waitlist_alert"  # a newly live listing fits a waitlisted request
+    # Landlord ownership (R-TRUST-04)
+    OWNERSHIP_CHECKED = "ownership_checked"  # payload: status (pass/fail/pending), reason
+    LANDLORD_VERIFIED = "landlord_verified"  # by a passed check or a staff approval
+    OWNERSHIP_REVIEWED = "ownership_reviewed"  # staff approved or rejected an ownership review
     # Listings (R-TRUST-01, R-FLAG-01, R-TRUST-03)
     LISTING_CREATED = "listing_created"
     LISTING_FLAGGED = "listing_flagged"
     LISTING_BLOCKED = "listing_blocked"
+    LISTING_UNBLOCKED = "listing_unblocked"  # its landlord verified ownership: sent for approval (R-TRUST-04)
     LISTING_SUBMITTED = "listing_submitted"
     LISTING_APPROVED = "listing_approved"
     LISTING_REJECTED = "listing_rejected"

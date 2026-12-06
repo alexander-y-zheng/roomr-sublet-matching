@@ -8,6 +8,11 @@ were chosen in the step 6 plan (TRACE.md, step 6 decision 4) and checked against
   fails it on both counts (price and off-platform payment);
 - Maya's room is Leo's top pick, and Leo tops Maya's Likes you above Jordan (TC-MATCH-02).
 Cast listings use their ZIP's centroid for coordinates (no hand-typed coordinates).
+
+Trust chain (web/CLAUDE.md 3.1-3.2): each landlord's ownership document is here (Northline's deed,
+Harbor Gate's management agreement, Quick Keys' deed naming the wrong owner; Beacon Row has none
+until F12), matching rows of `assets/property_records.csv`. Every cast listing carries its lease:
+the sample lease file and a lease end on the first Aug 31 after the sublet ends (R-TRUST-05).
 """
 
 from dataclasses import dataclass, field
@@ -21,11 +26,26 @@ from core.models import RoomType
 
 
 @dataclass(frozen=True)
+class OwnershipFacts:
+    """An ownership document as the landlord types it from the paper (R-TRUST-04)."""
+
+    kind: str  # "deed" or "management_agreement"
+    owner_name: str  # the owner named on the document
+    parcel_id: str
+    file_name: str  # the sample file in web/client/public/samples/ (or a seeded document's name)
+
+    def form(self) -> dict[str, str]:
+        """Keyword arguments for services.submit_ownership_document (and the Verify ownership form)."""
+        return dict(kind=self.kind, owner_name=self.owner_name, parcel_id=self.parcel_id, file_name=self.file_name)
+
+
+@dataclass(frozen=True)
 class LandlordFacts:
     key: str  # persona_key
     person: str  # first name of the landlord's contact (fictional)
     company: str  # fictional company
-    verified: bool
+    verified: bool  # what its seeded document gives: a pass verifies the account (R-TRUST-04)
+    document: OwnershipFacts | None = None  # submitted when a scenario loads
 
 
 @dataclass(frozen=True)
@@ -51,10 +71,25 @@ class SubletterFacts:
     note: str | None = None  # the note Leo leaves with his like (section 11.4)
 
 
-NORTHLINE = LandlordFacts("northline", "Nadia", "Northline Properties", verified=True)
-HARBOR_GATE = LandlordFacts("harbor_gate", "Dana", "Harbor Gate Rentals", verified=True)
-QUICK_KEYS = LandlordFacts("quick_keys", "Quincy", "Quick Keys Management", verified=False)
-LANDLORDS = (NORTHLINE, HARBOR_GATE, QUICK_KEYS)
+NORTHLINE = LandlordFacts("northline", "Nadia", "Northline Properties", verified=True,
+                          document=OwnershipFacts("deed", "Northline Properties LLC", "RP-02120-014",
+                                                  "northline_deed_SAMPLE.pdf"))
+HARBOR_GATE = LandlordFacts(  # a property manager: the record owner is Harbor Gate Holdings LLC
+    "harbor_gate", "Dana", "Harbor Gate Rentals", verified=True,
+    document=OwnershipFacts("management_agreement", "Harbor Gate Holdings LLC", "RP-02116-003",
+                            "harbor_gate_management_agreement_SAMPLE.pdf"))
+QUICK_KEYS = LandlordFacts(  # its deed names an LLC the records don't list for that parcel (F6)
+    "quick_keys", "Quincy", "Quick Keys Management", verified=False,
+    document=OwnershipFacts("deed", "Quick Keys Holdings LLC", "RP-02134-022", "quick_keys_deed_SAMPLE.pdf"))
+BEACON_ROW = LandlordFacts("beacon_row", "Bea", "Beacon Row Realty", verified=False)  # F12: no document yet
+LANDLORDS = (NORTHLINE, HARBOR_GATE, QUICK_KEYS, BEACON_ROW)
+# F12's two attempts in the landlord window (Fill demo values): Beacon Row sold the building to
+# Elmwood Court Holdings LLC and now manages it, so its old deed fails and the management
+# agreement signed by the record owner passes (web/CLAUDE.md 3.1). The files are the samples.
+F12_DEED = OwnershipFacts("deed", "Beacon Row Realty", "RP-02130-031", "deed_SAMPLE.svg")
+F12_AGREEMENT = OwnershipFacts("management_agreement", "Elmwood Court Holdings LLC", "RP-02130-031",
+                               "management_agreement_SAMPLE.svg")
+LEASE_SAMPLE_FILE = "lease_SAMPLE.svg"  # Fill demo values attaches it (R-TRUST-05)
 STAFF = PersonFacts("staff", "Pat", f"pat@{config.NON_SCHOOL_DEMO_DOMAIN}")  # the admin persona
 
 MAYA = PersonFacts("maya", "Maya", "maya.demo@northeastern.edu")
@@ -62,11 +97,12 @@ RILEY = PersonFacts("riley", "Riley", "riley.demo@suffolk.edu")
 CHRIS = PersonFacts("chris", "Chris", "chris.demo@bc.edu")
 NOOR = PersonFacts("noor", "Noor", "noor.demo@northeastern.edu")  # Leo's second room (F8)
 ELENA = PersonFacts("elena", "Elena", "elena.demo@northeastern.edu")  # the F10 Add listing room
+HANA = PersonFacts("hana", "Hana", "hana.demo@northeastern.edu")  # F12: her room waits on Beacon Row
 AVA = PersonFacts("ava", "Ava", "ava.demo@northeastern.edu")  # openers (section 15.3)
 BEN = PersonFacts("ben", "Ben", "ben.demo@northeastern.edu")
 CARMEN = PersonFacts("carmen", "Carmen", "carmen.demo@northeastern.edu")
 DEV = PersonFacts("dev", "Dev", "dev.demo@northeastern.edu")
-SUBLESSORS = (MAYA, RILEY, CHRIS, NOOR, ELENA, AVA, BEN, CARMEN, DEV)
+SUBLESSORS = (MAYA, RILEY, CHRIS, NOOR, ELENA, AVA, BEN, CARMEN, DEV, HANA)
 
 SPRING, SUMMER, FALL = ((p.start, p.end) for p in config.CO_OP_PERIODS)
 
@@ -117,13 +153,26 @@ class ListingFacts:
     elevator: bool = False
     listing_text: str | None = None
 
+    @property
+    def lease_end(self) -> date:
+        """R-TRUST-05: the lease runs to the first Aug 31 on or after the sublet's end."""
+        return lease_end_for(self.end)
+
     def form(self) -> dict[str, Any]:
         """Keyword arguments for services.create_listing (also the sublessor form's demo values)."""
         return dict(neighborhood=self.neighborhood, rent=self.rent, start_date=self.start, end_date=self.end,
                     household=dict(self.household), roommate_names=list(self.roommates), room_type=self.room_type,
                     zip_code=self.zip_code, beds=self.beds, furnished=self.furnished,
                     laundry_in_unit=self.laundry_in_unit, private_bath=self.private_bath, step_free=self.step_free,
-                    elevator=self.elevator, listing_text=self.listing_text)
+                    elevator=self.elevator, listing_text=self.listing_text, lease_end=self.lease_end,
+                    lease_file_name=LEASE_SAMPLE_FILE)
+
+
+def lease_end_for(end: date) -> date:
+    """The first Aug 31 on or after `end` (Boston leases mostly run Sep 1 to Aug 31)."""
+    month, day = config.POOL_LEASE_END_MONTH_DAY
+    candidate = date(end.year, month, day)
+    return candidate if candidate >= end else date(end.year + 1, month, day)
 
 
 def _household(bedtime: str, cleanliness: str, guests: str, noise: str, smoking_ok: bool, pets_ok: bool) -> dict:
@@ -149,6 +198,9 @@ NOOR_ROOM = ListingFacts("noor_room", "noor", "northline", "Brighton", "02135", 
                          date(2027, 6, 30), LIVELY, ("Ines", "Omar"), beds=3)  # Leo's second match (F8)
 ADD_LISTING_ROOM = ListingFacts(  # admin "Add listing" in F10: fits Taylor's $700 and passes the price check
     "add_listing_room", "elena", "harbor_gate", "West Medford", "02155", 700, *SPRING, MIDDLE, ("Lior",), beds=2)
+HANA_ROOM = ListingFacts(  # F12: blocked under Beacon Row until it verifies ownership; fits Leo once live
+    "hana_room", "hana", "beacon_row", "Jamaica Plain", "02130", 1200, date(2027, 1, 2), date(2027, 6, 30),
+    QUIET_TIDY, ("Ivy",), beds=2, furnished=True)
 
 # The four live opener listings (section 15.3), all under Northline, spread across
 # neighborhoods, prices, periods and household habits. Dev's is rejected on stage (L1).
@@ -163,7 +215,7 @@ OPENERS = (
     ListingFacts("opener_dev", "dev", "northline", "South End", "02118", 1450, *SPRING, MIDDLE, ("Tess", "Ola"),
                  beds=3, listing_text="Lease requires owner consent; not confirmed"),
 )
-LISTINGS = (MAYA_ROOM, RILEY_STUDIO, RILEY_ROOM, CHRIS_ROOM, NOOR_ROOM, ADD_LISTING_ROOM, *OPENERS)
+LISTINGS = (MAYA_ROOM, RILEY_STUDIO, RILEY_ROOM, CHRIS_ROOM, NOOR_ROOM, ADD_LISTING_ROOM, HANA_ROOM, *OPENERS)
 
 # --- Fill demo values (section 14.1) ----------------------------------------------------------
 
@@ -189,6 +241,10 @@ class DemoValues:
     audience_bad_email: str = f"audience.demo@{config.NON_SCHOOL_DEMO_DOMAIN}"  # shows the failed check (L2)
     landlord_reject_reason: str = OPENER_REJECT_REASON
     chat: dict[str, str] = field(default_factory=dict)  # persona -> a message to send
+    # Landlord persona -> the Verify ownership form's attempts in order (F12: the deed that fails,
+    # then the management agreement that passes; web/CLAUDE.md 3.1).
+    ownership: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    lease_file_name: str = LEASE_SAMPLE_FILE
 
 
 def _request(f: SubletterFacts) -> dict[str, Any]:
@@ -202,11 +258,12 @@ DEMO_VALUES = DemoValues(
     retry_email={},  # F1: Alex's retry keeps his own non-school address, so two clicks lock it (step 9)
     request={f.key: _request(f) for f in SUBLETTERS},
     answers={f.key: dict(f.answers) for f in SUBLETTERS},
-    listing={**{l.sublessor: l.form() for l in (MAYA_ROOM, CHRIS_ROOM, NOOR_ROOM)},
+    listing={**{l.sublessor: l.form() for l in (MAYA_ROOM, CHRIS_ROOM, NOOR_ROOM, HANA_ROOM)},
              "admin_add_listing": ADD_LISTING_ROOM.form()},
     like_note={"leo": LEO.note or ""},
     audience={k: v for k, v in QUINN.items()},
     chat={"riley": F5_SCAM_MESSAGE, "leo": AFTER_MATCH_CHAT[0][1], "maya": AFTER_MATCH_CHAT[1][1]},
+    ownership={BEACON_ROW.key: [F12_DEED.form(), F12_AGREEMENT.form()]},
 )
 
 

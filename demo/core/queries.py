@@ -18,7 +18,7 @@ from functools import lru_cache
 
 from sqlmodel import Session, func, select
 
-from core import clock, commute, config, db, events, matching, pricing, verification
+from core import clock, commute, config, db, events, matching, pricing, trust, verification
 from core.eligibility import ADVANCED_DEAL_STATUSES
 from core.events import EventKind
 from core.models import (
@@ -35,6 +35,7 @@ from core.models import (
     MatchStatus,
     Message,
     Outcome,
+    OwnershipDocument,
     Payment,
     ProfileAnswer,
     Request,
@@ -47,6 +48,7 @@ from core.models import (
     suggested_persona_key,
 )
 from core.snapshot import SnapshotError
+from core.trust import TrustChain
 
 # Persona option values in the "Acting as" dropdown (section 14.1, step 6 decision 3).
 USER_PREFIX = "user:"
@@ -294,6 +296,18 @@ class ListingView:
     household: dict[str, str]
     price_text: str | None
     is_live: bool
+    lease_on_file: bool  # R-TRUST-05
+    lease_end: date | None
+    tenant_confirmed_at: datetime | None
+    trust: TrustChain  # owner -> tenant -> student (web/CLAUDE.md 3.2)
+
+
+def _latest_document(s: Session, landlord_id: int | None) -> OwnershipDocument | None:
+    """A landlord's most recent ownership document (R-TRUST-04), if any."""
+    if landlord_id is None:
+        return None
+    return s.exec(select(OwnershipDocument).where(OwnershipDocument.landlord_id == landlord_id)
+                  .order_by(OwnershipDocument.id.desc())).first()
 
 
 def _listing_status(listing: Listing, landlord: Landlord | None, approval: Approval | None) -> tuple[str, str]:
@@ -308,7 +322,7 @@ def _listing_status(listing: Listing, landlord: Landlord | None, approval: Appro
         return f"{company} rejected your listing: {reason}.", "Talk to your landlord, then list the room again."
     if status == ListingStatus.BLOCKED.value:
         return ("Can't go live: landlord account not verified.",
-                "Ask your landlord to verify their account, then press Resend.")
+                f"{company} has to verify ownership first; your listing goes to them as soon as they do.")
     if status == ListingStatus.LANDLORD_NO_RESPONSE.value:
         return (f"{company} didn't answer within {config.LANDLORD_TIMEOUT_HOURS} hours.",
                 "Press Resend to ask again.")
@@ -321,6 +335,8 @@ def _listing_view(s: Session, l: Listing) -> ListingView:
     household = s.get(Household, l.id)
     headline, step = _listing_status(l, landlord, approval)
     ref = l.price_reference or {}
+    rejected = approval.reason if approval is not None and approval.decision == ApprovalDecision.REJECTED.value else None
+    chain = trust.listing_chain(l, landlord, _latest_document(s, l.landlord_id), s.get(User, l.sublessor_id), rejected)
     return ListingView(
         id=l.id, sublessor_id=l.sublessor_id, neighborhood=l.neighborhood, rent=l.rent, start_date=l.start_date,
         end_date=l.end_date, dates_adjusted=l.dates_adjusted, status=l.status, headline=headline, next_step=step,
@@ -330,7 +346,8 @@ def _listing_view(s: Session, l: Listing) -> ListingView:
         badge=matching.listing_badge(l), facts=matching.fact_chips(l), description=l.generated_description,
         listing_text=l.listing_text, roommates=tuple(household.roommate_names) if household else (),
         household=_household_text(household) if household else {}, price_text=ref.get("text"),
-        is_live=l.status == ListingStatus.LIVE.value,
+        is_live=l.status == ListingStatus.LIVE.value, lease_on_file=l.lease_on_file, lease_end=l.lease_end,
+        tenant_confirmed_at=l.tenant_confirmed_at, trust=chain,
     )
 
 
@@ -638,25 +655,78 @@ def contrast_people() -> ContrastPeople | None:
 
 
 @dataclass(frozen=True)
+class OwnershipDocumentView:
+    """A landlord's ownership document as its own account panel shows it (R-TRUST-04). Only the
+    file's name: the file itself is never served or shown to another role."""
+
+    id: int
+    kind: str  # "deed" or "management_agreement"
+    kind_label: str
+    file_name: str | None
+    owner_name: str  # as typed from the document
+    parcel_id: str
+    record_owner: str | None  # the parcel's owner in the property records (None: parcel not found)
+    status: str  # "pass", "fail" or "pending"
+    reason: str
+    next_step: str
+    uploaded_at: datetime
+
+
+@dataclass(frozen=True)
 class LandlordAccount:
     landlord_id: int
     company: str
-    verified: bool  # the simulated account check (section 10, R-TRUST-01)
+    verified: bool  # R-TRUST-01, resting on the ownership check (R-TRUST-04)
     reason: str
     next_step: str
+    badge: str  # "Ownership verified · deed + city record (simulated)" or "Ownership not verified"
+    verified_via: str | None  # "deed" or "management_agreement"
+    verified_at: datetime | None
+    document: OwnershipDocumentView | None  # the latest document, if any
+    caption: str  # the "Simulated check" caption (web/CLAUDE.md 3.1)
+    blocked_listings: int  # listings waiting for this account to be verified
+    trust: TrustChain  # the owner step, to explain the badge
+
+
+OWNERSHIP_BADGES = {
+    "deed": "Ownership verified · deed + city record (simulated)",
+    "management_agreement": "Ownership verified · management agreement + city record (simulated)",
+}
+NOT_VERIFIED = ("This account isn't verified, so the listings it manages can't go live.",
+                "Verify ownership: upload your deed, or a management agreement signed by the record owner.")
+
+
+def _document_view(d: OwnershipDocument) -> OwnershipDocumentView:
+    record = verification.property_records().get(d.parcel_id)
+    return OwnershipDocumentView(d.id, d.kind, config.OWNERSHIP_DOC_KINDS.get(d.kind, d.kind), d.file_name,
+                                 d.owner_name, d.parcel_id, record.record_owner if record else None, d.status,
+                                 d.reason, d.next_step, d.uploaded_at)
 
 
 def landlord_account(user_id: int) -> LandlordAccount | None:
+    """The landlord window's account panel (web/CLAUDE.md 6.4): verified or not, the evidence (the
+    latest ownership document and the record it matched), and what to do next (R-UX-01)."""
     with db.session_scope() as s:
         landlord = s.exec(select(Landlord).where(Landlord.user_id == user_id)).first()
         if landlord is None:
             return None
+        document = _latest_document(s, landlord.id)
+        blocked = len(list(s.exec(select(Listing.id).where(Listing.landlord_id == landlord.id,
+                                                           Listing.status == ListingStatus.BLOCKED.value))))
+        common = dict(landlord_id=landlord.id, company=landlord.company, verified_via=landlord.verified_via,
+                      verified_at=landlord.verified_at, document=_document_view(document) if document else None,
+                      caption=config.SIMULATED_OWNERSHIP_CAPTION, blocked_listings=blocked,
+                      trust=trust.TrustChain((trust.owner_step(landlord, document),)))
         if verification.check_landlord_account(landlord).passed:
-            return LandlordAccount(landlord.id, landlord.company, True,
-                                   "Account verified: you can approve listings and subletters.", "")
-        return LandlordAccount(landlord.id, landlord.company, False,
-                               "This account isn't verified, so the listings it manages can't go live.",
-                               "Verify the company account with staff. Until then its listings show as blocked.")
+            return LandlordAccount(**common, verified=True,
+                                   reason="Account verified: you can approve listings and subletters.", next_step="",
+                                   badge=OWNERSHIP_BADGES.get(landlord.verified_via or "", "Account verified"))
+        if document is not None and document.status != "pass":
+            reason, next_step = document.reason, document.next_step
+        else:
+            reason, next_step = NOT_VERIFIED
+        return LandlordAccount(**common, verified=False, reason=reason, next_step=next_step,
+                               badge="Ownership not verified")
 
 
 @dataclass(frozen=True)
@@ -687,6 +757,9 @@ class QueueItem:
     answers: dict[str, str] | None = None
     roommates_approved: tuple[str, ...] = ()
     matched_at: datetime | None = None
+    # A listing item: "Approving confirms {name} is your current tenant." (R-TRUST-05). The
+    # listing view carries the lease on file, the lease end and the trust chain.
+    tenant_confirmation: str | None = None
 
 
 def _answer_text(answers: dict[str, str]) -> dict[str, str]:
@@ -727,7 +800,8 @@ def landlord_queue(user_id: int) -> list[QueueItem]:
                         sublessor_name=sublessor.display_name, sublessor_school=sublessor.school,
                         sublessor_verified=sublessor.verification_status == VerificationStatus.VERIFIED.value)
             if match is None:
-                out.append(QueueItem(kind="listing", **base))
+                out.append(QueueItem(kind="listing", **base, tenant_confirmation=(
+                    f"Approving confirms {sublessor.display_name} is your current tenant.")))
                 continue
             sub = s.get(User, match.subletter_id)
             request = s.exec(select(Request).where(Request.subletter_id == sub.id, Request.active == True)  # noqa: E712
@@ -810,8 +884,10 @@ def landlord_units(user_id: int) -> list[UnitView]:
 
 # --- Admin window: staff review (section 13.2, step 8) ----------------------------------------
 
-STAFF_KIND_LABELS = {"listing_flag": "Listing", "message_flag": "Chat message", "note_flag": "Like note"}
-STAFF_STATUS_LABELS = {"open": "Open", "cleared": "Cleared", "fraud_confirmed": "Fraud confirmed"}
+STAFF_KIND_LABELS = {"listing_flag": "Listing", "message_flag": "Chat message", "note_flag": "Like note",
+                     "ownership_review": "Ownership review"}
+STAFF_STATUS_LABELS = {"open": "Open", "cleared": "Cleared", "fraud_confirmed": "Fraud confirmed",
+                       "approved": "Approved", "rejected": "Rejected"}
 
 
 @dataclass(frozen=True)
@@ -822,12 +898,18 @@ class StaffItemView:
     status: str
     status_label: str
     reasons: tuple[str, ...]
-    context: str  # who and which room
-    text: str | None  # the flagged text: listing text, chat message or like note
+    context: str  # who and which room (or which landlord and parcel)
+    text: str | None  # the flagged text: listing text, chat message or like note (an ownership
+    #                   review: "Document on file: <name>")
 
     @property
     def open(self) -> bool:
         return self.status == "open"
+
+    @property
+    def decided_by(self) -> str:
+        """The buttons it takes: "approve_reject" for an ownership review, else "clear_fraud"."""
+        return "approve_reject" if self.kind == "ownership_review" else "clear_fraud"
 
 
 def staff_queue() -> list[StaffItemView]:
@@ -853,6 +935,13 @@ def staff_queue() -> list[StaffItemView]:
                     context = (f"From {names.get(msg.sender_id, '?')} ({side}) to {names.get(other, '?')}, "
                                f"in the chat about the room in {l.neighborhood}")
                     text = msg.text
+            elif item.kind == "ownership_review":
+                d = s.get(OwnershipDocument, item.ref_id)
+                landlord = s.get(Landlord, d.landlord_id) if d else None
+                if d is not None and landlord is not None:
+                    context = (f"{landlord.company}: {config.OWNERSHIP_DOC_KINDS.get(d.kind, d.kind).lower()} naming "
+                               f"{d.owner_name} for parcel {d.parcel_id}")
+                    text = f"Document on file: {d.file_name}" if d.file_name else None
             else:
                 sw = s.get(Swipe, item.ref_id)
                 if sw is not None:

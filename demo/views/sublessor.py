@@ -131,7 +131,8 @@ FACTS = (("furnished", "Furnished"), ("laundry_in_unit", "In-unit laundry"), ("p
 
 def _listing_keys(prefix: str) -> dict[str, str]:
     names = ("neighborhood", "zip_code", "room_type", "beds", "rent", "start_date", "end_date", "listing_text",
-             "roommates", "landlord", "smoking_ok", "pets_ok", *(f for f, _ in FACTS),
+             "roommates", "landlord", "smoking_ok", "pets_ok", "lease_end", "lease_file_name",
+             *(f for f, _ in FACTS),
              *(f"hh_{q}" for q in config.SHARED_HABIT_QUESTIONS))
     return {n: f"{prefix}_{n}" for n in names}
 
@@ -140,6 +141,7 @@ def _listing_defaults(keys: dict[str, str], landlords: list[queries.LandlordOpti
     period = config.CO_OP_PERIODS[0]
     base: dict[str, Any] = {"neighborhood": "", "zip_code": "", "room_type": RoomType.PRIVATE_ROOM.value, "beds": None,
                             "rent": 1200, "start_date": period.start, "end_date": period.end, "listing_text": "",
+                            "lease_end": cast.lease_end_for(period.end), "lease_file_name": "",
                             "roommates": "", "landlord": landlords[0].landlord_id if landlords else None,
                             "smoking_ok": False, "pets_ok": False, **{f: False for f, _ in FACTS},
                             **{f"hh_{q}": a for q, a in config.DEFAULT_SUBLETTER_ANSWERS.items()
@@ -153,7 +155,7 @@ def _demo_listing_values(keys: dict[str, str], persona: str, landlords: list[que
     facts = next(l for l in cast.LISTINGS if l.sublessor == persona)
     household = form.pop("household")
     values = {keys[k]: form[k] for k in ("neighborhood", "zip_code", "room_type", "beds", "rent", "start_date",
-                                         "end_date", *(f for f, _ in FACTS))}
+                                         "end_date", "lease_end", "lease_file_name", *(f for f, _ in FACTS))}
     values[keys["listing_text"]] = form.get("listing_text") or ""
     values[keys["roommates"]] = ", ".join(form["roommate_names"])
     values[keys["smoking_ok"]] = household["smoking_ok"]
@@ -188,6 +190,9 @@ def listing_form(me: queries.UserView) -> None:
     rent = cols[0].number_input("Monthly rent ($)", min_value=0, max_value=10_000, step=25, key=keys["rent"])
     start = cols[1].date_input("Available from", key=keys["start_date"])
     end = cols[2].date_input("Available until", key=keys["end_date"])
+    cols = st.columns(2)  # R-TRUST-05: the lease backs the sublet (simulated: only its name is kept)
+    lease_end = cols[0].date_input("Your lease ends", key=keys["lease_end"])
+    lease_file = cols[1].text_input("Lease on file (file name, simulated)", key=keys["lease_file_name"])
     suggestion = queries.price_suggestion(room_type, hood, zip_code)
     if suggestion:
         st.info(f"Suggested price (advice only, you set the rent): {suggestion}")
@@ -211,7 +216,8 @@ def listing_form(me: queries.UserView) -> None:
             me.id, landlord_id, neighborhood=hood, rent=int(rent), start_date=start, end_date=end,
             household={**household, "smoking_ok": smoking_ok, "pets_ok": pets_ok}, roommate_names=names,
             room_type=room_type, zip_code=(zip_code or "").strip() or None, beds=int(beds) if beds else None,
-            listing_text=(text or "").strip() or None, **facts))
+            listing_text=(text or "").strip() or None, lease_end=lease_end,
+            lease_file_name=(lease_file or "").strip() or None, **facts))
 
 
 # --- Status card (section 14.2) ---------------------------------------------------------------

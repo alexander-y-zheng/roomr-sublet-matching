@@ -31,6 +31,13 @@ ZCTA_CENTROIDS_CSV = REFERENCE_DIR / "zcta_centroids.csv"
 ZORI_CSV = REFERENCE_DIR / "zori_boston.csv"
 WORK_AREAS_CSV = DEMO_DIR / "assets" / "work_areas.csv"
 ZIP_NAMES_CSV = DEMO_DIR / "assets" / "zip_names.csv"  # names for ZIPs with no labeled room
+# Fictional stand-in for city assessing and registry records (web/CLAUDE.md 3.1, R-TRUST-04).
+PROPERTY_RECORDS_CSV = DEMO_DIR / "assets" / "property_records.csv"
+# Uploaded ownership documents (web/CLAUDE.md 3.1): stored only so the landlord window can say
+# "Document on file", never served back. A scenario load empties the folder. Tests point it at a
+# temporary folder through UPLOADS_DIR_ENV.
+UPLOADS_DIR = REPO_DIR / "web" / "api" / "uploads"
+UPLOADS_DIR_ENV = "ROOMR_UPLOADS_DIR"
 
 # Generated training data and trained models (sections 12.2 to 12.5).
 ML_DATA_DIR = DEMO_DIR / "ml" / "data"
@@ -71,6 +78,32 @@ SCHOOL_NAMES = {
 }
 LANDLORD_REMINDER_HOURS = 48  # R-TRUST-03
 LANDLORD_TIMEOUT_HOURS = 72  # R-TRUST-03
+
+# Landlord ownership verification (R-TRUST-04, web/CLAUDE.md 3.1). Nothing is parsed and nothing
+# goes online: the typed fields are matched against PROPERTY_RECORDS_CSV.
+OWNERSHIP_DOC_KINDS = {"deed": "Deed", "management_agreement": "Management agreement"}
+OWNERSHIP_MAX_BYTES = 5 * 1024 * 1024  # "max 5 MB"
+OWNERSHIP_CONTENT_TYPES = {  # accepted upload types -> the stored file's extension
+    "application/pdf": "pdf",
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/svg+xml": "svg",
+}
+OWNERSHIP_NAME_SUFFIXES = ("llc", "inc")  # ignored when owner names are compared
+SIMULATED_OWNERSHIP_CAPTION = ("In production: deed or management agreement, matched against city property "
+                               "records (assessing and registry of deeds). Simulated here, offline.")
+# Tenant confirmation (R-TRUST-05): pool rooms' leases end on the first Aug 31 on or after the
+# sublet's end (Boston leases mostly run Sep 1 to Aug 31). No event: it is the starting state.
+POOL_LEASE_END_MONTH_DAY = (8, 31)
+# The trust chain (web/CLAUDE.md 3.2): the three steps shown wherever a listing or person is shown.
+TRUST_STEP_LABELS = {
+    "owner": "Owner verified (deed + city record)",
+    "tenant": "Tenant confirmed by owner",
+    "student": "Student verified",
+}
+SIMULATED_TRUST_CAPTION = ("Simulated checks. In production: the owner's deed or management agreement matched "
+                           "against city property records, the owner confirming the tenant, and a school-email "
+                           "check. Here they run offline on fictional data.")
 
 # --- Profile questions (section 7) ------------------------------------------------------------
 # Ordinal questions are listed low to high, so the index distance is the 0-2 "diff" feature.
@@ -167,6 +200,7 @@ LANDLORD_REJECT_REASONS = (
     "Lease doesn't allow subletting",
     "Unit not available",
     "Subletter doesn't meet requirements",
+    "Not a current tenant of this unit",  # R-TRUST-05: approving a listing confirms the tenant
     "Other",
 )
 LISTING_TEXT_MAX_CHARS = 500  # sublessor-written listing text (display-only, never a model input)
@@ -330,6 +364,7 @@ SCENARIOS = {
     "F9_ONE_SIDED": "F9: Jordan has liked Maya's room",
     "F10_NO_MATCHES": "F10: Taylor with a $700 Back Bay request",
     "F11_MODEL_OFF": "F11: Leo's deck ready, to switch the ranking mode",
+    "F12_LANDLORD_OWNERSHIP": "F12: Beacon Row Realty unverified, Hana's listing blocked until it verifies ownership",
 }
 # Jump to move-in / move-out (section 14.5) lands on the chosen deal's agreement start or end
 # date at this time of day.

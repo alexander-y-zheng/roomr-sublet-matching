@@ -8,12 +8,14 @@ ids) and `message` (step 5 decision 2). All times come from the demo clock (sect
 """
 
 import csv
+import os
 import re
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from sqlmodel import Session, select
@@ -27,6 +29,7 @@ from core.models import (
     Approval,
     ApproverKind,
     CancelReason,
+    CheckOutcome,
     Household,
     Landlord,
     LandlordResponse,
@@ -37,6 +40,8 @@ from core.models import (
     Message,
     ModelMode,
     Outcome,
+    OwnershipDocKind,
+    OwnershipDocument,
     Payment,
     PaymentKind,
     PaymentStatus,
@@ -445,10 +450,15 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
                    zip_code: str | None = None, lat: float | None = None, lon: float | None = None,
                    beds: int | None = None, baths: float | None = None, furnished: bool = False,
                    laundry_in_unit: bool = False, private_bath: bool = False, step_free: bool = False,
-                   elevator: bool = False, listing_text: str | None = None) -> Result:
+                   elevator: bool = False, listing_text: str | None = None, lease_end: date | None = None,
+                   lease_file_name: str | None = None) -> Result:
     """Create and submit a listing (section 14.2): red flags first (R-FLAG-01; flagged listings go
     to staff), then the landlord check (R-TRUST-01; unverified -> blocked), then the approval
-    request. The rent saved is the rent entered; the price reference is advice only (R-PRICE-01)."""
+    request. The rent saved is the rent entered; the price reference is advice only (R-PRICE-01).
+
+    R-TRUST-05: the sublessor attaches their lease (simulated: only "lease on file" is kept) and
+    its end date, and the sublet may not run past it. The landlord's approval later confirms they
+    are the current tenant (`tenant_confirmed_at`)."""
     with db.session_scope(write=True) as s:
         user = _user(s, sublessor_id, Role.SUBLESSOR)
         if user is None:
@@ -469,6 +479,9 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
         for bad, message in problems:
             if bad:
                 return _refuse(s, "create_listing", message, "Fix the form and submit again.", actor_id=user.id)
+        lease = _lease_problem(end_date, lease_end, lease_file_name)
+        if lease is not None:
+            return _refuse(s, "create_listing", *lease, actor_id=user.id)
         if (lat is None or lon is None) and zip_code:
             lat, lon = _zip_centroids().get(zip_code.zfill(5), (None, None))
         if lat is None or lon is None:
@@ -490,6 +503,7 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
                                                    room_type),
             listing_text=listing_text, status=ListingStatus.DRAFT.value,
             price_reference=reference.to_json() if reference else None, synthetic=True,
+            lease_on_file=True, lease_end=lease_end,
         )
         s.add(listing)
         s.flush()
@@ -511,6 +525,23 @@ def create_listing(sublessor_id: int, landlord_id: int | None, *, neighborhood: 
         return _send_to_landlord(s, listing, user.id)
 
 
+def _day(d: date) -> str:
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+def _lease_problem(end_date: date, lease_end: date | None, lease_file_name: str | None) -> tuple[str, str] | None:
+    """R-TRUST-05 (web/CLAUDE.md 3.2): (message, next step) when the lease doesn't back the sublet."""
+    if not (lease_file_name or "").strip():
+        return ("Attach your lease so your landlord can confirm you're the current tenant.",
+                "Upload your lease, or use Fill demo values for the sample.")
+    if lease_end is None:
+        return "Add the date your lease ends.", "It's on your lease: your sublet must end by then."
+    if end_date > lease_end:
+        return (f"Your sublet can't run past your lease (ends {_day(lease_end)}).",
+                "Shorten the sublet or update your lease date.")
+    return None
+
+
 def _landlord_for_user(s: Session, user_id: int) -> Landlord | None:
     return s.exec(select(Landlord).where(Landlord.user_id == user_id)).first()
 
@@ -524,7 +555,9 @@ def _pending(s: Session, approval_id: int, kind: ApproverKind) -> Approval | Non
 
 def landlord_decide_listing(approval_id: int, landlord_user_id: int, *, approve: bool,
                             reason: str | None = None) -> Result:
-    """R-TRUST-01: a verified landlord approves (listing goes live) or rejects with a reason."""
+    """R-TRUST-01: a verified landlord approves (listing goes live) or rejects with a reason.
+    R-TRUST-05: approving also confirms the sublessor is the unit's current tenant; "Not a current
+    tenant of this unit" is one of the reasons to reject."""
     with db.session_scope(write=True) as s:
         approval = _pending(s, approval_id, ApproverKind.LANDLORD)
         listing = s.get(Listing, approval.listing_id) if approval and approval.listing_id else None
@@ -544,8 +577,10 @@ def landlord_decide_listing(approval_id: int, landlord_user_id: int, *, approve:
         if approve:
             approval.decision, approval.decided_at = ApprovalDecision.APPROVED.value, now
             listing.status = ListingStatus.LIVE.value
+            listing.tenant_confirmed_at = now  # R-TRUST-05: approving confirms the current tenant
             s.add_all([approval, listing])
             _log(s, EventKind.LISTING_APPROVED, actor_id=landlord_user_id, ref=listing, approval_id=approval.id,
+                 tenant_confirmed=True,
                  notify=[listing.sublessor_id], message=f"{landlord.company} approved your listing. It's live.")
             _alert_waitlist(s, listing, landlord_user_id)
             return Result(True, "Approved: the listing is live.", data={"listing_id": listing.id})
@@ -594,6 +629,170 @@ def simulate_landlord(approval_id: int) -> Result:
     return landlord_decide_match(approval_id, user_id, approve=approve, reason=reason)
 
 
+# --- Landlord ownership (R-TRUST-04, web/CLAUDE.md 3.1) ----------------------------------------
+
+OWNERSHIP_REVIEW_BUTTONS = ("An ownership review is decided with Approve or Reject.", "Use Approve or Reject.")
+OWNERSHIP_ALREADY_VERIFIED = "Ownership already verified: you can approve listings and subletters."
+_UPLOAD_NAME = re.compile(r"^[0-9a-f]{32}\.(?:" + "|".join(sorted(set(config.OWNERSHIP_CONTENT_TYPES.values()))) + r")$")
+
+
+def uploads_dir() -> Path:
+    """Where the API stores uploaded documents (never served back): `ROOMR_UPLOADS_DIR` if set
+    (tests, e2e), else `web/api/uploads/`."""
+    override = os.environ.get(config.UPLOADS_DIR_ENV)
+    return Path(override) if override else config.UPLOADS_DIR
+
+
+def is_upload_name(name: str) -> bool:
+    """A stored upload's file name: `<uuid hex>.<ext>` (the API writes nothing else there)."""
+    return bool(_UPLOAD_NAME.match(name))
+
+
+def _clear_uploads() -> int:
+    """A scenario load deletes the uploaded documents (web/CLAUDE.md 3.1). Only files named like an
+    upload are touched, so a misdirected folder can't be emptied."""
+    folder = uploads_dir()
+    removed = 0
+    if folder.is_dir():
+        for path in folder.iterdir():
+            if path.is_file() and is_upload_name(path.name):
+                path.unlink(missing_ok=True)
+                removed += 1
+    return removed
+
+
+def _verify_landlord(s: Session, landlord: Landlord, via: str, actor_id: int | None) -> int:
+    """R-TRUST-04 passed (a matching document, or a staff approval): verify the account, then re-run
+    the landlord check on its blocked listings (R-TRUST-01), which go to its approval queue.
+    Returns how many listings moved."""
+    landlord.account_verified, landlord.verified_via, landlord.verified_at = True, via, clock.now(s)
+    s.add(landlord)
+    _log(s, EventKind.LANDLORD_VERIFIED, actor_id=actor_id, ref=landlord, via=via, notify=[landlord.user_id],
+         message=f"{landlord.company} is verified: you can approve listings and subletters.")
+    blocked = list(s.exec(select(Listing).where(Listing.landlord_id == landlord.id,
+                                                Listing.status == ListingStatus.BLOCKED.value).order_by(Listing.id)))
+    for listing in blocked:
+        _send_to_landlord(s, listing, actor_id)
+        _log(s, EventKind.LISTING_UNBLOCKED, actor_id=actor_id, ref=listing, notify=[listing.sublessor_id],
+             message=f"{landlord.company} verified its account: your listing went to them for approval.")
+    return len(blocked)
+
+
+def _moved_text(moved: int) -> str:
+    if moved == 0:
+        return ""
+    return f" {moved} blocked listing{'' if moved == 1 else 's'} moved to your approval queue."
+
+
+def submit_ownership_document(landlord_user_id: int, kind: str, owner_name: str, parcel_id: str,
+                              file_name: str | None, stored_path: str | None = None, *,
+                              content_type: str | None = None, size_bytes: int | None = None) -> Result:
+    """R-TRUST-04: the simulated two-part ownership check (a document on file, and the owner name
+    and parcel ID typed from it matching the property records). Nothing is parsed or sent online.
+
+    A pass verifies the account and moves its blocked listings to `pending_landlord`; a parcel the
+    records don't hold opens an `ownership_review` staff item (pending); a mismatch fails with both
+    owner names. Every outcome is an `ownership_document` row and an `ownership_checked` event.
+    `content_type` and `size_bytes` describe the uploaded file (the API sniffs the type); a file
+    that breaks the upload rules is refused before anything is recorded."""
+    with db.session_scope(write=True) as s:
+        user = _user(s, landlord_user_id, Role.LANDLORD)
+        landlord = _landlord_for_user(s, landlord_user_id) if user is not None else None
+        if landlord is None:
+            return _refuse(s, "submit_ownership_document", "Only a landlord account can verify ownership.",
+                           "Pick a landlord under Acting as.", actor_id=landlord_user_id)
+        if landlord.account_verified:
+            return Result(True, OWNERSHIP_ALREADY_VERIFIED, data={"check": CheckOutcome.PASS.value, "simulated": True})
+        if kind not in {k.value for k in OwnershipDocKind}:
+            return _refuse(s, "submit_ownership_document", "Pick the document kind: deed or management agreement.",
+                           "Choose one and submit again.", actor_id=user.id)
+        if not (owner_name or "").strip() or not verification.normalize_parcel(parcel_id):
+            return _refuse(s, "submit_ownership_document",
+                           "Type the owner name and the parcel ID exactly as they appear on the document.",
+                           "Fill in both fields and submit again.", actor_id=user.id)
+        if (file_name or "").strip() and (content_type is not None or size_bytes is not None):
+            problem = verification.ownership_file_problem(content_type, size_bytes)
+            if problem is not None:
+                return _refuse(s, "submit_ownership_document", problem.reason, problem.next_step, actor_id=user.id)
+        waiting = s.exec(select(OwnershipDocument).where(OwnershipDocument.landlord_id == landlord.id,
+                                                         OwnershipDocument.status == CheckOutcome.PENDING.value)).first()
+        if waiting is not None:
+            return _refuse(s, "submit_ownership_document", "Your last document is waiting for staff review.",
+                           "Staff will review it within one business day.", actor_id=user.id)
+        check = verification.check_landlord_ownership(kind, owner_name, parcel_id, file_name,
+                                                      verification.property_records())
+        document = OwnershipDocument(
+            landlord_id=landlord.id, kind=kind, file_name=(file_name or "").strip() or None, stored_path=stored_path,
+            owner_name=owner_name.strip(), parcel_id=verification.normalize_parcel(parcel_id),
+            uploaded_at=clock.now(s), status=check.status.value, reason=check.reason, next_step=check.next_step)
+        s.add(document)
+        s.flush()
+        _log(s, EventKind.OWNERSHIP_CHECKED, actor_id=user.id, ref=document, status=check.status.value,
+             reason=check.reason, document_kind=kind, parcel_id=document.parcel_id)
+        data = {"document_id": document.id, "check": check.status.value, "simulated": True,
+                "caption": config.SIMULATED_OWNERSHIP_CAPTION}
+        if check.passed:
+            moved = _verify_landlord(s, landlord, kind, user.id)
+            return Result(True, check.reason + _moved_text(moved), data={**data, "moved_listings": moved})
+        if check.status == verification.CheckStatus.PENDING:
+            data["staff_item_id"] = _open_staff_item(s, StaffItemKind.OWNERSHIP_REVIEW, document.id, [check.reason]).id
+        return Result(False, check.reason, check.next_step, data)
+
+
+def _ownership_review(s: Session, item_id: int, action: str,
+                      staff_user_id: int | None) -> tuple[StaffItem, OwnershipDocument, Landlord] | Result:
+    item = s.get(StaffItem, item_id)
+    if item is None or item.status != StaffItemStatus.OPEN.value:
+        return _refuse(s, action, "That review item is not open.", "Refresh the queue.", actor_id=staff_user_id)
+    if item.kind != StaffItemKind.OWNERSHIP_REVIEW.value:
+        return _refuse(s, action, "That item isn't an ownership review.", "Use Clear or Confirm fraud.",
+                       actor_id=staff_user_id)
+    document = s.get(OwnershipDocument, item.ref_id)
+    landlord = s.get(Landlord, document.landlord_id) if document is not None else None
+    if document is None or landlord is None:
+        return _refuse(s, action, "That document no longer exists.", "Refresh the queue.", actor_id=staff_user_id)
+    return item, document, landlord
+
+
+def approve_ownership_review(item_id: int, staff_user_id: int | None = None) -> Result:
+    """Staff matched the document to the owner's records by hand (R-TRUST-04): the account is
+    verified the same way a passed check verifies it."""
+    with db.session_scope(write=True) as s:
+        found = _ownership_review(s, item_id, "approve_ownership_review", staff_user_id)
+        if isinstance(found, Result):
+            return found
+        item, document, landlord = found
+        item.status = StaffItemStatus.APPROVED.value
+        document.status, document.next_step = CheckOutcome.PASS.value, ""
+        document.reason = f"Ownership verified by staff review of parcel {document.parcel_id}."
+        s.add_all([item, document])
+        _log(s, EventKind.OWNERSHIP_REVIEWED, actor_id=staff_user_id, ref=item, decision="approved",
+             document_id=document.id)
+        if landlord.account_verified:
+            return Result(True, "Approved. The account was already verified.")
+        moved = _verify_landlord(s, landlord, document.kind, staff_user_id)
+        return Result(True, f"Approved: {landlord.company} is verified." + _moved_text(moved),
+                      data={"moved_listings": moved})
+
+
+def reject_ownership_review(item_id: int, staff_user_id: int | None = None) -> Result:
+    """Staff couldn't confirm the owner (R-TRUST-04): the document fails and the landlord is told
+    what to upload instead (R-UX-01)."""
+    with db.session_scope(write=True) as s:
+        found = _ownership_review(s, item_id, "reject_ownership_review", staff_user_id)
+        if isinstance(found, Result):
+            return found
+        item, document, landlord = found
+        item.status = StaffItemStatus.REJECTED.value
+        document.status = CheckOutcome.FAIL.value
+        document.reason = f"Staff couldn't confirm that {document.owner_name} owns parcel {document.parcel_id}."
+        document.next_step = "Upload a deed or management agreement for a parcel in city records, or contact support."
+        s.add_all([item, document])
+        _log(s, EventKind.OWNERSHIP_REVIEWED, actor_id=staff_user_id, ref=item, decision="rejected",
+             document_id=document.id, notify=[landlord.user_id], message=document.reason)
+        return Result(True, f"Rejected: {landlord.company} stays unverified.")
+
+
 # --- Staff review (R-FLAG-01) -----------------------------------------------------------------
 
 
@@ -610,6 +809,8 @@ def clear_staff_item(item_id: int, staff_user_id: int | None = None) -> Result:
         if item is None or item.status != StaffItemStatus.OPEN.value:
             return _refuse(s, "clear_staff_item", "That review item is not open.", "Refresh the queue.",
                            actor_id=staff_user_id)
+        if item.kind == StaffItemKind.OWNERSHIP_REVIEW.value:
+            return _refuse(s, "clear_staff_item", *OWNERSHIP_REVIEW_BUTTONS, actor_id=staff_user_id)
         item.status = StaffItemStatus.CLEARED.value
         s.add(item)
         _log(s, EventKind.STAFF_ITEM_CLEARED, actor_id=staff_user_id, ref=item, item_kind=item.kind)
@@ -646,6 +847,8 @@ def confirm_fraud(item_id: int, staff_user_id: int | None = None) -> Result:
         if item is None or item.status != StaffItemStatus.OPEN.value:
             return _refuse(s, "confirm_fraud", "That review item is not open.", "Refresh the queue.",
                            actor_id=staff_user_id)
+        if item.kind == StaffItemKind.OWNERSHIP_REVIEW.value:
+            return _refuse(s, "confirm_fraud", *OWNERSHIP_REVIEW_BUTTONS, actor_id=staff_user_id)
         item.status = StaffItemStatus.FRAUD_CONFIRMED.value
         s.add(item)
         _log(s, EventKind.FRAUD_CONFIRMED, actor_id=staff_user_id, ref=item, item_kind=item.kind)
@@ -1458,6 +1661,7 @@ def _load_scenario(name: str, actor_id: int | None) -> Result:
         with db.session_scope(write=True) as s:
             return _refuse(s, "load_scenario", f"Unknown scenario {name!r}.", "Pick one from the list.",
                            actor_id=actor_id)
+    _clear_uploads()  # the documents belonged to the erased run (web/CLAUDE.md 3.1)
     try:
         report = scenarios.load_scenario(name)
     except (scenarios.ScenarioError, PopulationError) as error:

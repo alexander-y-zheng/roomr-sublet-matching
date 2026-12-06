@@ -2,7 +2,8 @@
 
 Each load:
 1. resets the database (rebuilding the schema if models.py changed, `db.reset_db`);
-2. creates the cast landlords and the staff persona through core/services.py;
+2. creates the cast landlords and the staff persona through core/services.py, each landlord
+   verified (or not) by submitting its ownership document (R-TRUST-04, web/CLAUDE.md 3.1);
 3. loads the background population (seed/population.py, one `population_loaded` event);
 4. builds the preset's state through core/services.py, so every step writes its events;
 5. saves the scenario name and the suggested personas (`services.record_scenario`).
@@ -291,6 +292,15 @@ def _f11(b: Build) -> None:
     b.suggested.pop(Role.LANDLORD)
 
 
+def _f12(b: Build) -> None:
+    """F12 (web/CLAUDE.md 3.1): Beacon Row Realty has no ownership document yet, so Hana's listing
+    is blocked; Leo is ready to see it in his deck once it goes live."""
+    b.submit("hana_room")  # blocked: Beacon Row is not verified (R-TRUST-01, R-TRUST-04)
+    b.subletter("leo")
+    b.suggested = {Role.SUBLESSOR: str(b.users["hana"]), Role.SUBLETTER: str(b.users["leo"]),
+                   Role.LANDLORD: str(b.landlord_user("beacon_row"))}
+
+
 PRESETS: dict[str, Callable[[Build], None]] = {
     "LIVE": _live,
     "LIVE_BACKUP": _live_backup,
@@ -307,6 +317,7 @@ PRESETS: dict[str, Callable[[Build], None]] = {
     "F9_ONE_SIDED": _f9,
     "F10_NO_MATCHES": _f10,
     "F11_MODEL_OFF": _f11,
+    "F12_LANDLORD_OWNERSHIP": _f12,
 }
 # Presets whose landlord never answers on its own (section 10: demo_response = none).
 NO_RESPONSE = {"F3_LANDLORD_TIMEOUT": "northline"}
@@ -335,6 +346,17 @@ def add_listing(key: str = ADD_LISTING_KEY) -> int:
     return b.live(key)
 
 
+def verify_landlord(user_id: int, facts: cast.LandlordFacts) -> None:
+    """Submit a cast landlord's ownership document (R-TRUST-04): Northline's deed and Harbor
+    Gate's management agreement pass, Quick Keys' deed fails on the owner name (F6 shows why), and
+    Beacon Row has none (F12). The check's outcome must be the one the cast says."""
+    if facts.document is None:
+        return
+    result = services.submit_ownership_document(user_id, **facts.document.form())
+    if result.ok != facts.verified:
+        raise ScenarioError(f"{facts.key}'s ownership check: {result.message}")
+
+
 @dataclass(frozen=True)
 class LoadReport:
     name: str
@@ -353,9 +375,10 @@ def load_scenario(name: str) -> LoadReport:
     b = Build()
     for facts in cast.LANDLORDS:
         response = LandlordResponse.NONE if NO_RESPONSE.get(name) == facts.key else LandlordResponse.APPROVE
-        made = _ok(services.create_landlord(facts.person, facts.company, account_verified=facts.verified,
+        made = _ok(services.create_landlord(facts.person, facts.company, account_verified=False,
                                             demo_response=response, persona_key=facts.key), f"landlord {facts.key}")
         b.users[facts.key], b.landlords[facts.key] = made.data["user_id"], made.data["landlord_id"]
+        verify_landlord(b.users[facts.key], facts)
     b.users["staff"] = _ok(services.sign_up(Role.STAFF, cast.STAFF.name, cast.STAFF.email,
                                             persona_key=cast.STAFF.key), "staff").data["user_id"]
     b.population = load_population(b.users["harbor_gate"], b.landlords["harbor_gate"])

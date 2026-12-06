@@ -10,6 +10,7 @@ from core import db as db_module
 def _isolated_db_path(tmp_path, monkeypatch):
     """Point the app at a throwaway file for every test, even ones that don't ask for `db`."""
     monkeypatch.setenv(config.DB_PATH_ENV, str(tmp_path / "demo_test.db"))
+    monkeypatch.setenv(config.UPLOADS_DIR_ENV, str(tmp_path / "uploads"))  # never web/api/uploads (S2)
     db_module.dispose_engine()
     yield
     db_module.dispose_engine()
