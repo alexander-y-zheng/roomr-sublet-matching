@@ -299,6 +299,7 @@ SNAPSHOT_COLUMNS = (
     "pref_no_parties", "landlord_approval_required", "nearest_mbta_station",
     "nearest_mbta_walk_min_est", "dist_northeastern_mi", "seen_date", "zori_zip_month",
     "is_active", "in_boston_area", "price_outlier", "dates_inconsistent", "possible_duplicate_of",
+    "origin", "source_hosts",  # where a row was found (market aggregation, web/CLAUDE.md 3.3)
 )
 # Room facts where blank means "not stated" and is stored as False (section 6.1, R-ML-02).
 BLANK_MEANS_FALSE = (
@@ -319,6 +320,53 @@ PROTECTED_TERMS = (
     "citizenship", "disability", "disabled", "familial_status", "family_status", "marital",
     "pregnancy", "pregnant",
 )
+
+# --- Market aggregation: "Around Boston" (web/CLAUDE.md 3.3, R-AGG-01) -------------------------
+
+SNAPSHOT_DATE = date(2026, 12, 1)  # the day the frozen snapshot was crawled (section 6.1)
+# Live sources the scrapers crawled, in display order: key -> (name, short badge name, note).
+# Craigslist rows are `source == "craigslist"`; a portal row lists every portal it was on in
+# `source_hosts` (already merged across portals); archive rows are `origin == "wayback"`.
+AGG_CRAIGSLIST = "craigslist"
+AGG_ARCHIVE = "internet_archive"
+AGG_LIVE_SOURCES = {
+    AGG_CRAIGSLIST: ("Craigslist Boston", "Craigslist",
+                     'Two searches: "sublets & temporary", and "rooms & shares" searched for "sublet".'),
+    "aptsearch.northeastern.edu": ("Northeastern off-campus housing portal", "Northeastern portal",
+                                   "University off-campus housing site, sublets section."),
+    "offcampus.bu.edu": ("BU off-campus housing portal", "BU portal",
+                         "University off-campus housing site, sublets section."),
+    "offcampus.tufts.edu": ("Tufts off-campus housing portal", "Tufts portal",
+                            "University off-campus housing site, sublets section."),
+    "offcampushousing.bc.edu": ("Boston College off-campus housing portal", "Boston College portal",
+                                "University off-campus housing site, sublets section."),
+    "offcampushousing.suffolk.edu": ("Suffolk off-campus housing portal", "Suffolk portal",
+                                     "University off-campus housing site, sublets section."),
+    "offcampus.massart.edu": ("MassArt off-campus housing portal", "MassArt portal",
+                              "University off-campus housing site, sublets section."),
+    AGG_ARCHIVE: ("Internet Archive", "Internet Archive",
+                  "Past listings from archived snapshots of the same sites; they set price history and "
+                  "never appear in Around Boston, which shows active listings only."),
+}
+# Planned sources: shown as "Planned", never with listings (web 3.3). key -> (name, how).
+AGG_PLANNED_SOURCES = {
+    "reddit": ("Reddit (Boston-area housing communities)", "Through Reddit's official API."),
+    "facebook": ("Facebook Marketplace and housing groups",
+                 "Partnerships, and users pasting a link to their own post (Meta platforms don't allow scraping)."),
+    "instagram": ("Instagram sublet accounts",
+                  "Partnerships, and users pasting a link to their own post (Meta platforms don't allow scraping)."),
+    "student_sites": ("Student-built sublet sites", "Partnerships with the sites' builders."),
+}
+AGG_PLANNED_NOTE = ("Meta platforms don't allow scraping, so Facebook and Instagram would come from partnerships "
+                    "and from users pasting a link to their own post; Reddit through its official API.")
+AGG_KEY_PREFIX = "ext-"  # opaque entry key: a hash, never the scraped post ID (R-DATA-01)
+AGG_KEY_HEX = 12
+AGG_UNVERIFIED_BADGE = "Unverified · not on Roomr"
+AGG_REAL_FACTS_BADGE = "Real listing · room facts only"  # not synthetic: a real post, shown as facts
+AGG_FIT_LABEL = "Fit on dates, price and commute only"  # never "match %" (R-ML-02)
+AGG_FIT_PARTS = ("date_overlap_frac", "price_fit", "commute_fit")  # the rule score's known parts
+AGG_PRICE_FLAG_CHIP = "Price far below area median: possible scam"
+AGG_INVITE_SENT = "Invite sent: we'll let you know if they join"
 
 # --- Listings pool and training data (sections 12.2 and 15.2) ----------------------------------
 
