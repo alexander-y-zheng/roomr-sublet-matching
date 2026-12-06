@@ -937,3 +937,30 @@ section 11. Each entry is written by the unattended session that built the secti
   from the back row)? It needs one more field on `RankRowOut`.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 18:30 · S9: Motion and polish
+- Prompt (summary): unattended run of section S9 (web/CLAUDE.md 5.3 and 11): finish and tune the
+  motion, empty states, favicon and wordmark, focus and keyboard paths, an aria-live region, Presenter
+  zoom at 640 px, and measure the swipe-to-next-card round trip; tests, review loop, PR, merge.
+- Plan: client only, no API change.
+  - Brand: `public/favicon.svg` (the Roomr mark: a house with a heart door on coral) linked from
+    `index.html` with a theme color; `design/Wordmark.tsx` (the mark plus "Roomr" in Fraunces) in the
+    top bar.
+  - Motion: Up next marks rooms new to the queue ("New", S7's deferral) and tints moved rows; a slim
+    Up next strip above the card below 760 px, so the re-rank is in view at 640 px (S5's deferral);
+    a shared `design/NewRow` enter animation for Likes you (both windows), the Matches list and the
+    bell list (queues, staff items and chat already animate); trust chain light-up kept, with a
+    motion-on test; the before/after ranking gets a motion-on test (S8's deferral).
+  - Copy: friendlier empty-state bodies (titles unchanged: drivers and tests know them), icons where
+    missing.
+  - Focus and keyboard: a darker focus ring (`--focus`), a "Skip to main content" link, a focus trap in
+    the match overlay that returns focus when it closes (S5's deferral), the coral button's hover darker
+    instead of lighter (S5's deferral: it read as disabled), hover only on hover-capable pointers.
+  - Screen readers: `design/Announcer` (one polite live region per window) announces swipe results in
+    both decks and both review areas ("Liked the room in Allston. Next: ..."), matches included; toasts
+    keep their own polite status region.
+  - Presenter zoom: chart text scales with it (S8's deferral).
+  - Tests: vitest for each piece; Playwright `e2e/s9-polish.spec.ts`: every window at 640 px with
+    Presenter zoom has no horizontal scroll (screenshots to `test-results/screens/S9/`), keyboard-only
+    walks with a visible focus ring on every stop, the announcer after a swipe, and the swipe
+    round-trip timing with motion on (numbers logged here).
