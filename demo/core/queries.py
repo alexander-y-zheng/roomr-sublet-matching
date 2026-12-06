@@ -1091,6 +1091,7 @@ class Dashboard:
     scenario: str | None
     funnel: tuple[DashboardRow, ...]
     dropoffs: tuple[DashboardRow, ...]
+    market: tuple[DashboardRow, ...]  # Around Boston (R-AGG-01): invites sent to posters elsewhere
     filled_before_move_out: int  # listings whose agreement was signed on or before their start date
     signed_listings: int  # listings with a signed agreement
     live_listings: int  # live at the population load, plus every listing approved since
@@ -1171,6 +1172,8 @@ def dashboard() -> Dashboard:
         row("One-sided likes (no match yet)", "pairs", split(one_sided, _pair)),
     )
 
+    market = (row("Invites sent to posters outside Roomr", "invites", split(of(EventKind.EXTERNAL_INVITE_SENT))),)
+
     signed: dict[int, Event] = {}
     for e in of(EventKind.AGREEMENT_SIGNED):
         listing_id = (e.payload or {}).get("listing_id")
@@ -1187,7 +1190,7 @@ def dashboard() -> Dashboard:
     pool_live = int((population.payload or {}).get("live_listings", 0)) if population is not None else 0
     approved = {e.ref_id for e in of(EventKind.LISTING_APPROVED)}
     return Dashboard(
-        scenario=scenario, funnel=funnel, dropoffs=dropoffs, filled_before_move_out=before_move_out,
+        scenario=scenario, funnel=funnel, dropoffs=dropoffs, market=market, filled_before_move_out=before_move_out,
         signed_listings=len(signed), live_listings=pool_live + len(approved),
         median_days_to_signed=statistics.median(days) if days else None,
         setup_events=sum(1 for e in rows if not in_run(e)), run_events=sum(1 for e in rows if in_run(e)))

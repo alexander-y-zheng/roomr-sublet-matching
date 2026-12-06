@@ -82,6 +82,8 @@ class EventKind(StrEnum):
     MATCH_COMPLETED = "match_completed"
     MATCH_CANCELLED = "match_cancelled"
     OUTCOME_RECORDED = "outcome_recorded"
+    # Market aggregation (R-AGG-01): a subletter asked a poster outside Roomr to join
+    EXTERNAL_INVITE_SENT = "external_invite_sent"  # payload: external_key (ref: the subletter)
     # Demo Control
     MODEL_MODE_SET = "model_mode_set"
     FORCE_FAIL_SET = "force_fail_set"

@@ -444,6 +444,90 @@ def _(api, preset):
     refused(api.post(f"/api/subletters/{uid('northline')}/waitlist"), "Only a subletter")
 
 
+# --- Market aggregation: Around Boston (S3, R-AGG-01) -------------------------------------------
+
+
+def audience() -> int:
+    found = queries.top_bar().audience_user_id
+    assert found is not None
+    return found
+
+
+@case("GET", "/api/subletters/{user_id}/around-boston", "happy")
+def _(api, preset):
+    """S3 acceptance: the default LIVE audience (Quinn: spring, $1,300, Kendall Square, default
+    answers) sees at least 5 rooms elsewhere, each labeled unverified with the fit label."""
+    preset("LIVE_BACKUP")
+    body = get(api, f"/api/subletters/{audience()}/around-boston")
+    assert body["has_request"] is True and body["count"] >= 5 and len(body["entries"]) == body["count"]
+    assert body["headline"].startswith(f"{body['count']} more rooms elsewhere fit your dates and budget")
+    assert body["flagged"] == sum(1 for e in body["entries"] if e["card"]["price_flag"])
+    for entry in body["entries"]:
+        assert entry["fit_label"] == "Fit on dates, price and commute only"
+        assert entry["card"]["badge"] == "Unverified · not on Roomr" and entry["card"]["rent"] <= 1300
+        assert entry["card"]["key"].startswith("ext-") and entry["invited"] is False
+    flags = [e["card"]["price_flag"] is not None for e in body["entries"]]
+    assert flags == sorted(flags)  # price-flagged rooms come last
+
+
+@case("GET", "/api/subletters/{user_id}/around-boston", "refusal")
+def _(api, preset):
+    preset("LIVE_BACKUP")
+    error(api.get(f"/api/subletters/{MISSING}/around-boston"), 404)
+    error(api.get(f"/api/subletters/{uid('northline')}/around-boston"), 404)
+
+
+@case("POST", "/api/subletters/{user_id}/external-invites", "happy")
+def _(api, preset):
+    """Ask them to join Roomr: once per (subletter, room); the card then shows the invite."""
+    preset("LIVE_BACKUP")
+    quinn = audience()
+    key = get(api, f"/api/subletters/{quinn}/around-boston")["entries"][0]["card"]["key"]
+    sent = ok(api.post(f"/api/subletters/{quinn}/external-invites", json={"external_key": key}))
+    assert sent["message"] == "Invite sent: we'll let you know if they join." and sent["data"]["already_sent"] is False
+    again = ok(api.post(f"/api/subletters/{quinn}/external-invites", json={"external_key": key}))
+    assert again["data"]["already_sent"] is True
+    entries = get(api, f"/api/subletters/{quinn}/around-boston")["entries"]
+    assert [e["card"]["key"] for e in entries if e["invited"]] == [key]
+    assert get(api, "/api/admin/dashboard")["market"][0]["run"] == 1
+
+
+@case("POST", "/api/subletters/{user_id}/external-invites", "refusal")
+def _(api, preset):
+    preset("LIVE_BACKUP")
+    refused(api.post(f"/api/subletters/{audience()}/external-invites", json={"external_key": "ext-000000000000"}),
+            "isn't in Around Boston")
+    refused(api.post(f"/api/subletters/{uid('northline')}/external-invites", json={"external_key": "ext-1"}),
+            "Only a subletter")
+    error(api.post(f"/api/subletters/{audience()}/external-invites", json={}), 422)
+
+
+@case("GET", "/api/market/coverage", "happy")
+def _(api, preset):
+    """S3 acceptance: the totals match the snapshot (983 rows; Craigslist, 6 portals and the
+    Internet Archive live; the planned sources carry no listings)."""
+    body = get(api, "/api/market/coverage")
+    assert body["total_rows"] == 983 and sum(body["rows_by_origin"].values()) == 983
+    live = [s["short_name"] for s in body["sources"] if s["status"] == "live"]
+    assert live[0] == "Craigslist" and live[-1] == "Internet Archive" and len(live) == 8
+    assert sum(1 for s in live if s.endswith("portal")) == 6
+    assert all(s["rows"] is None for s in body["sources"] if s["status"] == "planned")
+    assert body["price_flagged"] > 0 and body["duplicates_merged"] > 0
+
+
+@case("GET", "/api/market/coverage", "refusal")
+def _(api, preset):
+    from pathlib import Path
+
+    original = config.ML_DATA_DIR
+    config.ML_DATA_DIR = Path(original) / "missing"
+    try:
+        body = error(api.get("/api/market/coverage"), 404)
+    finally:
+        config.ML_DATA_DIR = original
+    assert "generate_training_data" in body["next_step"]
+
+
 # --- Sublessor --------------------------------------------------------------------------------
 
 
@@ -1251,6 +1335,7 @@ def _(api, preset):
     after = get(api, "/api/admin/dashboard")
     live = next(r for r in after["funnel"] if r["label"] == "Listing live")
     assert after["run_events"] > 0 and live["run"] == 1 and live["total"] == live["setup"] + 1
+    assert [r["label"] for r in after["market"]] == ["Invites sent to posters outside Roomr"]  # S3
 
 
 @case("GET", "/api/admin/dashboard", "refusal")

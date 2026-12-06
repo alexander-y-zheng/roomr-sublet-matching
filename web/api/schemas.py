@@ -16,7 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi import Path, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from core import matching, queries, services, trust
+from core import aggregation, matching, queries, services, trust
 from core.models import ModelMode
 
 
@@ -643,12 +643,108 @@ class DashboardOut(Out):
     scenario: str | None
     funnel: list[DashboardRowOut]
     dropoffs: list[DashboardRowOut]
+    market: list[DashboardRowOut]  # invites sent to posters outside Roomr (R-AGG-01)
     filled_before_move_out: int
     signed_listings: int
     live_listings: int
     median_days_to_signed: float | None
     setup_events: int
     run_events: int
+
+
+# --- Market aggregation: Around Boston (web/CLAUDE.md 3.3, R-AGG-01) -------------------------
+
+
+class ExternalCardOut(Out):
+    """`aggregation.ExternalCard`: a room listed elsewhere, shown as room facts only (R-AGG-01,
+    R-DATA-01): no link, title, original text, street address, post ID, coordinates or ZIP. It
+    never enters a deck, never matches and has no chat."""
+
+    key: str  # opaque ("ext-" + a hash), for the invite
+    neighborhood: str
+    room_type: str
+    rent: int
+    start_date: date | None  # null: the post gives no start date
+    end_date: date | None  # null: open-ended, or not given
+    dates_text: str
+    beds: int | None
+    baths: float | None
+    facts: list[str]
+    nearest_station: str | None
+    transit_text: str | None
+    seen_date: date | None
+    seen_text: str  # "Seen Dec 1, 2026"
+    sources: list[str]  # source badges ("Craigslist", "Tufts portal")
+    original_post_note: str  # "Original post on {source} (link hidden in the demo)"
+    badge: str  # "Unverified · not on Roomr" (amber)
+    facts_badge: str  # a real post, shown as room facts only
+    price_check: Literal["pass", "fail", "unknown"]
+    price_reference_text: str | None
+    price_flag: str | None  # the red chip: "Price far below area median: possible scam"
+    price_flag_detail: str | None
+    generated_description: str
+
+
+class ExternalMatchOut(Out):
+    """`aggregation.ExternalMatch`: a room elsewhere that passes the subletter's hard filters."""
+
+    card: ExternalCardOut
+    fit: float  # 0-1 from dates, price and commute only
+    fit_pct: int
+    fit_label: str  # "Fit on dates, price and commute only": never call it "match %"
+    fit_parts: dict[str, float]
+    date_overlap_frac: float
+    warning: str | None  # partial date overlap
+    commute_min: int
+    commute_label: str
+    under_budget: int
+    invited: bool  # show "Invite sent: we'll let you know if they join"
+
+
+class AroundBostonOut(Out):
+    """`aggregation.AroundBoston`: the subletter window's Around Boston tab, and the count for the
+    end of the deck and the no-match state (F10)."""
+
+    has_request: bool
+    count: int  # every entry, price-flagged ones included
+    flagged: int  # entries flagged as possible scams (listed last)
+    headline: str
+    deck_end_text: str  # counts only rooms that pass the price check
+    fit_label: str
+    badge: str
+    entries: list[ExternalMatchOut]
+
+
+class SourceInfoOut(Out):
+    key: str
+    name: str
+    short_name: str
+    status: Literal["live", "planned"]  # planned sources never come with listings
+    rows: int | None
+    active_rows: int | None
+    last_crawl: date | None
+    note: str
+
+
+class MarketCoverageOut(Out):
+    """`aggregation.MarketCoverage`: the admin dashboard's Market coverage card (frozen snapshot of
+    2026-12-01; nothing is scraped at runtime)."""
+
+    snapshot_date: date
+    total_rows: int
+    rows_by_origin: dict[str, int]
+    active_rows: int
+    active_usable_rows: int
+    active_priced_rows: int
+    portal_cross_posts: int
+    reposts_merged: int
+    duplicates_merged: int
+    active_entries: int
+    on_roomr: int
+    around_boston: int
+    price_flagged: int
+    sources: list[SourceInfoOut]
+    planned_note: str
 
 
 class ComparisonRowOut(Out):
@@ -863,6 +959,10 @@ class LandlordDecisionIn(BaseModel):
     reason: Name | None = None
 
 
+class ExternalInviteIn(BaseModel):
+    external_key: Name  # an Around Boston entry's key
+
+
 class StaffActorIn(BaseModel):
     actor_id: Id | None = None  # the staff persona (Pat), if the admin window picked one
 
@@ -934,4 +1034,9 @@ MIRRORS: list[tuple[type[BaseModel], type]] = [
     (ModelCardOut, queries.ModelCardView),
     (DataNotesOut, queries.DataNotes),
     (EventBriefOut, queries.EventBrief),
+    (ExternalCardOut, aggregation.ExternalCard),
+    (ExternalMatchOut, aggregation.ExternalMatch),
+    (AroundBostonOut, aggregation.AroundBoston),
+    (SourceInfoOut, aggregation.SourceInfo),
+    (MarketCoverageOut, aggregation.MarketCoverage),
 ]

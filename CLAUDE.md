@@ -51,7 +51,9 @@ Verification is replaced by **simulated checks** with visible pass or fail outco
   `synthetic=True`, because its sublessor, household and offer are fictional; a listing built
   from a real scraped room (`source="scraped"`) shows the badge "Synthetic · real room facts"
   (team decision, 2026-12-02; the listing table refuses `synthetic=False`). Scraped listings
-  provide room facts only (see R-DATA-01).
+  provide room facts only (see R-DATA-01). The one exception is display-only: an "Around Boston"
+  room (section 13.3, R-AGG-01) is a real post shown as room facts, with no person attached, and is
+  labeled "Unverified · not on Roomr" and "Real listing · room facts only" instead of "Synthetic".
 - **No protected traits** are stored, generated, used as model features, or shown: age,
   gender, race, ethnicity, religion, national origin, disability, familial status, sexual
   orientation. This includes the scraped columns `pref_gender`, `roommate_gender` and
@@ -93,6 +95,8 @@ roomr-sublet-matching/
       trust.py                  the trust chain: owner -> tenant -> student steps (R-TRUST-04/05)
       rules.py                  business rules and red flags (section 9)
       pricing.py                price reference from scraped listings (section 13)
+      aggregation.py            "Around Boston": rooms found elsewhere, their fit, market coverage
+                                (section 13.3, R-AGG-01); pure reads
       commute.py                commute estimate (section 11.3)
       features.py               pair features for the models (section 12.1)
       eligibility.py            eligibility check (section 11.1), one pure function shared by
@@ -129,6 +133,7 @@ roomr-sublet-matching/
       test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
       test_seed.py              population, cast, every preset, the reset command (step 6)
       test_trust.py             ownership verification and tenant confirmation (R-TRUST-04/05)
+      test_aggregation.py       Around Boston and market coverage (R-AGG-01, section 13.3)
       test_views.py             AppTest: views never write, every window in every preset,
                                 every landlord and admin control, privacy (step 7 decision 1)
       test_checklist.py         one AppTest item per section 16 line (L1-L14, M1, F1-F11),
@@ -199,7 +204,8 @@ other dependencies without asking.
   `air_conditioning`, `pets_text`, `pref_no_smoking`, `pref_quiet`, `pref_clean`,
   `pref_no_parties`, `landlord_approval_required`, `nearest_mbta_station`,
   `nearest_mbta_walk_min_est`, `dist_northeastern_mi`, `seen_date`, `zori_zip_month`, `is_active`,
-  `in_boston_area`, `price_outlier`, `dates_inconsistent`.
+  `in_boston_area`, `price_outlier`, `dates_inconsistent`, `possible_duplicate_of`, and for market
+  aggregation (section 13.3) `origin` and `source_hosts`.
 - `price_low` is monthly. Craigslist weekly or daily prices have already been converted
   (`rent_period` and `price_listed` keep the original). Past listings carry past prices; use
   `seen_date` with `zori_zip_month` to adjust.
@@ -353,9 +359,10 @@ enforces it.
 | R-ML-03 | Collaborative filtering uses only swipe history. Its weight grows with the user's own swipes (`w = n / (n + CF_K)`, `CF_K = 10`) and is zero for a room with no swipe history. The household side uses the content model only. |
 | R-PRICE-01 | The suggested price is advice only; the sublessor sets the rent. |
 | R-DATA-01 | Scraped data supplies room facts only. Never display street address, URL, title, original description or post ID. |
-| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". |
+| R-DATA-02 | Synthetic users and listings are labeled synthetic in the database and in the UI. Every demo listing is synthetic; one built from a real scraped room is labeled "Synthetic · real room facts". Around Boston rooms (R-AGG-01) are not Roomr listings: real posts shown as room facts, labeled "Unverified · not on Roomr" and "Real listing · room facts only". |
 | R-LOG-01 | Every state change writes an `event`. Dashboard metrics are computed only from events. |
 | R-UX-01 | Every failed check or refusal tells the user what happened and what they can do next. |
+| R-AGG-01 | A room the scrapers found elsewhere ("Around Boston", section 13.3) is shown only as an external, unverified listing: it never enters a swipe deck, never matches and never gets a chat, and it has no household or landlord on Roomr. It shows room facts only (R-DATA-01; "Original post on {source} (link hidden in the demo)"), runs the R-FLAG-01 price check (a failing room shows "Price far below area median: possible scam" and sorts last), and is ranked only on facts we have (dates, price, commute), labeled "Fit on dates, price and commute only", never "match %". |
 
 ## 10. Simulated checks (`core/verification.py`)
 
@@ -755,6 +762,43 @@ updates the model card. CF already updates after every swipe without retraining.
   never goes back to `live`. On a message the **subletter** sent it cancels only that match
   (Part 0 B, 2026-12-03).
 
+### 13.3 Market aggregation: "Around Boston" (`core/aggregation.py`, R-AGG-01)
+Added in S3 of the React refactor (`web/CLAUDE.md` 3.3). Supply is scattered over Craigslist,
+university portals and social media; Roomr pulls what the scrapers found into one search, merges
+duplicates, runs the same price check, and invites the posters to join. Verified two-sided matching
+is still the product: these rooms are display-only.
+- **What is real:** the frozen snapshot (983 rows of 2026-12-01): Craigslist Boston (two
+  searches), six university off-campus housing portals, past listings from the Internet Archive.
+  Nothing is scraped at runtime. Planned sources (Reddit through its API; Facebook and Instagram
+  through partnerships and users pasting a link to their own post, since Meta platforms don't
+  allow scraping; student-built sites) are listed as "Planned", never with a listing.
+- **Which rooms:** usable active rows (section 6.1) with a monthly price for what is offered
+  (the price-basis rule of section 13.1), minus the Roomr pool's rooms (`source_listing_id`).
+  Portal cross-posts are already one row (`source_hosts` lists every portal); rows linked by
+  `possible_duplicate_of`, and identical Craigslist reposts (same place to about 10 m, price, room
+  type, dates, size and facts), are merged into one entry listing every source. Portal rows are
+  never merged on facts (two identical rooms in one building are two rooms). Each entry has an
+  opaque key (`ext-` + a hash of its scraped ids), a generated description with no roommate claim,
+  the nearest T stop with the scraped walk estimate, `seen_date`, and the price check.
+- **Fit:** the rule score's `date_overlap_frac`, `price_fit` and `commute_fit` parts (section
+  11.2) re-weighted to sum to 1. Habits are unknown and never scored. A post with no start date is
+  never guessed: it has no fit and fails the date filter; an open-ended room covers through the
+  request's end.
+- **Hard filters** (`external_for`): the eligibility rules that need no household or landlord:
+  date overlap >= `MIN_OVERLAP_FRAC`, rent <= budget, a step-free need met by a step-free entry or
+  an elevator. Sorted by fit; price-flagged rooms are kept but sorted last. The tab's headline
+  counts every room and says how many are flagged as possible scams; the text at the end of the
+  deck and in the no-match state counts only rooms that pass the price check.
+- **Invite:** `services.invite_external_poster` logs `external_invite_sent` (ref: the subletter;
+  payload: the key), once per (subletter, room); a repeat answers ok and logs nothing. No contact
+  details exist or are used. The dashboard counts the invites (`Dashboard.market`).
+- **Market coverage** (`market_coverage`): rows scraped, by origin (Craigslist, portals, Internet
+  Archive), active, usable, priced, duplicates merged (portal cross-posts and reposts), rooms on
+  Roomr vs. Around Boston, price-flagged rooms, and the sources registry with last crawl dates.
+- Entries are real posts shown as room facts, not synthetic: they carry "Unverified · not on
+  Roomr" and "Real listing · room facts only" instead of the "Synthetic" badge (R-DATA-02 covers
+  Roomr's own users and listings).
+
 ## 14. The app
 
 ### 14.1 Windows and live refresh
@@ -943,6 +987,7 @@ The build is done when every item below works, run through the four windows with
 - [ ] L3. Subletter: the form only offers allowed values (name list, period dropdown, budget slider, work-area list, fixed answers); submitting creates the profile with `is_audience=True`.
 - [ ] L4. Subletter: the deck shows cards with match %, 2–3 true reasons, 1–2 watch-outs, and "Ranked by: hybrid model".
 - [ ] L5. Subletter: after each swipe the counter increases, the CF weight bar grows, and the remaining cards re-order. By swipe 8, at least one card shows "Because you liked the room in ...".
+- [ ] L5b. Subletter (React window): open **Around Boston**: "{n} more rooms elsewhere fit your dates and budget" (at least 5 for the default answers), each card with its source badges, "Unverified · not on Roomr", "Fit on dates, price and commute only", the price check and **Ask them to join Roomr** (section 13.3).
 - [ ] L6. Admin: **Show ranking before/after swipes** shows the top 5 at 0 swipes next to the top 5 now (the same rooms, the ones still in the deck, with each room's move).
 - [ ] L7. Admin: **Pick contrast pair** returns A and B with a gap of at least 30 points and switches the sublessor and landlord windows to A's people.
 - [ ] L8. Sublessor as A: the audience spotlight shows a high match % and a top rank, with reasons.
@@ -1014,6 +1059,11 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_RT_ML_01_fallback` | CF off -> content mode; models missing -> rules mode; label shown in each |
 | `test_RT_ML_02_monotone` | sweeping commute up (or price ratio up) never raises the content score |
 | `test_RT_DATA_01_no_scraped_identifiers` | rendered card data never includes address, URL, title, original description |
+| `test_RT_AGG_01_external_listings` | Around Boston rooms: active, priced, never a pool room, cross-posts and reposts merged, the price check on each (the known scam-priced rows flagged), generated descriptions, no identifier (R-AGG-01, R-DATA-01) |
+| `test_RT_AGG_02_external_fit_uses_known_facts_only` | the fit is the date, price and commute parts re-weighted; habits never change it; unknown dates are never guessed; the hard filters |
+| `test_RT_AGG_03_invite_idempotent` | one `external_invite_sent` per (subletter, room); refusals with a next step; the dashboard counts it |
+| `test_S3_default_live_audience_sees_rooms_elsewhere` | the default LIVE audience sees at least 5 rooms in Around Boston |
+| `test_S3_market_coverage_matches_the_snapshot` | 983 rows; Craigslist, 6 portals and the Internet Archive live; planned sources with no listings |
 | `test_ML_beats_random` | content model AUC at least random + 0.1 on held-out users |
 | `test_ML_hybrid_curve` | hybrid at k = 10 is not worse than content-only at k = 10 by more than 2 standard errors of the paired difference (section 12.5) |
 | `test_scenarios_load` | every preset in section 15.4 (F12 included) loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
@@ -1390,4 +1440,10 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   added; preset F12; schema additions in section 8; the Streamlit listing form gained "Your lease
   ends" and "Lease on file" and its staff queue Approve / Reject for ownership reviews. Spec sheet:
   B5 (R-TRUST-04, R-TRUST-05), B2 (property records as a fictional stand-in), B8 and Part C (F12).
+- Decided 2026-12-06 (React refactor S3, unattended; `web/CLAUDE.md` 3.3 and section 14): rule
+  R-AGG-01 and section 13.3 (Around Boston: rooms found elsewhere, display-only and unverified;
+  the invite to their posters; market coverage), checklist line L5b, and the snapshot columns
+  `origin` and `source_hosts`. Identical Craigslist reposts are merged; a post without a start date
+  never passes the date filter. The Streamlit backup is unchanged. Spec sheet: B5 (R-AGG-01), B2
+  (the scraped sources as a supply story), B8 and Part C (L5b).
 - A move-out dispute path to staff is out of scope unless time allows.

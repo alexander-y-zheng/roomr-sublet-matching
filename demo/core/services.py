@@ -373,9 +373,11 @@ def _zip_centroids() -> dict[str, tuple[float, float]]:
         return {row["zip"].zfill(5): (float(row["lat"]), float(row["lon"])) for row in csv.DictReader(f)}
 
 
-def describe_listing(neighborhood: str, beds: int | None, n_roommates: int, facts: Sequence[str],
+def describe_listing(neighborhood: str, beds: int | None, n_roommates: int | None, facts: Sequence[str],
                      room_type: str = RoomType.PRIVATE_ROOM.value) -> str:
-    """Template description in the listing's own room type (never scraped text, R-DATA-01)."""
+    """Template description in the listing's own room type (never scraped text, R-DATA-01).
+    `n_roommates=None` (a room listed elsewhere, with no household on Roomr, R-AGG-01) says
+    nothing about roommates."""
     if room_type == RoomType.ENTIRE_UNIT.value:
         text = f"Entire {beds}-bedroom apartment in {neighborhood}." if beds else f"Entire apartment in {neighborhood}."
     else:
@@ -384,7 +386,7 @@ def describe_listing(neighborhood: str, beds: int | None, n_roommates: int, fact
         text = f"{kind} in {unit} in {neighborhood}."
     if facts:
         text += " " + " · ".join(facts) + "."
-    if n_roommates == 0 and room_type == RoomType.ENTIRE_UNIT.value:
+    if n_roommates is None or (n_roommates == 0 and room_type == RoomType.ENTIRE_UNIT.value):
         return text
     return text + f" {n_roommates} roommate{'' if n_roommates == 1 else 's'} staying."
 
@@ -399,6 +401,40 @@ def _household_problem(household: Mapping[str, Any], roommate_names: Sequence[st
     if any(_first_name_problem(n) for n in roommate_names):
         return "Roommates go by first name only."
     return None
+
+
+def invite_external_poster(subletter_id: int, external_key: str) -> Result:
+    """R-AGG-01 (web/CLAUDE.md 3.3): ask the poster of a room listed elsewhere (Around Boston) to
+    join Roomr. Simulated: no contact details exist or are used, so only the event is recorded
+    (R-LOG-01). Idempotent per (subletter, entry): a second invite logs nothing."""
+    from core import aggregation  # aggregation imports this module (describe_listing)
+
+    try:
+        entry = aggregation.find_external((external_key or "").strip())  # cached; outside the write lock
+        missing = False
+    except (SnapshotError, OSError):
+        entry, missing = None, True
+    with db.session_scope(write=True) as s:
+        user = _user(s, subletter_id, Role.SUBLETTER)
+        if user is None:
+            return _refuse(s, "invite_external_poster", "Only a subletter can invite a poster to Roomr.",
+                           "Pick a subletter persona.", actor_id=subletter_id)
+        if not _verified(user):
+            return _refuse(s, "invite_external_poster", "Verify your school email before you invite anyone.",
+                           NOT_VERIFIED_STEP, actor_id=user.id)
+        if missing:
+            return _refuse(s, "invite_external_poster", "The scraped market data isn't available on this machine.",
+                           "Put the frozen snapshot in demo/data_frozen/ and generate the pool, then try again.",
+                           actor_id=user.id)
+        if entry is None:
+            return _refuse(s, "invite_external_poster", "That room isn't in Around Boston.",
+                           "Reload Around Boston and pick a room from the list.", actor_id=user.id)
+        done = f"{config.AGG_INVITE_SENT}."
+        if entry.key in aggregation.invited_keys(s, user.id):
+            return Result(True, done, "", {"external_key": entry.key, "already_sent": True})
+        _log(s, EventKind.EXTERNAL_INVITE_SENT, actor_id=user.id, ref=user, external_key=entry.key,
+             sources=list(aggregation.source_names(entry.sources)), neighborhood=entry.neighborhood, rent=entry.rent)
+        return Result(True, done, "", {"external_key": entry.key, "already_sent": False})
 
 
 def _landlord_approved_listing(s: Session, listing_id: int) -> bool:
