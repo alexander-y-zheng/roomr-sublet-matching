@@ -32,6 +32,7 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
   useEffect(() => {
     let last: string | null = null;
     let resetGeneration: string | null = null;
+    let generation: string | null | undefined; // undefined until the first change
     return subscribeLive((change) => {
       const next = signatureOf(change);
       // The baseline read and the stream's first message can arrive in either order, so a change
@@ -42,7 +43,11 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
       last = next;
       for (const listener of listeners) listener(change);
       if (!fresh) return;
-      if (change.reset && change.generation !== resetGeneration) {
+      // A stream that reconnected across a whole load (or a new leader tab) never says `reset`, but
+      // its generation is new (review round 4).
+      const newGeneration = generation !== undefined && change.generation !== generation;
+      generation = change.generation;
+      if ((change.reset || newGeneration) && change.generation !== resetGeneration) {
         // A scenario load erased the database and reuses its ids: drop the cached reads once per
         // load (its first reset message), so no window shows the previous preset's person under a
         // reused id. A load sends several reset messages (every change until its scenario is

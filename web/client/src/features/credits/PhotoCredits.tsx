@@ -44,9 +44,14 @@ export function PhotoCredits() {
               {credits.data.photos.map((p) => (
                 <li key={p.id} id={`credit-${p.id}`} className="credits__item">
                   <span className="credits__thumb-wrap">
-                    <img className="credits__thumb" src={p.src} alt={`Illustrative photo: ${p.title}`} loading="lazy" />
+                    <img
+                      className="credits__thumb"
+                      src={p.src}
+                      alt={p.neighborhood ? `Illustrative photo of ${p.neighborhood}` : "Illustrative photo · not this room"}
+                      loading="lazy"
+                    />
                     <span className="credits__thumb-label" aria-hidden="true">
-                      Illustrative
+                      Illustrative photo
                     </span>
                   </span>
                   <div className="credits__meta">

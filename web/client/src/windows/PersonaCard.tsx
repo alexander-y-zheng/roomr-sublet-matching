@@ -66,7 +66,7 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
         <Avatar name={u.name} size="lg" />
         <div className="persona__who">
           <h1 className="persona__name">{u.name}</h1>
-          <p className="persona__line">{subtitle(session.label, u.name)}</p>
+          <p className="persona__line">{u.school ?? subtitle(session.label, u.name)}</p>
           <div className="persona__badges">
             <SyntheticBadge />
             {u.is_audience && <Badge tone="sky">Audience profile</Badge>}
@@ -74,7 +74,7 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
               (u.verified ? (
                 <VerifiedBadge>School email verified</VerifiedBadge>
               ) : u.locked ? (
-                <NotVerifiedBadge>Locked</NotVerifiedBadge>
+                <NotVerifiedBadge />
               ) : (
                 <StatusBadge status="unverified" label="Not verified" />
               ))}

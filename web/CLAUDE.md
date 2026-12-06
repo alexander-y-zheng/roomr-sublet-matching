@@ -1416,3 +1416,13 @@ reads this after the run.
   result toasts, such as Demo Control's "Loaded ...", stay their 5 s (review round 3).
 - 2026-12-06 · S4 · An unverified student shows an amber "Not verified" badge with "Simulated
   check", red only when locked, as the Streamlit backup does (review round 3).
+- 2026-12-06 · S4 · A persona pinned before the menu lists it (S5/S6 pin a cast member right after
+  signing them up) is kept while the menu refetches, and dropped only if a menu read made after the
+  pin still doesn't list it; pinning refetches the menu (review round 4). A stream that reconnects
+  across a whole load never says `reset`, so a new generation counts as a load too.
+- 2026-12-06 · S4 · Payment "Held" is green: money held on the platform until move-in is the good
+  state after paying (L12), next to a green room on hold (review round 4).
+- 2026-12-06 · S4 · Known limit (S1's stream, not changed here): an action taken within one poll
+  (0.4 s) of a scenario load's end is folded into the load's last reset message, which never
+  toasts; the windows still refetch and show it. On demo day nothing acts that fast after a load;
+  the toast e2e test waits until the window shows a first clock move before acting.

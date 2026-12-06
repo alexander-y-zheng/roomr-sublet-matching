@@ -106,6 +106,7 @@ export function DesignSheet() {
           <SyntheticBadge source="scraped" />
           <SimulatedBadge />
           <VerifiedBadge />
+          <StatusBadge status="unverified" label="Not verified" />
           <NotVerifiedBadge />
           <UnverifiedExternalBadge />
           <RealFactsBadge />

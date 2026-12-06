@@ -40,12 +40,16 @@ export interface Resolved {
  * the URL on load: the current marker becomes its baseline, so a reload keeps the pin, unless the
  * URL says it was made in another reset generation (`pinGeneration`, the `asg` parameter): a tab
  * reopened or reloaded across a scenario load never acts as whoever now has that id.
+ * `optionsKnown` false means the options were read before the pin was made (a persona pinned right
+ * after signing up, before the menu refetched): a pin they don't list is kept, not dropped, until a
+ * newer read says whether it exists (review round 4).
  */
 export function resolvePersona(
   data: Personas,
   pinned: PersonaValue | null,
   pinMarker: string | null,
   pinGeneration: string | null = null,
+  optionsKnown = true,
 ): Resolved {
   const values = data.options.map((o) => o.value);
   const followed: Resolved = { value: data.default ?? null, keepPin: false, pinMarker: null };
@@ -57,6 +61,6 @@ export function resolvePersona(
     const reset = before[0] !== data.marker[0];
     if (reset || (data.suggested !== null && values.includes(data.suggested))) return followed;
   }
-  if (!values.includes(pinned)) return followed;
+  if (!values.includes(pinned)) return optionsKnown ? followed : { value: pinned, keepPin: true, pinMarker: marker };
   return { value: pinned, keepPin: true, pinMarker: marker };
 }

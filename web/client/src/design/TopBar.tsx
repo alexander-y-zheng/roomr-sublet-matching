@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ZoomIn } from "lucide-react";
 import { api, keys, type Health, type PersonaOption } from "../api/client";
 import { NotificationCenter } from "../features/notifications/NotificationCenter";
+import { SyntheticBadge } from "./Badge";
 import { formatDemoClock } from "../format";
 import { ROLE_LABELS, type Role } from "../role";
 import { useSession, type Session } from "../session/SessionProvider";
@@ -91,6 +92,7 @@ function ZoomToggle() {
     <button
       type="button"
       className="topbar__pill topbar__zoom"
+      title="Presenter zoom"
       aria-pressed={on}
       onClick={() => setParams({ zoom: on ? null : "1" })}
     >
@@ -142,6 +144,7 @@ export function TopBar({ role, data, error }: Props) {
       {ready && session && (session.options.length > 0 || role === "sublessor") && (
         <div className="topbar__row topbar__row--persona">
           <ActingAs session={session} />
+          {role === "admin" && session.persona && <SyntheticBadge />}
           {role === "sublessor" && <ContrastButtons session={session} />}
         </div>
       )}

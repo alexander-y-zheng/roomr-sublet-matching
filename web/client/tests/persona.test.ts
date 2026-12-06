@@ -40,6 +40,11 @@ describe("S4 persona following (web 4.2, root 14.1)", () => {
     expect(generationTag(["f6dc7042d29540298f22d97523ea8717", null, null])).toBe("f6dc7042");
   });
 
+  it("a pin the options were read before is kept until a newer read (a persona just signed up, review round 4)", () => {
+    expect(resolvePersona(personas(), "user:9", G1, null, false)).toEqual({ value: "user:9", keepPin: true, pinMarker: G1 });
+    expect(resolvePersona(personas(), "user:9", G1, null, true)).toMatchObject({ value: "user:1", keepPin: false });
+  });
+
   it("a pin that names no current option is dropped", () => {
     expect(resolvePersona(personas(), "user:99", G1)).toMatchObject({ value: "user:1", keepPin: false });
   });

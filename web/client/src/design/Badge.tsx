@@ -49,7 +49,9 @@ export function VerifiedBadge({ children = "Verified" }: { children?: ReactNode 
   );
 }
 
-export function NotVerifiedBadge({ children = "Not verified" }: { children?: ReactNode }) {
+/** Red: a check that failed for good (a locked account). An unverified student who can still try
+ * is amber: `<StatusBadge status="unverified" label="Not verified" />`. */
+export function NotVerifiedBadge({ children = "Locked" }: { children?: ReactNode }) {
   return (
     <Badge tone="brick" icon={<TriangleAlert />}>
       {children}
@@ -85,11 +87,11 @@ export function SourceBadge({ name }: { name: string }) {
 // didn't answer (the sublessor can resend), is amber; failed, refused or cancelled is red.
 const SAGE = new Set([
   "live", "on_hold", "filled", "matched", "landlord_approved", "signed", "paid", "moved_in", "completed",
-  "verified", "pass", "approved", "released_to_sublessor", "returned_to_subletter", "cleared",
+  "verified", "pass", "approved", "held", "released_to_sublessor", "returned_to_subletter", "cleared",
 ]);
 const AMBER = new Set([
   "draft", "pending_landlord", "landlord_no_response", "proposed", "roommates_approved", "landlord_pending",
-  "pending", "unverified", "held", "open", "expired",
+  "pending", "unverified", "open", "expired",
 ]);
 const BRICK = new Set(["rejected", "blocked", "flagged", "removed", "cancelled", "fail", "failed", "locked", "fraud_confirmed"]);
 

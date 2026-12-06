@@ -9,7 +9,7 @@
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--surface-2);
+  border: 2px solid var(--ink-muted);
   border-radius: 50%;
   background: var(--surface);
   color: var(--ink);

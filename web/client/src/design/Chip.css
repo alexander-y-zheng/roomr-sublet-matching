@@ -64,10 +64,11 @@ button.chip:hover {
   border-color: var(--coral);
 }
 
-/* A liked detail: a light coral tint with a terracotta edge (a solid fill read as a red flag). */
+/* A liked detail: a neutral chip with an ink edge and a filled coral heart, so it never reads as a
+   red flag from the back row (review rounds 3 and 4). */
 .chip--pressed {
-  background: #fde3dc;
-  border: 2px solid var(--terracotta);
+  background: var(--surface-2);
+  border: 2px solid var(--ink);
   color: var(--ink);
 }
 

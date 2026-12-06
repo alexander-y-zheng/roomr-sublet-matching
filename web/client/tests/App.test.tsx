@@ -201,6 +201,26 @@ describe("S4 shell", () => {
     act(() => release());
   });
 
+  it("a new generation is treated as a load even when no message says reset (a reconnect, review round 4)", async () => {
+    let name = "Nadia";
+    let release: () => void = () => undefined;
+    fakeApi({
+      ...BASE,
+      "/api/users/1": async () => {
+        if (name !== "Nadia") await new Promise<void>((r) => (release = r));
+        return user({ name });
+      },
+    });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    expect(await screen.findByRole("heading", { name: "Nadia" })).toBeInTheDocument();
+    name = "Quincy";
+    live.emit(change(9, { generation: "g2", scenario: "LIVE", reset: false, initial: true }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Nadia" })).toBeNull());
+    act(() => release());
+    expect(await screen.findByRole("heading", { name: "Quincy" })).toBeInTheDocument();
+  });
+
   it("a scenario load drops a pinned persona and follows the new suggestion", async () => {
     let current = personas();
     fakeApi({ ...BASE, "/api/personas/*": () => current, "/api/users/2": user({ id: 2, name: "Dana" }), "/api/users/2/notifications": [] });

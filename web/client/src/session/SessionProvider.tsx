@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, keys, type PersonaOption, type WindowRole } from "../api/client";
 import { generationTag, markerKey, resolvePersona, userIdOf, type PersonaValue } from "./persona";
@@ -29,25 +29,37 @@ const SessionContext = createContext<Session | null>(null);
  * anyone else (R-PRIV-01; S1 decision).
  */
 export function SessionProvider({ role, children }: { role: WindowRole; children: ReactNode }) {
+  const queryClient = useQueryClient();
   const personas = useQuery({ queryKey: keys.personas(role), queryFn: () => api.personas(role) });
   const pinned = useSearchParam("as");
   const pinGeneration = useSearchParam("asg");
   // What this window knows about the pin in its URL: the marker it belongs to (null: read from the
-  // URL on load, not yet seen with data) and whether it was dropped (the URL still holds it until
-  // the effect below removes it; meanwhile it must not count as a fresh pin).
-  const [pin, setPin] = useState<{ value: PersonaValue; marker: string | null; dropped: boolean } | null>(null);
+  // URL on load, not yet seen with data), whether it was dropped (the URL still holds it until the
+  // effect below removes it; meanwhile it must not count as a fresh pin), and when the options it
+  // was checked against were read (`since`: a pin made after that read may not be listed yet).
+  const [pin, setPin] = useState<{ value: PersonaValue; marker: string | null; dropped: boolean; since: number } | null>(
+    null,
+  );
   const data = personas.data;
   const known = pin !== null && pin.value === pinned ? pin : null;
+  const optionsKnown = known === null || personas.dataUpdatedAt > known.since;
   const resolved = useMemo(
     () =>
       data
-        ? resolvePersona(data, known?.dropped ? null : pinned, known?.marker ?? null, pinGeneration)
+        ? resolvePersona(data, known?.dropped ? null : pinned, known?.marker ?? null, pinGeneration, optionsKnown)
         : { value: null, keepPin: true, pinMarker: known?.marker ?? null },
-    [data, pinned, known?.dropped, known?.marker, pinGeneration],
+    [data, pinned, known?.dropped, known?.marker, pinGeneration, optionsKnown],
   );
 
   const next =
-    pinned === null ? null : { value: pinned, marker: resolved.pinMarker, dropped: Boolean(known?.dropped) || !resolved.keepPin };
+    pinned === null
+      ? null
+      : {
+          value: pinned,
+          marker: resolved.pinMarker,
+          dropped: Boolean(known?.dropped) || !resolved.keepPin,
+          since: known?.since ?? personas.dataUpdatedAt,
+        };
   if (data && (next?.value !== pin?.value || next?.marker !== pin?.marker || next?.dropped !== pin?.dropped)) {
     // React's "adjust state while rendering" pattern: no effect, no extra paint with a stale pin.
     setPin(next);
@@ -59,10 +71,12 @@ export function SessionProvider({ role, children }: { role: WindowRole; children
 
   const setPersona = useCallback(
     (value: PersonaValue) => {
-      setPin({ value, marker: data ? markerKey(data.marker) : null, dropped: false });
+      setPin({ value, marker: data ? markerKey(data.marker) : null, dropped: false, since: personas.dataUpdatedAt });
       setParams({ as: value, asg: data ? generationTag(data.marker) : null });
+      // A persona made a moment ago (a sign-up) may not be in the menu yet: read it again.
+      void queryClient.invalidateQueries({ queryKey: keys.personas(role) });
     },
-    [data],
+    [data, personas.dataUpdatedAt, queryClient, role],
   );
 
   const options = useMemo(() => data?.options ?? [], [data]);

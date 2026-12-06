@@ -98,7 +98,7 @@ describe("S4 Badge (R-DATA-02, R-AGG-01, root section 10)", () => {
     expect(statusTone("pending_landlord")).toBe("amber");
     expect(statusTone("landlord_no_response")).toBe("amber");
     expect(statusTone("roommates_approved")).toBe("amber");
-    expect(statusTone("held")).toBe("amber");
+    expect(statusTone("held")).toBe("sage"); // money held on the platform is the good state after paying (round 4)
     expect(statusTone("blocked")).toBe("brick");
     expect(statusTone("cancelled")).toBe("brick");
     expect(statusTone("something_new")).toBe("neutral");

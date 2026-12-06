@@ -8,10 +8,15 @@ import { loadPreset } from "./helpers";
 const SHOTS = "test-results/screens/S4";
 type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
+/** A window, open the way the demo's windows are: with its live stream connected. (A stream's first
+ * message carries no events, S1, so a toast for something done before the stream connected never
+ * shows; on demo day the windows are open long before anyone acts.) */
 async function open(browser: Browser, role: WindowRole, width: number): Promise<Page> {
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width, height: 900 } });
   const page = await context.newPage();
+  const stream = page.waitForResponse((r) => r.url().endsWith("/api/stream"));
   await page.goto(`/?role=${role}`);
+  await stream;
   return page;
 }
 
@@ -125,10 +130,17 @@ test("S4 a notification for the acting persona slides in as a toast within 2 s",
   const maya = await suggested(request, "sublessor");
   await expect(sublessor.getByRole("heading", { name: "Maya" })).toBeVisible();
   const mayaId = Number(maya.value.replace("user:", ""));
+  // The live stream reports a load as reset messages, its last one when the scenario is recorded,
+  // and never toasts them (S1). An action within one poll (0.4 s) of the load's end is folded into
+  // that last reset message, so first move the clock an hour and wait until the window shows it:
+  // the stream has then caught up with the load.
+  await request.post("/api/admin/clock/advance", { data: { hours: 1 } });
+  await expect(status(sublessor).getByText("Tue, Dec 8, 10:00 AM")).toBeVisible();
   const before = (await (await request.get(`/api/users/${mayaId}/notifications`)).json()) as { id: number }[];
 
-  // Another window acts (Demo Control's +72 hours: the landlord's request times out, F3).
-  const advanced = await request.post("/api/admin/clock/advance", { data: { hours: 72 } });
+  // Another window acts (Demo Control's clock, 72 hours in all: the landlord's request times out, F3).
+  const advanced = await request.post("/api/admin/clock/advance", { data: { hours: 71 } });
+  const advancedAt = Date.now();
   expect(((await advanced.json()) as { ok: boolean }).ok).toBe(true);
   const after = (await (await request.get(`/api/users/${mayaId}/notifications`)).json()) as { id: number; text: string }[];
   const fresh = after.filter((n) => !before.some((b) => b.id === n.id));
@@ -137,7 +149,7 @@ test("S4 a notification for the acting persona slides in as a toast within 2 s",
   if (!newest) throw new Error("no new notification");
 
   const toasts = sublessor.getByRole("status", { name: "Notifications" });
-  await expect(toasts.getByText(newest.text)).toBeVisible({ timeout: 2_000 });
+  await expect(toasts.getByText(newest.text)).toBeVisible({ timeout: Math.max(1, 2_000 - (Date.now() - advancedAt)) });
   await expect(sublessor.getByRole("button", { name: `Notifications, ${fresh.length} new` })).toBeVisible();
   // The toast sits below the top bar, never over Acting as, the bell or Presenter zoom (review round 1).
   const toast = toasts.getByText(newest.text);

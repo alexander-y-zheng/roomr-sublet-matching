@@ -50,8 +50,11 @@ export function NotificationCenter({ userId }: { userId: number }) {
     clear("notification");
   }, [clear]);
 
+  const generation = useRef<string | null | undefined>(undefined);
   useLiveChange((change) => {
-    if (change.reset) {
+    const newGeneration = generation.current !== undefined && change.generation !== generation.current;
+    generation.current = change.generation;
+    if (change.reset || newGeneration) {
       pending.current.clear();
       shown.current.clear();
       setUnread(new Set());

@@ -54,10 +54,10 @@
 
 .gallery__dot {
   flex: 1;
-  height: 4px;
+  height: 5px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 2px rgba(43, 35, 32, 0.35);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 3px rgba(43, 35, 32, 0.55);
 }
 
 .gallery__dot--on {
