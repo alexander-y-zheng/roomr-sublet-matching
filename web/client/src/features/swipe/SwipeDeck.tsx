@@ -1,25 +1,24 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
-import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, ApiError, keys, type ListingCard, type ListingDeck } from "../../api/client";
+import { AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, keys, type ListingCard, type ListingDeck } from "../../api/client";
 import { Refusal } from "../../design/Refusal";
 import { useReduceMotion } from "../../design/motion";
+import { formatMoney } from "../../format";
+import type { MatchNews } from "../deals/MatchBanner";
 import { holdBack, releaseHoldBack } from "../notifications/holdBack";
 import { LearningBar } from "./LearningBar";
 import { RoomCard } from "./RoomCard";
 import { SwipeButtons, type PassReason } from "./SwipeButtons";
-import { openingPhoto, rankMoves, rotationFor, stampOpacity, swipeDecision, type SwipeDirection } from "./threshold";
+import { DragCard, failure, type Motion } from "./DragCard";
+import { openingPhoto, rankMoves, type SwipeDirection } from "./threshold";
 import { UpNext } from "./UpNext";
 import "./SwipeDeck.css";
 
 export const MATCH_KIND = "match_created";
 const MOVES_SHOWN_MS = 3000; // how long ▲ / ▼ stay on a moved Up next row
 
-export interface MatchNews {
-  matchId: number;
-  other: string;
-  place: string;
-}
+export type { MatchNews } from "../deals/MatchBanner";
 
 interface Props {
   userId: number;
@@ -32,86 +31,6 @@ interface Props {
   paused?: boolean;
   /** What the deck shows when it has no card (the no-match state, F10, and the end of the deck). */
   empty: (deck: ListingDeck) => ReactNode;
-}
-
-interface Motion {
-  dir: SwipeDirection;
-  /** The card is coming back after a refusal (it springs back from the side it left by). */
-  back: boolean;
-  reduce: boolean;
-}
-
-const variants = {
-  enter: (m: Motion) =>
-    m.back && !m.reduce ? { x: m.dir === "like" ? 420 : -420, opacity: 0, scale: 1 } : { x: 0, opacity: 0, scale: m.reduce ? 1 : 0.95 },
-  center: { x: 0, opacity: 1, scale: 1, rotate: 0, transition: { type: "spring" as const, stiffness: 420, damping: 34 } },
-  exit: (m: Motion) =>
-    m.reduce
-      ? { opacity: 0, transition: { duration: 0.2 } }
-      : {
-          x: (m.dir === "like" ? 1 : -1) * Math.max(700, typeof window === "undefined" ? 700 : window.innerWidth),
-          rotate: m.dir === "like" ? 18 : -18,
-          opacity: 0,
-          transition: { duration: 0.3, ease: "easeIn" as const },
-        },
-};
-
-interface DragProps {
-  listingId: number;
-  label: string;
-  disabled: boolean;
-  motion: Motion;
-  onCommit: (dir: SwipeDirection) => void;
-  children: ReactNode;
-}
-
-/** The card on top: it follows the pointer, tilts up to ±15° and shows the LIKE or PASS stamp as it
- * goes; a release past 120 px, or a fling, commits; a shorter release springs back (web 5.3). A tap
- * on the photo (under 8 px) still changes the photo (PhotoGallery). */
-const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard({ listingId, label, disabled, motion: m, onCommit, children }, ref) {
-  const x = useMotionValue(0);
-  const rotate = useTransform(x, (v) => (m.reduce ? 0 : rotationFor(v)));
-  const like = useTransform(x, (v) => stampOpacity(v, "like"));
-  const pass = useTransform(x, (v) => stampOpacity(v, "pass"));
-  const onDragEnd = (_: unknown, info: PanInfo) => {
-    const dir = swipeDecision(info.offset.x, info.velocity.x);
-    if (dir) onCommit(dir);
-    else void animate(x, 0, { type: "spring", stiffness: 500, damping: 32 });
-  };
-  return (
-    <motion.div
-      ref={ref}
-      className="swipecard"
-      aria-label={label}
-      style={{ x, rotate }}
-      custom={m}
-      variants={variants}
-      initial="enter"
-      animate="center"
-      exit="exit"
-      drag={disabled ? false : "x"}
-      dragMomentum={false}
-      dragElastic={0.85}
-      dragSnapToOrigin={false}
-      onDragEnd={onDragEnd}
-      data-testid="swipe-card"
-      data-listing-id={listingId}
-    >
-      <motion.span className="swipecard__stamp swipecard__stamp--like" style={{ opacity: like }} aria-hidden="true">
-        LIKE
-      </motion.span>
-      <motion.span className="swipecard__stamp swipecard__stamp--pass" style={{ opacity: pass }} aria-hidden="true">
-        PASS
-      </motion.span>
-      {children}
-    </motion.div>
-  );
-});
-
-/** A request that failed outright (network, a 4xx) as a refusal with a next step (R-UX-01). */
-function failure(error: unknown): { message: string; next_step: string } {
-  if (error instanceof ApiError) return { message: error.message, next_step: error.nextStep || "Try again, or reload the window." };
-  return { message: "Something went wrong on our side.", next_step: "Try again, or reload the window." };
 }
 
 /**
@@ -319,7 +238,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
                 {top && (
                   <DragCard
                     key={top.listing_id}
-                    listingId={top.listing_id}
+                    dataId={{ "data-listing-id": top.listing_id }}
                     label={`Swipe card: ${top.neighborhood}`}
                     disabled={busy}
                     motion={motionState}
@@ -363,7 +282,10 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
             </div>
             {refusal && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
           </div>
-          <UpNext cards={rest} moves={moves} />
+          <UpNext
+            items={rest.map((c) => ({ id: c.listing_id, title: c.neighborhood, detail: formatMoney(c.rent), spoken: `${formatMoney(c.rent)} a month`, pct: c.match_pct }))}
+            moves={moves}
+          />
         </div>
       )}
     </div>

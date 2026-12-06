@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { MailCheck, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { api, ApiError, keys, type ApiResult, type User } from "../../api/client";
-import { Badge } from "../../design/Badge";
-import { Button } from "../../design/Button";
-import { Card } from "../../design/Card";
-import { Refusal } from "../../design/Refusal";
-import { useToast } from "../../design/Toast";
-import { plural } from "../../format";
+import { api, ApiError, keys, type ApiResult, type User } from "../api/client";
+import { Badge } from "../design/Badge";
+import { Button } from "../design/Button";
+import { Card } from "../design/Card";
+import { Refusal } from "../design/Refusal";
+import { useToast } from "../design/Toast";
+import { plural } from "../format";
 import { Field } from "./fields";
 
 export const MAX_TRIES = 3; // config.MAX_VERIFY_TRIES

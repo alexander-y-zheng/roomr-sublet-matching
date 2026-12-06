@@ -6,7 +6,7 @@ import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
 import { formatMoney } from "../../format";
-import { Field, FURNISHED_LABELS, HabitFields, Segmented } from "./fields";
+import { Field, FURNISHED_LABELS, HabitFields, Segmented } from "../fields";
 
 interface Draft {
   name: string;

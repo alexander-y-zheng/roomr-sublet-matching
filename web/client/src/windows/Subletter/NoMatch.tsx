@@ -7,7 +7,7 @@ import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
 import { useToast } from "../../design/Toast";
 import { formatMoney } from "../../format";
-import { Field } from "./fields";
+import { Field } from "../fields";
 
 export const WAITLISTED = "You're on the waitlist: we'll alert you here when a new room fits.";
 

@@ -4,8 +4,8 @@ import { api, keys } from "../../api/client";
 import { StatusBadge } from "../../design/Badge";
 import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
-import { Chat } from "../../features/chat/Chat";
-import { DealCard } from "../../features/deals/DealCard";
+import { Chat } from "../chat/Chat";
+import { DealCard } from "./DealCard";
 import { setParams, useSearchParam } from "../../session/url";
 
 export const MATCH_PARAM = "match"; // the open match, kept in the URL so a reload keeps it

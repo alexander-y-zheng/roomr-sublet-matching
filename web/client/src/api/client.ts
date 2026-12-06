@@ -31,6 +31,12 @@ export type SignUpBody = Schemas["SignUpIn"];
 export type AudienceBody = Schemas["AudienceIn"];
 export type RequestBody = Schemas["RequestIn"];
 export type ListingSwipeBody = Schemas["ListingSwipeIn"];
+export type SubletterCard = Schemas["SubletterCardOut"];
+export type SubletterDeck = Schemas["SubletterDeckOut"];
+export type Spotlight = Schemas["SpotlightOut"];
+export type LandlordOption = Schemas["LandlordOptionOut"];
+export type ListingBody = Schemas["ListingIn"];
+export type SubletterSwipeBody = Schemas["SubletterSwipeIn"];
 export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
@@ -111,6 +117,23 @@ export const api = {
   invite: (userId: number, externalKey: string) =>
     postJson(`/api/subletters/${userId}/external-invites`, { external_key: externalKey }),
 
+  // Sublessor window (web/CLAUDE.md 6.3). Each POST is one service call; refusals resolve.
+  listingsOf: (userId: number) => getJson<Listing[]>(`/api/sublessors/${userId}/listings`),
+  createListing: (userId: number, body: ListingBody) => postJson(`/api/sublessors/${userId}/listings`, body),
+  landlords: () => getJson<LandlordOption[]>("/api/landlords"),
+  /** The price reference for the listing form (R-PRICE-01: advice only); `text` is null without one. */
+  priceSuggestion: (roomType: string, neighborhood: string, zip: string) =>
+    getJson<{ text: string | null }>(
+      `/api/price-suggestion?${new URLSearchParams({ room_type: roomType, neighborhood, zip }).toString()}`,
+    ),
+  resendListing: (listingId: number, sublessorId: number) => postJson(`/api/listings/${listingId}/resend`, { sublessor_id: sublessorId }),
+  householdDeck: (listingId: number) => getJson<SubletterDeck>(`/api/listings/${listingId}/deck`),
+  listingLikes: (listingId: number) => getJson<SubletterCard[]>(`/api/listings/${listingId}/likes`),
+  spotlight: (listingId: number) => getJson<Spotlight | null>(`/api/listings/${listingId}/spotlight`),
+  swipeSubletter: (listingId: number, body: SubletterSwipeBody) => postJson(`/api/listings/${listingId}/swipes`, body),
+  roommateDecide: (approvalId: number, approve: boolean, reason: string | null = null) =>
+    postJson(`/api/roommate-approvals/${approvalId}`, { approve, reason }),
+
   // Matches and the deal steps both student windows share.
   listing: (id: number) => getJson<Listing>(`/api/listings/${id}`),
   matches: (userId: number) => getJson<Match[]>(`/api/users/${userId}/matches`),
@@ -139,5 +162,11 @@ export const keys = {
   aroundBoston: (id: number) => ["around-boston", id] as const,
   matches: (id: number) => ["matches", id] as const,
   listing: (id: number) => ["listing", id] as const,
+  listingsOf: (userId: number) => ["listings-of", userId] as const,
+  landlords: ["landlords"] as const,
+  priceSuggestion: (roomType: string, neighborhood: string, zip: string) => ["price-suggestion", roomType, neighborhood, zip] as const,
+  householdDeck: (listingId: number) => ["household-deck", listingId] as const,
+  listingLikes: (listingId: number) => ["listing-likes", listingId] as const,
+  spotlight: (listingId: number) => ["spotlight", listingId] as const,
   messages: (matchId: number, viewerId: number) => ["messages", matchId, viewerId] as const,
 };
