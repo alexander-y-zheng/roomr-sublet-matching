@@ -129,6 +129,9 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
   const deck = useQuery({ queryKey: keys.deck(userId), queryFn: () => api.deck(userId) });
   const [gone, setGone] = useState<ReadonlySet<number>>(() => new Set());
   const [held, setHeld] = useState<number | null>(null);
+  const [repinAfter, setRepinAfter] = useState<number | null>(null);
+  const [stackHeight, setStackHeight] = useState<number | null>(null);
+  const stack = useRef<HTMLDivElement>(null);
   const [seenMode, setSeenMode] = useState<string | null>(null);
   const [motionState, setMotionState] = useState<Motion>({ dir: "like", back: false, reduce });
   const [busy, setBusy] = useState(false);
@@ -145,11 +148,17 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
 
   // React's "adjust state while rendering" pattern (no effect, no stale paint). A ranking-mode
   // switch lets go of the held card, so the deck shows its new top (F11).
+  // After a swipe, the next card is the re-ranked deck's top (L5: the remaining cards re-order), so
+  // it shows once the deck read after the swipe arrives; meanwhile the swiped card flies off and
+  // the stack keeps its height.
   const modeChanged = data !== undefined && seenMode !== null && data.mode_label !== seenMode;
   if (data && data.mode_label !== seenMode) setSeenMode(data.mode_label);
+  const waiting = repinAfter !== null && deck.dataUpdatedAt <= repinAfter;
+  if (repinAfter !== null && !waiting) setRepinAfter(null);
   const kept = modeChanged ? undefined : cards.find((c) => c.listing_id === held);
-  const top: ListingCard | null = kept ?? cards[0] ?? null;
-  if ((top?.listing_id ?? null) !== held) setHeld(top?.listing_id ?? null);
+  const top: ListingCard | null = waiting ? null : (kept ?? cards[0] ?? null);
+  if (!waiting && (top?.listing_id ?? null) !== held) setHeld(top?.listing_id ?? null);
+  if (!waiting && stackHeight !== null) setStackHeight(null);
   if (data && order?.at !== deck.dataUpdatedAt) {
     const ids = data.cards.map((c) => c.listing_id);
     if (order) {
@@ -190,6 +199,8 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
     setLastPhoto(card.photos[start]?.src ?? null);
     setGone((g) => new Set(g).add(card.listing_id));
     setHeld(null);
+    setRepinAfter(deck.dataUpdatedAt);
+    setStackHeight(stack.current?.offsetHeight ?? null);
     if (liked) holdBack(MATCH_KIND);
     const restore = (why: { message: string; next_step: string }) => {
       if (liked) releaseHoldBack(MATCH_KIND);
@@ -200,6 +211,8 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
         return next;
       });
       setHeld(card.listing_id);
+      setRepinAfter(null);
+      setStackHeight(null);
       setLastPhoto(photoBefore);
       setRefusal(why);
     };
@@ -263,53 +276,58 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
   return (
     <div className="deck">
       <LearningBar nSwipes={data.n_swipes} cfWeight={data.cf_weight} modeLabel={data.mode_label} />
-      {top === null ? (
+      {top === null && !waiting ? (
         empty(data)
       ) : (
         <div className="split">
           <div className="deck__main">
             <p className="deck__count">{plural(cards.length, "room")} in your deck</p>
-            <div className="deck__stack">
+            <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
               <AnimatePresence initial={false} custom={motionState} mode="popLayout">
-                <DragCard
-                  key={top.listing_id}
-                  label={`Swipe card: ${top.neighborhood}`}
-                  disabled={busy}
-                  motion={motionState}
-                  onCommit={(dir) => void commit(dir)}
-                >
-                  <RoomCard
-                    card={top}
-                    photoStart={start}
-                    likedDetail={detail}
-                    onToggleDetail={(fact) => setDetail((d) => (d === fact ? null : fact))}
-                    seenCf={seenCf}
-                  />
-                </DragCard>
+                {top && (
+                  <DragCard
+                    key={top.listing_id}
+                    label={`Swipe card: ${top.neighborhood}`}
+                    disabled={busy}
+                    motion={motionState}
+                    onCommit={(dir) => void commit(dir)}
+                  >
+                    <RoomCard
+                      card={top}
+                      photoStart={start}
+                      likedDetail={detail}
+                      onToggleDetail={(fact) => setDetail((d) => (d === fact ? null : fact))}
+                      seenCf={seenCf}
+                    />
+                  </DragCard>
+                )}
               </AnimatePresence>
             </div>
-            <label className="deck__note">
-              <span>
-                Note with your like (optional){detail ? ` · liking: ${detail}` : ""}
-              </span>
-              <input
-                type="text"
-                value={note}
-                maxLength={noteMax}
-                placeholder="Say why it fits you"
-                onChange={(event) => setNote(event.target.value)}
+            <div className="deck__actions">
+              <label className="deck__note">
+                <span>
+                  Note with your like (optional){detail ? ` · liking: ${detail}` : ""}
+                </span>
+                <input
+                  type="text"
+                  value={note}
+                  maxLength={noteMax}
+                  placeholder="Say why it fits you"
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <span className="deck__counter" aria-hidden="true">
+                  {note.length}/{noteMax}
+                </span>
+              </label>
+              <SwipeButtons
+                reasons={reasons}
+                busy={busy}
+                disabled={!top}
+                onPass={(reason) => void commit("pass", reason)}
+                onLike={() => void commit("like")}
+                hint="Drag the card, or use the ← and → keys."
               />
-              <span className="deck__counter" aria-hidden="true">
-                {note.length}/{noteMax}
-              </span>
-            </label>
-            <SwipeButtons
-              reasons={reasons}
-              busy={busy}
-              onPass={(reason) => void commit("pass", reason)}
-              onLike={() => void commit("like")}
-              hint="Drag the card, or use the ← and → keys."
-            />
+            </div>
             {refusal && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
           </div>
           <UpNext cards={rest} moves={moves} />
