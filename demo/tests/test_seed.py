@@ -438,6 +438,13 @@ def test_population_loads_the_pool_with_price_checks(seeded):
     assert sum(r.status == ListingStatus.LIVE for r in rooms) == ids.counts["live_listings"]
     assert {u.verification_status for u in _all(User, User.role != Role.LANDLORD.value)} == {VerificationStatus.VERIFIED}
     assert _events(EventKind.POPULATION_LOADED)[0].payload == ids.counts
+    # R-TRUST-05 (S2): every pool room starts with its lease on file, ending on the first Aug 31 on or
+    # after its sublet, and its tenant confirmed exactly when its landlord has approved it.
+    approved = {ListingStatus.LIVE, ListingStatus.ON_HOLD, ListingStatus.FILLED}
+    assert all(r.lease_on_file and r.lease_end == cast.lease_end_for(r.end_date) >= r.end_date for r in rooms)
+    assert all((r.tenant_confirmed_at == config.DEMO_START) == (r.status in approved) for r in rooms)
+    assert any(r.status not in approved for r in rooms)  # the pending pool rooms wait for the landlord
+    assert not _events(EventKind.LISTING_APPROVED)  # the starting state: no event
 
 
 def test_population_refuses_a_room_that_fails_the_price_check(seeded, monkeypatch):

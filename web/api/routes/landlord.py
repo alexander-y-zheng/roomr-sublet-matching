@@ -40,11 +40,15 @@ def submit_ownership(user_id: PathId,
     if upload is not None and upload.size == 0 and not upload.file_name:
         upload = None  # an empty file input: no document attached
     stored = upload.store() if upload is not None else None
-    r = services.submit_ownership_document(
-        user_id, kind, owner_name, parcel_id, upload.file_name if upload else None, stored,
-        content_type=upload.content_type if upload else None, size_bytes=upload.size if upload else None)
-    if upload is not None and "document_id" not in r.data:
-        upload.discard()  # refused before anything was recorded
+    recorded = False
+    try:
+        r = services.submit_ownership_document(
+            user_id, kind, owner_name, parcel_id, upload.file_name if upload else None, stored,
+            content_type=upload.content_type if upload else None, size_bytes=upload.size if upload else None)
+        recorded = "document_id" in r.data
+    finally:
+        if upload is not None and not recorded:
+            upload.discard()  # refused (or failed) before a document was recorded
     return result(r)
 
 

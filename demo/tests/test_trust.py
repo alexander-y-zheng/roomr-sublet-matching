@@ -121,6 +121,15 @@ def test_RT_OWN_01_service_records_every_outcome(world):
     assert event.payload["status"] == "fail" and event.payload["reason"] == failed.message
     with db.session_scope() as s:
         assert not s.get(Landlord, beacon).account_verified
+    pending = services.submit_ownership_document(beacon_user, "deed", "Beacon Row Realty", "RP-77777-001", "d.pdf")
+    assert pending.data["check"] == "pending" and _events(EventKind.OWNERSHIP_CHECKED)[-1].payload["status"] == "pending"
+    services.approve_ownership_review(pending.data["staff_item_id"])
+    other_user, _ = make_landlord("Ola", "Elmwood Court Holdings", verified=False)
+    passed = ok(services.submit_ownership_document(other_user, **cast.F12_AGREEMENT.form()))
+    event = _events(EventKind.OWNERSHIP_CHECKED)[-1]
+    assert event.payload["status"] == "pass" and event.payload["reason"] == passed.message
+    with db.session_scope() as s:
+        assert len(list(s.exec(select(OwnershipDocument)))) == 3  # fail, pending, pass: one row each
     # Not a landlord: refused with a next step.
     refused = services.submit_ownership_document(world.maya, **cast.F12_AGREEMENT.form())
     assert not refused.ok and refused.next_step == "Pick a landlord under Acting as."
@@ -304,6 +313,19 @@ def test_trust_chain_steps(world):
     assert labels == list(config.TRUST_STEP_LABELS.values())
 
 
+def test_reset_command_clears_the_uploads(seeded, tmp_path, monkeypatch):
+    """Every reset deletes the uploads (web/CLAUDE.md 3.1): `python -m seed.reset` too."""
+    from seed import reset
+
+    folder = tmp_path / "uploads"
+    folder.mkdir()
+    monkeypatch.setenv(config.UPLOADS_DIR_ENV, str(folder))
+    upload = folder / ("b" * 32 + ".png")
+    upload.write_bytes(b"png")
+    assert reset.main(["--scenario", "F12_LANDLORD_OWNERSHIP"]) == 0
+    assert not upload.exists()
+
+
 def test_scenario_load_clears_only_upload_files(tmp_path, monkeypatch):
     folder = tmp_path / "uploads"
     folder.mkdir()
@@ -313,7 +335,7 @@ def test_scenario_load_clears_only_upload_files(tmp_path, monkeypatch):
     keep = folder / "notes.txt"
     keep.write_text("not an upload")
     assert services.uploads_dir() == folder
-    assert services._clear_uploads() == 1
+    assert services.clear_uploads() == 1
     assert not upload.exists() and keep.exists()
     assert services.is_upload_name("0123456789abcdef0123456789abcdef.svg")
     assert not services.is_upload_name("../0123456789abcdef0123456789abcdef.svg")

@@ -28,6 +28,7 @@ def test_RT_OWN_upload_sniffs_the_type_from_the_bytes():
     assert display_name("C:\\fakepath\\deed.pdf") == "deed.pdf"
     assert display_name("../../etc/passwd") == "passwd"
     assert display_name("") is None
+    assert display_name("../../") is None and display_name("..") is None and display_name(".") is None
 
 
 def test_RT_OWN_samples_are_watermarked_and_fictional():

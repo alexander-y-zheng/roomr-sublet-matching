@@ -648,9 +648,10 @@ def is_upload_name(name: str) -> bool:
     return bool(_UPLOAD_NAME.match(name))
 
 
-def _clear_uploads() -> int:
-    """A scenario load deletes the uploaded documents (web/CLAUDE.md 3.1). Only files named like an
-    upload are touched, so a misdirected folder can't be emptied."""
+def clear_uploads() -> int:
+    """A scenario load deletes the uploaded documents (web/CLAUDE.md 3.1; seed.scenarios calls this
+    on every load, the command-line reset included). Only files named like an upload are touched,
+    so a misdirected folder can't be emptied. No event: it isn't demo state."""
     folder = uploads_dir()
     removed = 0
     if folder.is_dir():
@@ -1661,7 +1662,6 @@ def _load_scenario(name: str, actor_id: int | None) -> Result:
         with db.session_scope(write=True) as s:
             return _refuse(s, "load_scenario", f"Unknown scenario {name!r}.", "Pick one from the list.",
                            actor_id=actor_id)
-    _clear_uploads()  # the documents belonged to the erased run (web/CLAUDE.md 3.1)
     try:
         report = scenarios.load_scenario(name)
     except (scenarios.ScenarioError, PopulationError) as error:

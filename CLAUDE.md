@@ -89,7 +89,8 @@ roomr-sublet-matching/
       events.py                 log_event(); every state change calls this
       snapshot.py               loads the usable snapshot rows, fills neighborhoods (section 6.1);
                                 shared by pricing and the generator
-      verification.py           simulated checks (section 10)
+      verification.py           simulated checks (section 10), the ownership check (R-TRUST-04)
+      trust.py                  the trust chain: owner -> tenant -> student steps (R-TRUST-04/05)
       rules.py                  business rules and red flags (section 9)
       pricing.py                price reference from scraped listings (section 13)
       commute.py                commute estimate (section 11.3)
@@ -123,9 +124,11 @@ roomr-sublet-matching/
     assets/
       work_areas.csv            co-op work locations (name, lat, lon), hand-made
       zip_names.csv             place name per ZIP for rooms with no neighborhood (section 6.1)
+      property_records.csv      fictional stand-in for city property records (R-TRUST-04)
     tests/
       test_rules.py  test_matching.py  test_flow.py  test_ml.py  test_live.py  test_privacy.py
       test_seed.py              population, cast, every preset, the reset command (step 6)
+      test_trust.py             ownership verification and tenant confirmation (R-TRUST-04/05)
       test_views.py             AppTest: views never write, every window in every preset,
                                 every landlord and admin control, privacy (step 7 decision 1)
       test_checklist.py         one AppTest item per section 16 line (L1-L14, M1, F1-F11),

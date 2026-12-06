@@ -371,6 +371,7 @@ def load_scenario(name: str) -> LoadReport:
     if name not in PRESETS:
         raise ScenarioError(f"Unknown scenario {name!r}. Pick one of: {', '.join(PRESETS)}.")
     started = time.perf_counter()
+    services.clear_uploads()  # the uploaded documents belonged to the erased run (web/CLAUDE.md 3.1)
     recreated = db.reset_db()
     b = Build()
     for facts in cast.LANDLORDS:

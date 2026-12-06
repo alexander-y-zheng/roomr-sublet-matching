@@ -35,7 +35,9 @@ def sniff(head: bytes) -> str:
 def display_name(raw: str | None) -> str | None:
     """The uploaded file's own name, without any folder part, for "Document on file: <name>"."""
     name = PureWindowsPath(PurePosixPath(raw or "").name).name.strip()
-    return name[:FILE_NAME_MAX] or None
+    if name.strip(".") == "":
+        return None  # "", "." or ".." names no file
+    return name[:FILE_NAME_MAX]
 
 
 class Upload:
