@@ -1,15 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, ApiError } from "./api/client";
-import { useLiveSync } from "./api/useLiveSync";
+import { MotionConfig } from "framer-motion";
+import { useEffect } from "react";
+import { api, ApiError, keys } from "./api/client";
+import { LiveProvider } from "./api/LiveProvider";
+import type { LiveDeps } from "./api/live";
+import { Card } from "./design/Card";
+import { Footer } from "./design/Footer";
+import { ToastProvider } from "./design/Toast";
 import { TopBar } from "./design/TopBar";
-import { ROLE_LABELS, ROLES, roleFromSearch } from "./role";
+import { PhotoCredits } from "./features/credits/PhotoCredits";
+import { DesignSheet } from "./features/design-sheet/DesignSheet";
+import { parseRole, ROLE_LABELS, ROLES, type Role } from "./role";
+import { SessionProvider } from "./session/SessionProvider";
+import { useSearchParam } from "./session/url";
+import { RoleWindow } from "./windows/RoleWindow";
 import "./App.css";
 
-export function App() {
-  const role = roleFromSearch(window.location.search);
-  useLiveSync();
-  const health = useQuery({ queryKey: ["health"], queryFn: api.health });
+function WindowPicker() {
+  return (
+    <Card>
+      <h1>Open a window</h1>
+      <p>Pick the window for this browser tab. Tile three side by side and keep Demo Control in its own tab.</p>
+      <ul className="app__windows">
+        {ROLES.map((r) => (
+          <li key={r}>
+            <a href={`/?role=${r}`}>{ROLE_LABELS[r]}</a>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
+function Shell({ role }: { role: Role | null }) {
+  const page = useSearchParam("page");
+  const health = useQuery({ queryKey: keys.health, queryFn: api.health });
+  const scenarioReady = Boolean(health.data?.ok && health.data.top?.scenario);
   return (
     <div className="app">
       <TopBar
@@ -18,28 +44,52 @@ export function App() {
         error={health.isError ? { status: health.error instanceof ApiError ? health.error.status : null } : null}
       />
       <main className="app__main">
-        <section className="app__card">
-          {role ? (
-            <>
-              <h1>{ROLE_LABELS[role]} window</h1>
-              <p>This window is being rebuilt in React. Its controls arrive in a later section.</p>
-            </>
-          ) : (
-            <>
-              <h1>Open a window</h1>
-              <p>Pick the window for this browser tab. Tile three side by side and keep Demo Control in its own tab.</p>
-              <ul className="app__windows">
-                {ROLES.map((r) => (
-                  <li key={r}>
-                    <a href={`/?role=${r}`}>{ROLE_LABELS[r]}</a>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
+        {page === "credits" ? (
+          <PhotoCredits />
+        ) : page === "design" ? (
+          <DesignSheet />
+        ) : role ? (
+          <RoleWindow role={role} scenarioReady={scenarioReady} />
+        ) : (
+          <WindowPicker />
+        )}
       </main>
-      <footer className="app__footer">All users and listings are synthetic.</footer>
+      <Footer />
     </div>
+  );
+}
+
+/** Presenter zoom (web/CLAUDE.md 5.2): `zoom=1` in this window's URL scales the root font size. */
+function usePresenterZoom() {
+  const zoom = useSearchParam("zoom") === "1";
+  useEffect(() => {
+    document.documentElement.classList.toggle("presenter-zoom", zoom);
+  }, [zoom]);
+}
+
+/**
+ * One window of the demo (web/CLAUDE.md section 4.2). The role comes from `?role=`; each role
+ * window acts as its own persona (`SessionProvider`). Every cached read refetches when the live
+ * stream reports a change (`LiveProvider`), toasts stack top-right (`ToastProvider`), and every
+ * animation follows the viewer's reduced-motion setting (`MotionConfig reducedMotion="user"`,
+ * plus the CSS rule in tokens.css).
+ */
+export function App({ liveDeps }: { liveDeps?: LiveDeps }) {
+  const role = parseRole(useSearchParam("role"));
+  usePresenterZoom();
+  return (
+    <MotionConfig reducedMotion="user">
+      <LiveProvider deps={liveDeps}>
+        <ToastProvider>
+          {role ? (
+            <SessionProvider role={role}>
+              <Shell role={role} />
+            </SessionProvider>
+          ) : (
+            <Shell role={null} />
+          )}
+        </ToastProvider>
+      </LiveProvider>
+    </MotionConfig>
   );
 }

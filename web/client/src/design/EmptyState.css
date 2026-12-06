@@ -1,0 +1,42 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.empty__icon {
+  display: inline-flex;
+  padding: 0.9rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--terracotta);
+}
+
+.empty__icon svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.empty__title {
+  margin: 0.25rem 0 0;
+  font-size: 1.5rem;
+}
+
+.empty__body {
+  max-width: 32rem;
+}
+
+.empty__body p {
+  margin: 0.25rem 0;
+}
+
+.empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

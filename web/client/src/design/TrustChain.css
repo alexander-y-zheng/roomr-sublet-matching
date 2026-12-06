@@ -1,0 +1,184 @@
+.trust {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.trust__chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--surface-2);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.trust__chain:hover {
+  border-color: var(--ink-muted);
+}
+
+.trust__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.trust__arrow {
+  width: 1rem;
+  height: 1rem;
+  color: var(--ink-muted);
+}
+
+.trust__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.trust__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  color: #ffffff;
+}
+
+.trust__dot svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke-width: 3;
+}
+
+.trust__step--pass .trust__dot,
+.trust__detail--pass .trust__dot {
+  background: var(--sage-ink);
+}
+
+.trust__step--fail .trust__dot,
+.trust__detail--fail .trust__dot {
+  background: var(--brick-ink);
+}
+
+.trust__step--pending .trust__dot,
+.trust__detail--pending .trust__dot {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+}
+
+.trust__step--pass .trust__label {
+  color: var(--sage-ink);
+}
+
+.trust__step--fail .trust__label {
+  color: var(--brick-ink);
+}
+
+.trust__step--pending .trust__label {
+  color: var(--ink-muted);
+}
+
+.trust__state {
+  font-weight: 700;
+}
+
+.trust__reason {
+  margin: 0.3rem 0 0;
+  color: var(--brick-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.trust__step--pulse .trust__dot {
+  animation: trust-pulse 0.8s ease-out 1;
+}
+
+@keyframes trust-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(94, 155, 110, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(94, 155, 110, 0);
+  }
+}
+
+.trust__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.trust__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.trust__close {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.trust__close:hover {
+  background: var(--surface-2);
+}
+
+.trust__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.trust__detail {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.trust__detail p {
+  margin: 0;
+}
+
+.trust__detail-label {
+  font-weight: 650;
+}
+
+.trust__detail-status {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.trust__detail--fail .trust__detail-text {
+  color: var(--brick-ink);
+}
+
+.trust__caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--surface-2);
+  font-size: 0.875rem;
+}
+
+.trust__caption p {
+  margin: 0;
+}

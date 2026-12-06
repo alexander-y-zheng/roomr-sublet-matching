@@ -1,0 +1,47 @@
+.persona__head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.persona__who {
+  min-width: 0;
+}
+
+.persona__name {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.persona__line {
+  margin: 0.15rem 0 0.4rem;
+  color: var(--ink-muted);
+}
+
+.persona__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.persona__new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--terracotta);
+}
+
+.persona__new svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.persona__next {
+  margin: 1rem 0 0;
+}

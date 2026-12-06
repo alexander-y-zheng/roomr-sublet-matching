@@ -1,0 +1,46 @@
+.refusal {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--brick);
+  border-radius: 16px;
+  background: var(--brick-tint);
+  color: var(--ink);
+}
+
+.refusal__icon {
+  display: inline-flex;
+  color: var(--brick-ink);
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.refusal__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.refusal__message {
+  margin: 0;
+  font-weight: 700;
+  color: var(--brick-ink);
+}
+
+.refusal__next {
+  margin: 0.25rem 0 0;
+}
+
+.refusal__close {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.refusal__close:hover {
+  background: rgba(43, 35, 32, 0.08);
+}

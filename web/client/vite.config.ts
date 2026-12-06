@@ -18,5 +18,8 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["tests/setup.ts"],
     restoreMocks: true,
+    // tests/tokens.test.ts reads tokens.css as text (`?raw`) to check WCAG contrast; other CSS stays
+    // empty in tests.
+    css: { include: [/tokens\.css/] },
   },
 });

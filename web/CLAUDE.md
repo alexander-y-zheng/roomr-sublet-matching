@@ -1357,3 +1357,72 @@ reads this after the run.
   commits held the photos the review rejected (a logo, a person) and text tying street names to
   scraped posts, and the repo is public (section 8). It was never pushed, so no published history
   is rewritten; the merge itself is the usual `--merge`.
+- 2026-12-06 · S4 · Window state that must survive a reload lives in the URL: `as` (the pinned
+  persona, an option value such as `user:12`), `tab` (the open tab; a second tab set names its own
+  parameter), `zoom=1` (Presenter zoom) and `page` (`credits`, `design`). Changes use
+  `history.replaceState`, so they add no Back-button steps; links built from the URL re-render
+  when it changes, so the Photo credits link and Back to the window keep the current persona.
+- 2026-12-06 · S4 · Persona following mirrors the Streamlit `persona_picker` (root 14.1): with no
+  pin the window acts as the server's `default`; a pin holds until the window's marker changes,
+  and then a scenario load always drops it (a reset reuses ids), a new suggestion or a contrast
+  pick drops it when the suggestion is one of the window's options, and otherwise it stays. A pin
+  read from the URL on load takes the current marker as its baseline, so a reload keeps it, unless
+  its `asg` (the first 8 characters of the reset generation it was made in) names another
+  generation: a tab reloaded or reopened across a scenario load then follows the suggestion
+  instead of acting as whoever now has that id (review round 2). A load's first reset message
+  drops the cached reads (`resetQueries`, all but the top bar's, the forms' choices and the photo
+  credits), so no window shows the previous preset's person under a reused id; its later reset
+  messages (S1 sends one per change until the scenario is recorded) only refetch, or each would
+  blank the windows again (review round 3).
+- 2026-12-06 · S4 · Status colors as text use darker shades (`--sage-ink`, `--amber-ink`,
+  `--brick-ink`, `--sky-ink`) on tints (`--*-tint`), because the spec's fills fail AA as text on
+  white (sage 3.3:1, amber 2.2:1, sky 3.5:1); the fills stay for dots, bars and borders. Coral
+  buttons carry ink text (white is 3.0:1), brick buttons white (4.8:1). `tests/tokens.test.ts`
+  reads `tokens.css` and checks every pair.
+- 2026-12-06 · S4 · Notification toasts come from the live stream's notify lists (S1): an event
+  addressed to the acting persona is toasted with the server's own text once its notification is
+  in the refetched list. A change that carries events reaches the listeners even when its
+  signature was already seen (the baseline read and the stream's first message race). Scenario
+  loads never toast. The toast stack starts below the top bar (`--topbar-h`, measured), so it never
+  covers Acting as, the bell, Presenter zoom or the A/B buttons (review round 1).
+- 2026-12-06 · S4 · The admin window has the scenario loader (**Load scenario** → **Yes, erase and
+  load**) now, because S4's end-to-end test loads a preset from Demo Control; S8 builds the rest
+  of Demo Control around it. The role windows show only the acting persona's card until S5–S7.
+- 2026-12-06 · S4 · `?page=design` is an unlinked design sheet showing every shared component with
+  synthetic sample data. It exists for the visual review of S4 and as a reference for S5–S9; no
+  window links to it.
+- 2026-12-06 · S4 · The footer reads "All Roomr users and listings are synthetic. Around Boston
+  shows real room facts from public posts, unverified." (S3's note: Around Boston rooms are not
+  synthetic).
+- 2026-12-06 · S4 · On a trust chain, a step that hasn't passed says so on the chain itself
+  ("· not yet", "· failed") and a failed step's reason shows under it, so a red "Owner verified"
+  never reads as a pass from the back row (review round 1).
+- 2026-12-06 · S4 · Below 760 px the top bar is not sticky, so three side-by-side windows keep
+  their height for the card; at 1280 px it stays sticky. The tab panel renders only the open tab,
+  so a section that needs a draft to survive switching tabs keeps it above the tabs.
+- 2026-12-06 · S4 · Reduced motion: the app wraps everything in `MotionConfig reducedMotion="user"`
+  and components ask `useReduceMotion()` (framer-motion's `useReducedMotionConfig`), so a test can
+  force either mode; the CSS rule in `tokens.css` shortens CSS animations. Vitest sets
+  `MotionGlobalConfig.skipAnimations` because jsdom never finishes framer-motion's exit animations.
+- 2026-12-06 · S4 · Status colors follow the Streamlit backup's scheme (`views/components.py`
+  LISTING_TONES, DEAL_TONES): a room on hold and a fresh match are green, a landlord who didn't
+  answer (the sublessor can resend) is amber, refused or cancelled is red (review round 2).
+- 2026-12-06 · S4 · The sublessor window's top bar stays sticky below 760 px while a contrast pair
+  exists, so **View as strong match (A)** / **View as weak match (B)** are always visible (web
+  6.1); the other narrow windows' bars scroll away (review round 2). Opening the bell clears the
+  toasts, since they would cover its list.
+- 2026-12-06 · S4 · Notification toasts are cleared when the window's persona changes and when a
+  scenario loads (a toast for A's sublessor must not linger after **View as weak match (B)**);
+  result toasts, such as Demo Control's "Loaded ...", stay their 5 s (review round 3).
+- 2026-12-06 · S4 · An unverified student shows an amber "Not verified" badge with "Simulated
+  check", red only when locked, as the Streamlit backup does (review round 3).
+- 2026-12-06 · S4 · A persona pinned before the menu lists it (S5/S6 pin a cast member right after
+  signing them up) is kept while the menu refetches, and dropped only if a menu read made after the
+  pin still doesn't list it; pinning refetches the menu (review round 4). A stream that reconnects
+  across a whole load never says `reset`, so a new generation counts as a load too.
+- 2026-12-06 · S4 · Payment "Held" is green: money held on the platform until move-in is the good
+  state after paying (L12), next to a green room on hold (review round 4).
+- 2026-12-06 · S4 · Known limit (S1's stream, not changed here): an action taken within one poll
+  (0.4 s) of a scenario load's end is folded into the load's last reset message, which never
+  toasts; the windows still refetch and show it. On demo day nothing acts that fast after a load;
+  the toast e2e test waits until the window shows a first clock move before acting.

@@ -503,3 +503,117 @@ section 11. Each entry is written by the unattended session that built the secti
     B5 may add R-IMG-01.
 - Steering (team writes this):
 - Verification (team writes this):
+
+---
+
+### 2026-12-06 10:00 · S4: Client foundation
+- Prompt (summary): unattended run of section S4 (Client foundation), start mode. Follow
+  `web/CLAUDE.md` section 10 for S4 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Design system (`web/client/src/design/`): tokens (darker text shades of the status colors so
+    every text pair passes WCAG AA, tested from `tokens.css`), `Button`, `Badge` (+ Synthetic,
+    Simulated check, Verified, Unverified · not on Roomr, Real listing, source and status badges),
+    `Chip`, `Card`, `Toast` (provider, stack top-right, 5 s), `Refusal`, `TrustChain` (popover,
+    light-up, pulse), `Timeline`, `EmptyState`, `Tabs` (open tab kept in the URL), `TopBar`
+    (Acting as, bell, Presenter zoom), `PhotoGallery` + `RoomArt`, `Avatar` (initials art),
+    `Footer` (Photo credits) and the notification bell. Each with vitest tests.
+  - Shell: URL state (`role`, `as`, `tab`, `zoom`, `page`), `SessionProvider` (personas, the
+    suggested persona and the marker it follows, R-PRIV-01: private reads for the acting persona
+    only), `LiveProvider` (one stream per browser from S1, cache invalidation, change listeners),
+    notification toasts for the acting persona, the A/B buttons in the sublessor window, the Photo
+    credits page, a minimal scenario loader in the admin window (the S4 e2e needs one; S8 builds
+    the rest of Demo Control), placeholder bodies for the role windows, `MotionConfig` for reduced
+    motion, the 640 px layout.
+  - E2E (`e2e/s4-shell.spec.ts`): four contexts, the admin loads a preset, the other three show
+    the new scenario and persona within 2 s; a pinned persona survives a reload and follows the
+    next load; a notification toast within 2 s; Presenter zoom; screenshots at 640 and 1280 px.
+- What was built or changed (files):
+  - Design system, `web/client/src/design/`: `tokens.css` (status-ink shades and tints, coral
+    hover, Presenter zoom rule), `Button` (4 variants, `lg` 64 px swipe size, busy spinner),
+    `Badge` (+ `SyntheticBadge`, `SimulatedBadge`, `VerifiedBadge`, `NotVerifiedBadge` (Locked),
+    `UnverifiedExternalBadge`, `RealFactsBadge`, `SourceBadge`, `StatusBadge`/`statusTone` with the
+    Streamlit tones), `Chip` (reason / watch-out / flag / cf / fact, 18 px `lg`, likeable toggle),
+    `Card`, `Refusal`, `EmptyState`, `Avatar` (initials art), `RoomArt`, `PhotoGallery` (tap halves,
+    8 px tap slop, keyboard taps, failed photos skipped, always-visible label, ⓘ credit link in a new
+    tab, 40vh cap below 760 px), `Toast` (provider, 5 s, below the top bar, `clear`), `TrustChain`
+    (popover with title and close, light-up, pulse, "· not yet" / "· failed" and the failed reason
+    inline), `Timeline`, `Tabs` (open tab in the URL, arrow keys), `Popover` (focus in and back,
+    Escape, outside press), `TopBar` (Acting as with groups, A/B buttons, Presenter zoom, bell,
+    measured height), `Footer` (Photo credits, synthetic note), `motion.ts`, `hash.ts`.
+  - Shell: `session/url.ts` (URL state and live links), `session/persona.ts` (pure persona
+    following), `session/SessionProvider.tsx` (`useSession`), `api/LiveProvider.tsx` (replaces
+    `useLiveSync`: one cache reset per load, change listeners), `api/client.ts` (shell reads and
+    query keys), `features/notifications/NotificationCenter.tsx` (bell and toasts),
+    `features/credits/PhotoCredits.tsx`, `features/design-sheet/DesignSheet.tsx` (`?page=design`),
+    `windows/RoleWindow.tsx`, `windows/PersonaCard.tsx`, `windows/Admin/AdminWindow.tsx` (scenario
+    loader), `App.tsx` (MotionConfig, providers, pages), `App.css` (`.split` for S5/S6), `role.ts`.
+  - Tests: `tests/components.test.tsx`, `tests/persona.test.ts`, `tests/session.test.tsx`,
+    `tests/tokens.test.ts` (WCAG pairs read from `tokens.css`), `tests/fakeApi.ts`, `tests/App.test.tsx`
+    (rewritten on a URL-routing fake; every S0 test kept), `tests/setup.ts` (framer-motion animations
+    skipped in jsdom); `e2e/s4-shell.spec.ts` (6 tests, screenshots in
+    `test-results/screens/S4/`); `vite.config.ts` (vitest reads `tokens.css` as text).
+  - Docs: `web/CLAUDE.md` section 14 (S4 decisions), this entry, `web/PROGRESS.md`.
+- Rule or threshold changes: none to the product rules. Client-side: status tones follow the
+  Streamlit backup (on hold and matched green, no-response amber, Held green); notification toasts
+  only for the acting persona's events; one known limit of S1's stream logged (an action within one
+  0.4 s poll of a load's end never toasts).
+- Tests run and results (final fresh run after the last change):
+  - Python core + Streamlit (`demo`, in four parts): 622 passed, 3 xfailed (the accepted coverage
+    cells), 0 failed.
+  - API (`pytest -q ..\web\api\tests`): 246 passed, 1 skipped (pre-existing), 0 failed.
+  - Client static: `tsc --noEmit` clean, eslint zero warnings.
+  - Client unit (`vitest --run`): 101 passed in 8 files.
+  - End to end (`playwright test`): 14 passed (S0 3, S1 3, S11 2, S4 6); the whole suite also
+    passed twice in a row (`--repeat-each 2`, 28 passed) and the toast test 15 times in a row.
+- Review rounds:
+  - Round 1: code 0 blocker / 3 major / 8 minor; visual 0 / 2 / 6. Fixed: toasts covered the top
+    bar (both reviewers), stale Photo credits links (lost or revived pins), failed / pending trust
+    steps read as passed, and the decisions log; minors fixed: a failed photo hid the others,
+    popover focus and touch dismissal, busy-button contrast, pill edges, dot shade, the e2e 2 s
+    clock now starts at the load's POST answer, the reset-toast test now carries an addressed event,
+    a change seen as the baseline still toasts its events, the design sheet's label, the sticky bar
+    in full-page captures. Deferred: an old URL pin across a reload (fixed in round 2).
+  - Round 2: code 0 / 1 / 5; visual 0 / 1 / 7. Fixed: a URL pin from an older generation (now
+    `asg`), the toast over the open bell list (the bell clears toasts); minors fixed: stale cached
+    person after a reset, CSS locators in the toast check, Streamlit status tones, A/B always visible
+    at 640 px (sticky sublessor bar), the loader's server next step, persona subtitle, trust-chain
+    arrows ending a step, captions on the sheet's timelines, the bell's reserved space. Deferred:
+    the landlord verified badge (S7), the admin toast over a card corner, the raw scenario key
+    (drivers use it).
+  - Round 3: code 0 / 0 / 7; visual 0 / 2 / 8 (one cause). Fixed: round 2's reset made several
+    reset messages per load blank the windows again (now one cache reset per generation, top-bar
+    reads kept; a unit test fails without it); minors fixed: notification toasts cleared on a
+    persona switch and a load, a failed personas read says so, amber Not verified with Simulated
+    check, keyboard photo taps, popover title and close, photo cap at 640 px, warm-neutral avatars,
+    liked-detail chip, credit thumbnail labels, 16 px trust steps, the sheet's Synthetic badge.
+    Rejected: the toast top when the narrow bar has scrolled away (covering the bar's controls is
+    worse); the arrow leading a wrapped line (contradicts round 2). Deferred: the landlord trivially
+    keeping Nadia in the e2e (its scenario check still applies), the toast over a 640 px card (S5).
+  - Round 4: code 0 / 1 / 4; visual 0 / 0 / 11. Fixed: a persona pinned before the menu lists it
+    (a sign-up in S5/S6) was dropped for good (a session test fails without the fix); minors fixed:
+    a new generation counts as a load without a reset flag, the credit thumbnails' R-IMG-01 wording,
+    Held green, the red badge defaults to Locked, the bell edge, the zoom title, Pat's Synthetic
+    badge, photo dots, a neutral liked-detail chip, the toast's 2 s clock from the POST. The full
+    e2e then showed the toast test failing about 1 in 8: S1's stream folds an action taken within one
+    poll of a load's end into the load's last reset message; the test now waits until the window
+    shows a first clock move (logged as a known limit).
+  - Round 5: code 0 / 0 / 7; visual 0 / 0 / 9: clean. Fixed: toasts cleared on a switch to a
+    sign-up option, the photo credit opens in a new tab (a swipe card keeps its state), dimmer
+    inactive dots, one back-link style. Deferred: see the PR's list.
+- What broke and how it was fixed:
+  - A dropped pin was re-pinned before the URL cleared (found by a unit test while building):
+    the pin state now records that it was dropped.
+  - `?raw` CSS imports are empty under vitest: `test.css.include` lets it read `tokens.css`.
+  - jsdom never finishes framer-motion's exit animations, so dismissed toasts stayed mounted:
+    vitest sets `MotionGlobalConfig.skipAnimations`; reduced-motion branches use
+    `useReducedMotionConfig`, so tests can force them with `MotionConfig`.
+  - Large heredocs failed to parse in the Bash tool twice; the edits were written as scripts in the
+    scratchpad instead.
+- Open questions for the team:
+  - S1's stream drops toasts for actions within 0.4 s of a load's end (setup events and news fall
+    in one poll). If that ever matters, the stream could report events after the `scenario_loaded`
+    event on the load's last message.
+  - The design sheet (`?page=design`) ships unlinked; delete it after S9 if unwanted.
+- Steering (team writes this):
+- Verification (team writes this):
+

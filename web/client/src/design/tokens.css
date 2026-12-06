@@ -16,9 +16,25 @@
 
   /* Text on a coral fill: ink passes WCAG AA (about 5.2:1); white does not (about 2.9:1). */
   --on-coral: var(--ink);
+  /* Hover on a coral button: lighter, so ink text keeps its contrast (white on terracotta is 4.46:1). */
+  --coral-hover: #ee8a74;
   /* Body links: terracotta is only 4.2:1 on --bg, so links use a darker shade (5.5:1 on --bg,
      5.0:1 on --surface-2). Terracotta stays for large text such as the wordmark. */
   --link: #a9452f;
+  /* Status colors as text: the fills above are too light for text on white (sage 3.3:1, amber
+     2.2:1, sky 3.5:1), so text, icons on light grounds and chip labels use these darker shades
+     (each at least 4.75:1 on white, --bg, --surface-2 and the matching tint; tests/tokens.test.ts).
+     The fills stay for dots, bars, borders and large shapes. */
+  --sage-ink: #3b6e48;
+  --amber-ink: #8a5a00;
+  --brick-ink: #a8332a;
+  --sky-ink: #36668f;
+  --sage-tint: #e3f0e6;
+  --amber-tint: #fbefd6;
+  --brick-tint: #f8e1de;
+  --sky-tint: #e1ecf6;
+  /* Text on a brick fill (the danger button): white passes (4.8:1). */
+  --on-brick: #ffffff;
 
   --radius-card: 24px;
   --radius-pill: 999px;
@@ -36,6 +52,12 @@
 
 html {
   font-size: 100%;
+}
+
+/* Presenter zoom (web/CLAUDE.md 5.2): the top bar's toggle scales the root font size by 1.25, and
+   every size in the app is in rem, so the whole window grows. */
+html.presenter-zoom {
+  font-size: 125%;
 }
 
 body {
