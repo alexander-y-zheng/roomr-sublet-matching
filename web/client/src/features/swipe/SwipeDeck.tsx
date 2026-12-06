@@ -57,6 +57,7 @@ const variants = {
 };
 
 interface DragProps {
+  listingId: number;
   label: string;
   disabled: boolean;
   motion: Motion;
@@ -67,7 +68,7 @@ interface DragProps {
 /** The card on top: it follows the pointer, tilts up to ±15° and shows the LIKE or PASS stamp as it
  * goes; a release past 120 px, or a fling, commits; a shorter release springs back (web 5.3). A tap
  * on the photo (under 8 px) still changes the photo (PhotoGallery). */
-const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard({ label, disabled, motion: m, onCommit, children }, ref) {
+const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard({ listingId, label, disabled, motion: m, onCommit, children }, ref) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, (v) => (m.reduce ? 0 : rotationFor(v)));
   const like = useTransform(x, (v) => stampOpacity(v, "like"));
@@ -94,6 +95,7 @@ const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard({ label
       dragSnapToOrigin={false}
       onDragEnd={onDragEnd}
       data-testid="swipe-card"
+      data-listing-id={listingId}
     >
       <motion.span className="swipecard__stamp swipecard__stamp--like" style={{ opacity: like }} aria-hidden="true">
         LIKE
@@ -317,6 +319,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
                 {top && (
                   <DragCard
                     key={top.listing_id}
+                    listingId={top.listing_id}
                     label={`Swipe card: ${top.neighborhood}`}
                     disabled={busy}
                     motion={motionState}
@@ -350,6 +353,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
             </label>
             <div className="deck__actions">
               <SwipeButtons
+                key={top?.listing_id ?? "waiting"} // the pass-reason tray belongs to one card
                 reasons={reasons}
                 busy={busy || !top}
                 onPass={(reason) => void commit("pass", reason)}

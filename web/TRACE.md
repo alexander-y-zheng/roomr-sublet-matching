@@ -617,3 +617,80 @@ section 11. Each entry is written by the unattended session that built the secti
 - Steering (team writes this):
 - Verification (team writes this):
 
+
+### 2026-12-06 · S5: Subletter window
+- Prompt (summary): unattended run of section S5 (web/CLAUDE.md 6.2 and 11): the subletter window in
+  full, with its e2e lines (L2, L3, L4, L5, L5b, F1, F10's subletter half, the mouse drag) and the
+  match overlay; follow section 10 (branch, plan, build, review loop, PR, merge, logs).
+- Plan:
+  - Client only; the S1 endpoints already cover every query and service (no API or core change).
+  - `src/windows/Subletter/`: `SubletterWindow` (routes the persona: New audience profile form, a
+    cast sign-up, the school-email retry, a missing request, then Swipe · Likes you · Matches ·
+    Around Boston), `AudienceForm`, `SignUpForm`, `RequestForm`, `VerifyPanel`, `NoMatch` (F10:
+    widen, Join waitlist, the Around Boston count), `LikesYou`, `Matches`, `fields` (segmented
+    radios).
+  - `src/features/swipe/`: `SwipeDeck` (drag, buttons, ← / →, fly-out, held card, top-pick POST),
+    `RoomCard`, `UpNext` (FLIP layout animation with ▲ / ▼ moves), `LearningBar`, `SwipeButtons`
+    (pass-reason tray), `MatchOverlay` (confetti), `threshold` (pure swipe, tilt, stamp, move and
+    opening-photo logic). `features/chat/Chat`, `features/deals/DealCard`, `features/market/AroundBoston`,
+    `features/notifications/holdBack` (the overlay window's own match toast).
+  - Tests: vitest for the pure logic and every component; Playwright `e2e/s5-subletter.spec.ts` for
+    the checklist lines, cross-window timing (Likes you, chat, the F10 alert, the L10 banner, F3), M1's
+    subletter steps, and screenshots to `test-results/screens/S5/`.
+- What was built or changed (files): the files above; `src/api/client.ts` (subletter, match, chat,
+  market and listing calls and keys), `src/format.ts` (money, dates, plurals), `src/windows/RoleWindow.tsx`,
+  `src/windows/PersonaCard.tsx` (`compact`), `src/design/Button.tsx` (forwards its ref),
+  `src/api/LiveProvider.tsx` (demo values kept on a reset), `NotificationCenter.tsx` (held-back
+  kinds), `tests/subletter.test.tsx`, `e2e/s5-subletter.spec.ts`. Decisions in web/CLAUDE.md 14.
+- Rule or threshold changes: none. Swipe thresholds from web 5.3 (120 px, a fling, ±15°) live in
+  `features/swipe/threshold.ts`.
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`): 622 passed, 3 xfailed (the accepted
+    coverage cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 246 passed, 1 skipped (the stream test needs a real server;
+    tests/test_stream.py covers it), 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 129 passed in 9 files.
+  - End to end (Playwright, all specs): 25 passed (11 of them S5's).
+- Review rounds:
+  - Round 1: code 0 / 2 / 7; visual 1 / 1 / 9. Fixed: the sticky Pass / Like bar (with the note and
+    hint) covered the card's name, rent and match % at first view (now buttons only, compact persona
+    card and learning bar, smaller photo; an e2e check); no banner when the other window made the
+    match (now a banner with Open chat / OK, plus the toast; e2e L10); the deal card had no Synthetic
+    badges or trust chain (now both, the chain from `GET /api/listings/{id}`); minors fixed: a stale
+    deck read could pin the old order's next card, a liked detail outlived its card, Likes you's
+    review now holds a copy, keys paused under the overlay, a refused request after sign-up, role
+    and text locators instead of CSS classes, Up next contrast and wrapping, smaller Around Boston
+    photos and fit number, the non-school-email button style. Rejected: "Held" should be amber
+    (S4 decided green, web 14); "This room is available again" belongs in the swipe deck (a swiped
+    room never returns to the subletter's own deck: eligibility excludes it, root 11.1; the text is
+    on the cancelled deal). Deferred: a toast cap at 640 px, the label over RoomArt while loading,
+    the top bar's gap without a bell (S4's shell), Around Boston flagged-room filter.
+  - Round 2: code 0 / 0 / 9; visual 0 / 1 / 7. Fixed: at first view the reasons and watch-outs were
+    still under the bar (the card now shows them right under the match %, above the dates; the
+    deck count moved into the learning bar; the e2e check covers the watch-outs); minors fixed: a
+    late like-note default, key repeat, the opening photo frozen per held card, the top-pick POST
+    retried after a refusal, a sign-up step that throws still moves the window to the account, the
+    paused-deck panel no longer points at Around Boston, one badge per person and room, the busy
+    Like button keeps its color, a motion-on confetti test, L5 checks the card on screen, L5b checks
+    a source badge. Deferred: the overlay's focus trap (S9), a slim Up next strip below 760 px.
+  - Round 3: code 0 / 0 / 5; visual 0 / 0 / 6: clean. Fixed after: the pass tray reset per card,
+    the 1280 hint hidden on short windows, a wider Up next column without mid-word breaks, the banner
+    baseline kept apart from this window's own matches, `data-listing-id` on the card for L5, ink
+    instead of ink-muted on surface-2, the M1 and CF screenshots wait for their state. Deferred:
+    hold-back per match id (needs a match id on the stream's events), the coral hover shade.
+- What broke and how it was fixed:
+  - After a swipe the window pinned the old deck's second room instead of the re-ranked top (found
+    by a unit test): the next card now waits for a deck read newer than the swipe and without the
+    swiped room.
+  - The mouse-drag e2e grabbed a point outside the viewport, then under the sticky top bar: it now
+    grabs the photo centered in the window (a drag starts on the photo's tap buttons too).
+  - A one-off `timeout` wrapper sent a pytest run to the background; it was rerun in the foreground.
+  - React Compiler lint rules rejected a `useCallback` around the commit and a conditional state
+    update in an effect; both rewritten.
+- Open questions for the team:
+  - The stream's events carry no match id, so the overlay window holds back every `match_created`
+    toast for 10 s after its own match. Adding the match id to `EventBrief` would make it exact.
+  - The Pass reason tray costs a second click per pass on stage; the ← key and a drag skip it.
+- Steering (team writes this):
+- Verification (team writes this):

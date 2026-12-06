@@ -93,7 +93,12 @@
    three role windows sit side by side, about 1000 px tall. */
 .swipecard .gallery,
 .likes__review .gallery {
-  max-height: min(26vh, 18rem);
+  max-height: min(22vh, 15rem);
+}
+
+/* Up next is wider than the shared .split's side column, so names fit on a line at 1280 px. */
+.deck .split {
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
 }
 
 @media (max-width: 760px) {
@@ -115,8 +120,14 @@
   box-shadow: 0 -10px 16px -12px rgba(43, 35, 32, 0.35);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 1100px) {
   .deck__actions .swipebtns__hint {
     display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .deck .split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

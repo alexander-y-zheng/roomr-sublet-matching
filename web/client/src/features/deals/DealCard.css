@@ -117,7 +117,7 @@
 .deal__facts dt {
   font-size: 0.8125rem;
   font-weight: 650;
-  color: var(--ink-muted);
+  color: var(--ink); /* ink-muted is under 4.5:1 on --surface-2 */
 }
 
 .deal__facts dd {

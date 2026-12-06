@@ -36,13 +36,13 @@
 }
 
 .upnext__place {
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
   min-width: 0;
   font-weight: 650;
 }
 
 .upnext__rent {
-  color: var(--ink-muted);
+  color: var(--ink); /* ink-muted is under 4.5:1 on --surface-2 */
 }
 
 .upnext__pct {

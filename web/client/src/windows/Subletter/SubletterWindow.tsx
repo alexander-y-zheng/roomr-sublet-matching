@@ -43,11 +43,12 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
   // A match made in another window (the household liked back) gets a banner here; one made in this
   // window gets the overlay instead (root step 7 decision 4, web 5.3).
   const [seenMatches, setSeenMatches] = useState<ReadonlySet<number> | null>(null);
+  const [ownMatches, setOwnMatches] = useState<ReadonlySet<number>>(() => new Set());
   const [banner, setBanner] = useState<MatchNews | null>(null);
   const list = matches.data;
   if (list && seenMatches === null) setSeenMatches(new Set(list.map((m) => m.id)));
   if (list && seenMatches !== null) {
-    const fresh = list.filter((m) => !seenMatches.has(m.id));
+    const fresh = list.filter((m) => !seenMatches.has(m.id) && !ownMatches.has(m.id));
     if (fresh.length > 0) {
       setSeenMatches(new Set([...seenMatches, ...fresh.map((m) => m.id)]));
       const made = fresh.find((m) => m.status !== "cancelled" && m.id !== news?.matchId);
@@ -57,7 +58,7 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
 
   const onMatch = useCallback((m: MatchNews) => {
     setNews(m);
-    setSeenMatches((seen) => new Set([...(seen ?? []), m.matchId]));
+    setOwnMatches((own) => new Set([...own, m.matchId]));
     setBanner((b) => (b?.matchId === m.matchId ? null : b));
   }, []);
   const reasons = options.data?.pass_reasons ?? [];

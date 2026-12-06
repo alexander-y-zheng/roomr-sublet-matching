@@ -157,7 +157,7 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
     const deckBefore = (await deckOf(request, uid)).cards;
     const before = deckBefore.map((c) => c.listing_id);
     // The card on screen is the deck's best room (the one this swipe takes out).
-    await expect(card(page)).toHaveAccessibleName(`Swipe card: ${deckBefore[0]?.neighborhood}`);
+    await expect(card(page)).toHaveAttribute("data-listing-id", String(deckBefore[0]?.listing_id));
     if (move === "L") {
       await page.getByRole("button", { name: "♥ Like" }).click();
     } else {
@@ -194,6 +194,8 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
     await expect(card(page)).toHaveCount(1);
   }
   await expect(cfReason).toBeVisible();
+  await expect.poll(() => cfReason.evaluate((el) => Number(getComputedStyle(el.closest(".room__cf") ?? el).opacity))).toBe(1); // faded in
+  await cfReason.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await card(page).screenshot({ path: `${SHOTS}/l5-cf-reason-card-1280.png` });
   await page.setViewportSize({ width: 640, height: 1000 });
   await noHorizontalScroll(page);
@@ -428,6 +430,7 @@ test("M1 the subletter signs, pays (Held), confirms move-in and answers the outc
   await expect(deal.getByRole("list", { name: "Payments (simulated)" }).getByText("Held", { exact: true })).toHaveCount(2);
   await page.screenshot({ path: `${SHOTS}/m1-paid-held-640.png`, fullPage: true });
   expect((await post(request, "/api/admin/clock/jump", { match_id: m0.id, to: "move_in" })).ok).toBe(true);
+  await expect(page.getByLabel("Demo status").getByText("Sun, Jan 3, 9:00 AM")).toBeVisible(); // the bar follows the jump
   await deal.getByRole("button", { name: "Confirm move-in" }).click();
   await expect(toasts(page).getByText("Welcome home. The first month went to the sublessor.")).toBeVisible();
   await deal.getByRole("group", { name: "Did it work out?" }).getByRole("button", { name: "Yes" }).click();
