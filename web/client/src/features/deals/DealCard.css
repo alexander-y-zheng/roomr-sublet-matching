@@ -1,0 +1,131 @@
+.deal {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.deal .gallery {
+  aspect-ratio: 5 / 2;
+}
+
+.deal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.deal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.deal__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.deal__school {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.deal__room {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.deal__label {
+  margin: 0 0 0.3rem;
+  font-weight: 650;
+}
+
+.deal__approvals ul,
+.deal__payments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deal__payments {
+  flex-direction: column;
+}
+
+.deal__payments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.deal__wait {
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-left: 4px solid var(--amber);
+  border-radius: 0.5rem;
+  background: var(--amber-tint);
+  color: var(--amber-ink);
+  font-weight: 600;
+}
+
+.deal__agreement {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface-2);
+}
+
+.deal__subtitle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.deal__subtitle svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.deal__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 0.4rem 1rem;
+  width: 100%;
+  margin: 0;
+}
+
+.deal__facts dt {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink); /* ink-muted is under 4.5:1 on --surface-2 */
+}
+
+.deal__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.deal__buttons {
+  display: flex;
+  gap: 0.5rem;
+}

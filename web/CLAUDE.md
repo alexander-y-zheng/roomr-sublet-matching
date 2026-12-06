@@ -1426,3 +1426,37 @@ reads this after the run.
   (0.4 s) of a scenario load's end is folded into the load's last reset message, which never
   toasts; the windows still refetch and show it. On demo day nothing acts that fast after a load;
   the toast e2e test waits until the window shows a first clock move before acting.
+- 2026-12-06 · S5 · The subletter window acts through the S1 endpoints only; no API change. A cast
+  sign-up is four POSTs in a row (sign up, answers, request, school check), as the Streamlit form
+  does; once the account exists the window moves to it whatever a later step says (a persona signs
+  up once, S1), and a refused request shows as a toast and the request form comes back.
+- 2026-12-06 · S5 · **✕ Pass** first opens the optional reason chips; a chip passes with that reason
+  and a second **✕ Pass** passes without one. The ← key and a drag to the left pass with no reason
+  (a gesture is a commit, web 5.3). A held key never repeats swipes.
+- 2026-12-06 · S5 · The card on top is held in place under live refreshes (as the Streamlit `pinned`)
+  and changes only when it is swiped or the ranking mode switches (F11). After a swipe the next card
+  is the re-ranked deck's top: it shows once a deck read newer than the swipe and without the swiped
+  room arrives (about 0.3 s, while the swiped card flies off), so the window never shows the old
+  order's next room and then swaps it. A liked detail is dropped when the card changes.
+- 2026-12-06 · S5 · Up next moves (▲ / ▼ n) are counted against the previous order with the swiped
+  rooms taken out, so a room only "moves" when the re-rank moved it (root L5). They show for 3 s.
+- 2026-12-06 · S5 · The window that makes a match shows the overlay and holds back its own
+  `match_created` toast (`features/notifications/holdBack.ts`, per notification kind: the stream's
+  events carry no match id). The other window shows a banner ("It's a match! Maya liked you back
+  for the room in …", **Open chat** / **OK**) and the toast. Known limit: a match made elsewhere
+  within 10 s of this window's own match gets its banner but no toast.
+- 2026-12-06 · S5 · A cast persona's like note (Leo's "Quiet, tidy, on co-op at a biotech.") is
+  prefilled in the note field for every like, as the Streamlit form does; it can be cleared.
+- 2026-12-06 · S5 · Readability at 640 x 1000 (review rounds 1-2): the deck's persona card is compact,
+  the learning bar is one row plus the bar, the deck photo is capped (about 20 vh at 640 px), and the
+  card's reasons and watch-outs sit right under the name, rent and match %, above the dates. Only ✕
+  Pass / ♥ Like stick to the bottom of the window. An e2e test checks the match %, reasons and
+  watch-outs are above the bar at first view.
+- 2026-12-06 · S5 · The deal card reads `GET /api/listings/{id}` for the room's badge and its owner
+  and tenant trust steps (the student step is the sublessor's, left out). `MatchOut` carries neither.
+- 2026-12-06 · S5 · The shared `DealCard` (features/deals) has the subletter's actions (Sign, Pay,
+  Confirm move-in, the outcome); S6 adds the sublessor's (Propose sublet, roommate Approve / Reject,
+  Room checked). `Button` forwards its ref (the overlay focuses **Open chat**); `PersonaCard` has a
+  `compact` variant; demo values survive a scenario reset like the form options.
+- 2026-12-06 · S5 · Deferred to S9: a focus trap in the match overlay, the coral button's lighter
+  hover (it reads as disabled after a mouse click), a slim Up next strip above the card below 760 px.

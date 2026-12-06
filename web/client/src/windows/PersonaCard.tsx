@@ -19,8 +19,9 @@ function subtitle(label: string | null, name: string): string {
 
 /** Who this window acts as: the acting persona's own card (initials art, first name, school, the
  * synthetic and verification badges). A sign-up option names the form it opens. The role windows
- * (S5–S8) build their controls under it. */
-export function PersonaCard({ children }: { children?: ReactNode }) {
+ * (S5–S8) build their controls under it; `compact` keeps it short above a deck (S5: the card's match
+ * % stays above the fold in a narrow window). */
+export function PersonaCard({ children, compact = false }: { children?: ReactNode; compact?: boolean }) {
   const session = useSession();
   const userId = session?.userId ?? null;
   const user = useQuery({ queryKey: keys.user(userId ?? 0), queryFn: () => api.user(userId ?? 0), enabled: userId !== null });
@@ -61,9 +62,9 @@ export function PersonaCard({ children }: { children?: ReactNode }) {
   if (!u) return <Card aria-busy="true">Loading…</Card>;
   const student = u.role === "subletter" || u.role === "sublessor";
   return (
-    <Card className="persona">
+    <Card className={compact ? "persona persona--compact" : "persona"}>
       <div className="persona__head">
-        <Avatar name={u.name} size="lg" />
+        <Avatar name={u.name} size={compact ? "md" : "lg"} />
         <div className="persona__who">
           <h1 className="persona__name">{u.name}</h1>
           <p className="persona__line">{u.school ?? subtitle(session.label, u.name)}</p>

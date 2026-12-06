@@ -1,0 +1,176 @@
+.around {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.around__title {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.around__headline {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.around__why {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.around__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.ext {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.ext .gallery {
+  max-height: 12rem;
+}
+
+.ext--flagged {
+  outline: 2px solid var(--brick);
+}
+
+.ext__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem 1.1rem 1.1rem;
+}
+
+.ext__badges,
+.ext__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ext__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ext__title {
+  min-width: 0;
+}
+
+.ext__place {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.ext__rent {
+  margin: 0.1rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.ext__rent span {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+/* The fit is never styled as the Roomr match % (R-AGG-01): ink, smaller, labeled "fit". */
+.ext__fit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  flex: none;
+  line-height: 1;
+}
+
+.ext__fit-num {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ext__fit-word {
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.ext__fit-label {
+  margin: 0;
+  font-weight: 650;
+  color: var(--sky-ink);
+}
+
+.ext__line {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.ext__line svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: 0.2em;
+  color: var(--ink-muted);
+}
+
+.ext__warning {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-left: 4px solid var(--amber);
+  border-radius: 0.5rem;
+  background: var(--amber-tint);
+  color: var(--amber-ink);
+  font-weight: 600;
+}
+
+.ext__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.ext__detail,
+.ext__description,
+.ext__meta {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.ext__meta {
+  font-size: 0.875rem;
+}
+
+.ext__invited {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--sage-tint);
+  color: var(--sage-ink);
+  font-weight: 650;
+}
+
+.ext__invited svg {
+  width: 1em;
+  height: 1em;
+}

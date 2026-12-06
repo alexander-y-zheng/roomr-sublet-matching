@@ -17,6 +17,20 @@ export type TrustChain = Schemas["TrustChainOut"];
 export type TrustStep = Schemas["TrustStepOut"];
 export type TimelineStep = Schemas["StepOut"];
 export type ContrastPeople = Schemas["ContrastPeopleOut"];
+export type DemoValues = Schemas["DemoValuesOut"];
+export type ListingCard = Schemas["ListingCardOut"];
+export type ListingDeck = Schemas["ListingDeckOut"];
+export type Reason = Schemas["ReasonOut"];
+export type SubletterRequest = Schemas["RequestOut"];
+export type Match = Schemas["MatchOut"];
+export type Listing = Schemas["ListingOut"];
+export type Message = Schemas["MessageOut"];
+export type AroundBoston = Schemas["AroundBostonOut"];
+export type ExternalMatch = Schemas["ExternalMatchOut"];
+export type SignUpBody = Schemas["SignUpIn"];
+export type AudienceBody = Schemas["AudienceIn"];
+export type RequestBody = Schemas["RequestIn"];
+export type ListingSwipeBody = Schemas["ListingSwipeIn"];
 export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
@@ -76,6 +90,37 @@ export const api = {
   photoCredits: () => getJson<PhotoCredits>("/api/photo-credits"),
   loadScenario: (name: string, actorId: number | null) =>
     postJson("/api/admin/scenario", actorId === null ? { name } : { name, actor_id: actorId }),
+  demoValues: () => getJson<DemoValues>("/api/demo-values"),
+
+  // Subletter window (web/CLAUDE.md 6.2). Each POST is one service call; refusals resolve.
+  createAudience: (body: AudienceBody) => postJson("/api/audience", body),
+  signUp: (body: SignUpBody) => postJson("/api/signup", body),
+  verify: (userId: number, email: string | null) => postJson(`/api/users/${userId}/verify`, email === null ? {} : { email }),
+  answers: (userId: number) => getJson<Record<string, string>>(`/api/subletters/${userId}/answers`),
+  saveAnswers: (userId: number, answers: Record<string, string>) => postJson(`/api/subletters/${userId}/answers`, { answers }),
+  /** The subletter's own request (budget and work area are private: only their own window reads it). */
+  request: (userId: number) => getJson<SubletterRequest | null>(`/api/subletters/${userId}/request`),
+  createRequest: (userId: number, body: RequestBody) => postJson(`/api/subletters/${userId}/request`, body),
+  deck: (userId: number) => getJson<ListingDeck>(`/api/subletters/${userId}/deck`),
+  swipe: (userId: number, body: ListingSwipeBody) => postJson(`/api/subletters/${userId}/swipes`, body),
+  likesYou: (userId: number) => getJson<ListingCard[]>(`/api/subletters/${userId}/likes`),
+  joinWaitlist: (userId: number) => postJson(`/api/subletters/${userId}/waitlist`),
+  topPick: (kind: "subletter" | "listing", ownerId: number, targetId: number) =>
+    postJson("/api/top-pick", { kind, owner_id: ownerId, target_id: targetId }),
+  aroundBoston: (userId: number) => getJson<AroundBoston>(`/api/subletters/${userId}/around-boston`),
+  invite: (userId: number, externalKey: string) =>
+    postJson(`/api/subletters/${userId}/external-invites`, { external_key: externalKey }),
+
+  // Matches and the deal steps both student windows share.
+  listing: (id: number) => getJson<Listing>(`/api/listings/${id}`),
+  matches: (userId: number) => getJson<Match[]>(`/api/users/${userId}/matches`),
+  messages: (matchId: number, viewerId: number) => getJson<Message[]>(`/api/matches/${matchId}/messages?viewer_id=${viewerId}`),
+  sendMessage: (matchId: number, senderId: number, text: string) =>
+    postJson(`/api/matches/${matchId}/messages`, { sender_id: senderId, text }),
+  dealStep: (matchId: number, step: "sign" | "pay" | "move-in" | "room-checked" | "withdraw" | "propose", userId: number) =>
+    postJson(`/api/matches/${matchId}/${step}`, { user_id: userId }),
+  outcome: (matchId: number, userId: number, workedOut: boolean) =>
+    postJson(`/api/matches/${matchId}/outcome`, { user_id: userId, worked_out: workedOut }),
 };
 
 /** Query keys shared by the shell and the windows, so a refetch reaches every reader. */
@@ -87,4 +132,12 @@ export const keys = {
   formOptions: ["form-options"] as const,
   contrastPeople: ["contrast-people"] as const,
   photoCredits: ["photo-credits"] as const,
+  demoValues: ["demo-values"] as const,
+  request: (id: number) => ["request", id] as const,
+  deck: (id: number) => ["deck", id] as const,
+  likesYou: (id: number) => ["likes-you", id] as const,
+  aroundBoston: (id: number) => ["around-boston", id] as const,
+  matches: (id: number) => ["matches", id] as const,
+  listing: (id: number) => ["listing", id] as const,
+  messages: (matchId: number, viewerId: number) => ["messages", matchId, viewerId] as const,
 };
