@@ -110,7 +110,15 @@ section 11. Each entry is written by the unattended session that built the secti
 - Rule or threshold changes: no rule IDs change. Two service refusals are new (one scenario load at
   a time; a cast persona signs up once), noted in root section 22. Live poll 400 ms, heartbeat 15 s,
   EventSource retry 1 s, stream re-take 2 s.
-- Tests run and results (layer: passed/failed counts): see the final run below.
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/tests`): 593 passed, 3 xfailed (the accepted coverage cells),
+    0 failed (run in two parts: everything but views/checklist 491 + 3 xfailed; views + checklist 102).
+  - API (`web/api/tests`): 187 passed, 1 skipped (the stream's happy case in the route table,
+    covered by `test_stream.py` against a real server), 0 failed.
+  - Client static: `tsc --noEmit` clean; eslint 0 warnings.
+  - Client unit (vitest): 18 passed.
+  - End to end (Playwright): 6 passed (S0's 3; S1: a preset loaded through the API, the browser
+    receives the stream, six windows in one browser share one stream and follow a load within 2 s).
 - Review rounds:
   - Round 1 (fresh reviewer): 0 blocker / 2 major / 7 minor. Fixed: setup events of a scenario load
     reached listeners as ordinary changes (major; a load is now one reset with no events, tracker unit
@@ -141,6 +149,14 @@ section 11. Each entry is written by the unattended session that built the secti
     against one start time; privacy notes in the route docstrings; this TRACE entry and the decisions.
     Not fixed: after a failed load the tracker keeps reporting resets until the next good load
     (rejected: a failed load leaves no usable personas, so there is nothing to toast).
+  - Round 5 (fresh reviewer): 0 blocker / 0 major / 8 minor: clean, so the loop ended. Fixed anyway
+    (quick): one wording for "a scenario is loading" (a second load said "already loading");
+    `days` has its own 366-day ceiling; a change carries up to 200 events; the decisions log says
+    which POST ids are 404s and which are left to the service. Deferred (PR body): the tracker stays
+    in "loading" after a failed load, or reports setup events if its very first reading lands
+    mid-load; Pick contrast pair accepts any subletter, not only the audience profile; responses about
+    people carry no `synthetic` flag (every user is synthetic, so S4-S7 show the badge always); a POST
+    to an unknown `/api/...` path is a 405, not a 404.
 - What broke and how it was fixed:
   - FastAPI 0.165 nests included routers (`_IncludedRouter`), so the route-coverage test reads the
     OpenAPI paths instead of `app.routes`.

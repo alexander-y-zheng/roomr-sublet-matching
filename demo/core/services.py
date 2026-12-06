@@ -1443,7 +1443,7 @@ def load_scenario(name: str, actor_id: int | None = None) -> Result:
     seed.scenarios is imported here, not at the top, because the presets are built through this
     module; views may not import seed.scenarios themselves (section 19, tests/test_views.py)."""
     if not _LOAD_LOCK.acquire(blocking=False):
-        return Result(False, "A scenario is already loading.", "Wait a few seconds, then load again if you need to.")
+        return Result(False, *SCENARIO_LOADING)
     try:
         return _load_scenario(name, actor_id)
     finally:

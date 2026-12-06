@@ -109,7 +109,7 @@ def test_S1_out_of_range_ids_and_amounts_are_malformed_not_server_errors(client)
     422, never a 500."""
     assert client.get("/api/users/99999999999999999999999").status_code == 422
     assert client.get("/api/users/0").status_code == 422
-    for body in ({"days": 1, "hours": -100}, {"hours": "inf"}, {"days": "nan"}):
+    for body in ({"days": 1, "hours": -100}, {"hours": "inf"}, {"days": "nan"}, {"days": 367}):
         r = client.post("/api/admin/clock/advance", json=body)
         assert r.status_code == 422 and r.json()["ok"] is False, body
     assert client.post("/api/matches/1/sign", json={"user_id": 2**64}).status_code == 422
@@ -152,7 +152,7 @@ def test_S1_a_second_load_and_other_writes_wait_for_a_running_load(client, prese
     assert services._LOAD_LOCK.acquire(blocking=False)
     try:
         body = client.post("/api/admin/scenario", json={"name": "F9_ONE_SIDED"}).json()
-        assert body["ok"] is False and body["message"] == "A scenario is already loading." and body["next_step"]
+        assert body["ok"] is False and body["message"] == "A scenario is loading right now." and body["next_step"]
         body = client.post("/api/admin/force-fail", json={"on": True}).json()
         assert body == {"ok": False, "message": "A scenario is loading right now.",
                         "next_step": "Wait a few seconds, then try again.", "data": {}}

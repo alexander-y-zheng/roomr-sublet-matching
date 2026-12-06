@@ -660,7 +660,8 @@ MAX_ID = 2**63 - 1  # SQLite's largest integer: a bigger id is malformed (422), 
 Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
 QueryId = Annotated[int, Query(ge=1, le=MAX_ID)]
-ClockAmount = Annotated[float, Field(ge=0, le=24 * 366, allow_inf_nan=False)]  # days or hours forward
+Days = Annotated[float, Field(ge=0, le=366, allow_inf_nan=False)]  # the demo clock moves forward only
+Hours = Annotated[float, Field(ge=0, le=24 * 366, allow_inf_nan=False)]
 Dollars = Annotated[int, Field(ge=0, le=1_000_000)]  # a monthly rent or budget (services refuse 0 where it matters)
 Count = Annotated[int, Field(ge=0, le=100)]  # bedrooms
 Baths = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
@@ -807,8 +808,8 @@ class ContrastIn(StaffActorIn):
 
 
 class AdvanceClockIn(StaffActorIn):
-    days: ClockAmount = 0
-    hours: ClockAmount = 0
+    days: Days = 0
+    hours: Hours = 0
 
 
 class JumpClockIn(StaffActorIn):

@@ -527,7 +527,7 @@ def test_one_scenario_load_at_a_time():
     try:
         assert services.scenario_loading()
         refused = services.load_scenario("LIVE")
-        assert not refused.ok and refused.message == "A scenario is already loading." and refused.next_step
+        assert not refused.ok and refused.message == "A scenario is loading right now." and refused.next_step
     finally:
         services._LOAD_LOCK.release()
     assert not services.scenario_loading()

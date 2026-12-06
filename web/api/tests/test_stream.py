@@ -192,7 +192,7 @@ def test_S1_tracker_reports_a_whole_load_as_one_reset_and_bounds_events():
 
     calls: list[tuple] = []
 
-    def events_after(after, up_to):
+    def events_after(after, up_to, limit):
         calls.append((after, up_to))
         return [_brief(i) for i in range(after + 1, up_to + 1)]
 
@@ -215,8 +215,8 @@ def test_S1_tracker_reports_events_on_a_fresh_database_without_a_scenario():
     from live import Tracker
 
     t = Tracker()
-    t.next(("g0", None, 1), lambda after, up_to: [])
-    change = t.next(("g0", None, 3), lambda after, up_to: [_brief(2), _brief(3)])
+    t.next(("g0", None, 1), lambda after, up_to, limit: [])
+    change = t.next(("g0", None, 3), lambda after, up_to, limit: [_brief(2), _brief(3)])
     assert change["reset"] is False and [e["id"] for e in change["events"]] == [2, 3]
 
 

@@ -1196,7 +1196,9 @@ reads this after the run.
   `ranking_before_after`), exactly as the Streamlit views do; writes are one `core/services.py` call
   per POST (static test). Added `queries.events_after` (kinds and notify lists for the stream).
 - 2026-12-06 · S1 · Error contract: a business refusal is HTTP 200 `{ok:false, message, next_step}`;
-  an id that names nothing (or a user of the wrong role) is a 404 and a malformed body or out-of-range
+  a GET whose path id names nothing (or a user of the wrong role) is a 404, and so are a POST's
+  staff actor, top-pick ids, a new listing's landlord and a non-student school check; other POST ids
+  are left to the service, whose refusal says what to do (200). A malformed body or out-of-range
   value (ids beyond SQLite's integer, non-finite or backward clock amounts, oversized strings) a 422,
   both in the same shape; an unhandled exception is a 500 with "Something went wrong on our side."
   GETs that take no input can't refuse; their route-table "refusal" case only checks the 405 shape.
@@ -1216,7 +1218,7 @@ reads this after the run.
   or its stream gives up, another tab takes over. `useLiveSync` (in `App`) refetches every cached
   read on each new signature. S4 builds toasts and persona following on top of it.
 - 2026-12-06 · S1 · One scenario load at a time: `services.load_scenario` takes a process-wide lock
-  and refuses a second load ("A scenario is already loading."); the API refuses every other POST
+  and refuses a second load ("A scenario is loading right now."); the API refuses every other POST
   while a load runs. Two simultaneous loads used to merge two populations. Known limit: a POST that
   passed the check a few ms before a load starts can still commit into it; the lock doesn't cover
   the Streamlit backup running as another process on the same file. Both accepted for the demo.

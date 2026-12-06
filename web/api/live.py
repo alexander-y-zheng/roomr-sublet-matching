@@ -30,6 +30,7 @@ POLL_SECONDS = 0.4
 HEARTBEAT_SECONDS = 15.0
 RETRY_MS = 1000
 HISTORY = 64  # changes kept for a listener that wakes up after several
+EVENTS_PER_CHANGE = 200  # newest events carried by one change (a window refetches its notifications anyway)
 
 
 def _change(signature: tuple, events: list[queries.EventBrief], *, reset: bool, initial: bool) -> dict[str, Any]:
@@ -52,7 +53,7 @@ class Tracker:
         self.signature: tuple | None = None
         self.loading = False  # a new generation whose scenario isn't recorded yet
 
-    def next(self, signature: tuple, events_after: Callable[[int | None, int | None], list[queries.EventBrief]],
+    def next(self, signature: tuple, events_after: Callable[[int | None, int | None, int], list[queries.EventBrief]],
              ) -> dict[str, Any] | None:
         """The message for a new signature, or None when nothing changed."""
         if signature == self.signature:
@@ -62,7 +63,7 @@ class Tracker:
         if not first and generation != self.signature[0]:
             self.loading = True
         reset = self.loading
-        events = [] if first or reset else events_after(self.signature[2], event_id)
+        events = [] if first or reset else events_after(self.signature[2], event_id, EVENTS_PER_CHANGE)
         self.signature = signature
         if scenario is not None:
             self.loading = False
