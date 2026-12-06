@@ -9,6 +9,7 @@ Each case starts from a fresh copy of the preset it names (`preset`), so the cas
 """
 
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -125,7 +126,10 @@ def _(api, preset):
     assert body["audience_names"] == list(config.AUDIENCE_NAMES)
     assert body["live_form_offers_step_free"] is False
     assert {c["value"] for c in body["subletter_questions"]["smoking"]} == {"no", "outside_only", "yes"}
-    assert "Not a current tenant of this unit" not in body["landlord_reject_reasons"]  # S2 adds it
+    assert "Not a current tenant of this unit" in body["landlord_reject_reasons"]  # R-TRUST-05 (S2)
+    assert [c["value"] for c in body["ownership_doc_kinds"]] == ["deed", "management_agreement"]
+    assert body["ownership_max_bytes"] == 5 * 1024 * 1024 and "image/svg+xml" in body["ownership_upload_types"]
+    assert body["ownership_caption"].startswith("In production: deed or management agreement")
     assert [s["name"] for s in body["scenarios"]] == list(config.SCENARIOS)
 
 
@@ -141,6 +145,9 @@ def _(api, preset):
     assert body["signup"]["maya"]["email"] == "maya.demo@northeastern.edu"
     assert body["listing"]["maya"]["start_date"] == "2027-01-02"
     assert body["listing_landlord"]["maya"] == "northline"
+    assert [a["kind"] for a in body["ownership"]["beacon_row"]] == ["deed", "management_agreement"]  # F12
+    assert body["listing"]["maya"]["lease_file_name"] == body["lease_file_name"] == "lease_SAMPLE.svg"
+    assert body["samples"]["deed_SAMPLE.svg"] == "/samples/deed_SAMPLE.svg"
     assert body["chat"]["riley"] == cast.F5_SCAM_MESSAGE
 
 
@@ -808,13 +815,109 @@ def _(api, preset):
     preset("F6_UNVERIFIED_LANDLORD")
     body = get(api, f"/api/landlords/{uid('quick_keys')}/account")
     assert body["company"] == "Quick Keys Management" and body["verified"] is False and body["next_step"]
-    assert get(api, f"/api/landlords/{uid('northline')}/account")["verified"] is True
+    assert body["reason"] == ("The document names Quick Keys Holdings LLC, but city records list Larkmoor Realty "
+                              "Trust LLC as the owner of parcel RP-02134-022.")  # F6 says why (S2)
+    assert body["document"]["status"] == "fail" and body["trust"]["steps"][0]["status"] == "fail"
+    northline = get(api, f"/api/landlords/{uid('northline')}/account")
+    assert northline["verified"] is True and northline["badge"] == "Ownership verified · deed + city record (simulated)"
+    assert northline["document"]["record_owner"] == "Northline Properties LLC"
+    assert "stored_path" not in northline["document"]
 
 
 @case("GET", "/api/landlords/{user_id}/account", "refusal")
 def _(api, preset):
     preset("F6_UNVERIFIED_LANDLORD")
     error(api.get(f"/api/landlords/{uid('chris')}/account"), 404)
+
+
+SAMPLES = Path(__file__).resolve().parents[2] / "client" / "public" / "samples"
+NOT_A_DOCUMENT = bytes([0x4D, 0x5A, 0x90, 0x00]) + b" not a document"  # an executable's first bytes
+
+
+def _ownership(api, user_id: int, attempt: dict, *, content: bytes | None = None, name: str | None = None):
+    sample = SAMPLES / attempt["file_name"]
+    files = {"file": (name or attempt["file_name"], content if content is not None else sample.read_bytes(),
+                      "image/svg+xml")}
+    form = {k: attempt[k] for k in ("kind", "owner_name", "parcel_id")}
+    return api.post(f"/api/landlords/{user_id}/ownership", data=form, files=files)
+
+
+@case("POST", "/api/landlords/{user_id}/ownership", "happy")
+def _(api, preset):
+    """F12: the sample deed fails on the owner name, the sample management agreement passes, the
+    badge turns green and the blocked listing moves to Beacon Row's queue (R-TRUST-04)."""
+    preset("F12_LANDLORD_OWNERSHIP")
+    beacon = uid("beacon_row")
+    attempts = get(api, "/api/demo-values")["ownership"]["beacon_row"]
+    failed = refused(_ownership(api, beacon, attempts[0]), "but city records list Elmwood Court Holdings LLC")
+    assert failed["data"]["check"] == "fail" and failed["data"]["simulated"] is True
+    assert get(api, f"/api/listings/{listing_of('hana')}")["status"] == "blocked"
+    body = ok(_ownership(api, beacon, attempts[1]))
+    assert body["data"]["check"] == "pass" and body["data"]["moved_listings"] == 1
+    account = get(api, f"/api/landlords/{beacon}/account")
+    assert account["verified"] is True and account["document"]["file_name"] == "management_agreement_SAMPLE.svg"
+    [item] = get(api, f"/api/landlords/{beacon}/queue")
+    assert item["kind"] == "listing" and item["tenant_confirmation"] == "Approving confirms Hana is your current tenant."
+    assert item["listing"]["lease_on_file"] is True
+    assert [s["key"] for s in item["listing"]["trust"]["steps"]] == ["owner", "tenant", "student"]
+
+
+@case("POST", "/api/landlords/{user_id}/ownership", "refusal")
+def _(api, preset):
+    """A file that isn't a PDF or image is refused with the next step; nothing is recorded. Only a
+    landlord can submit (another role is a 404)."""
+    preset("F12_LANDLORD_OWNERSHIP")
+    attempt = get(api, "/api/demo-values")["ownership"]["beacon_row"][1]
+    body = refused(_ownership(api, uid("beacon_row"), attempt, content=NOT_A_DOCUMENT, name="deed.svg"))
+    assert body["next_step"] == "Upload a PDF or image (max 5 MB)."
+    assert get(api, f"/api/landlords/{uid('beacon_row')}/account")["document"] is None
+    form = {k: attempt[k] for k in ("kind", "owner_name", "parcel_id")}
+    error(api.post(f"/api/landlords/{uid('hana')}/ownership", data=form), 404)
+
+
+def _ownership_review(api) -> int:
+    """F12 with a parcel the records don't hold: a pending check opens an ownership review."""
+    beacon = uid("beacon_row")
+    attempt = {**get(api, "/api/demo-values")["ownership"]["beacon_row"][0], "parcel_id": "RP-99999-001"}
+    body = refused(_ownership(api, beacon, attempt), "We couldn't find parcel RP-99999-001 in city records.")
+    assert body["data"]["check"] == "pending"
+    [item] = [i for i in get(api, "/api/admin/staff-queue") if i["kind"] == "ownership_review"]
+    assert item["open"] and item["decided_by"] == "approve_reject" and item["kind_label"] == "Ownership review"
+    return item["id"]
+
+
+@case("POST", "/api/staff-items/{item_id}/approve-ownership", "happy")
+def _(api, preset):
+    preset("F12_LANDLORD_OWNERSHIP")
+    item = _ownership_review(api)
+    body = ok(api.post(f"/api/staff-items/{item}/approve-ownership", json={"actor_id": uid("staff")}))
+    assert body["data"]["moved_listings"] == 1
+    assert get(api, f"/api/landlords/{uid('beacon_row')}/account")["verified"] is True
+    assert get(api, f"/api/listings/{listing_of('hana')}")["status"] == "pending_landlord"
+
+
+@case("POST", "/api/staff-items/{item_id}/approve-ownership", "refusal")
+def _(api, preset):
+    """A flagged listing is not an ownership review: Approve is refused, naming the right buttons."""
+    preset("F4_SCAM_LISTING")
+    [item] = get(api, "/api/admin/staff-queue")
+    body = refused(api.post(f"/api/staff-items/{item['id']}/approve-ownership", json={}))
+    assert body["next_step"] == "Use Clear or Confirm fraud."
+
+
+@case("POST", "/api/staff-items/{item_id}/reject-ownership", "happy")
+def _(api, preset):
+    preset("F12_LANDLORD_OWNERSHIP")
+    item = _ownership_review(api)
+    ok(api.post(f"/api/staff-items/{item}/reject-ownership", json={}))
+    account = get(api, f"/api/landlords/{uid('beacon_row')}/account")
+    assert account["verified"] is False and account["document"]["status"] == "fail" and account["next_step"]
+
+
+@case("POST", "/api/staff-items/{item_id}/reject-ownership", "refusal")
+def _(api, preset):
+    preset("F12_LANDLORD_OWNERSHIP")
+    refused(api.post(f"/api/staff-items/{MISSING}/reject-ownership", json={}))
 
 
 @case("GET", "/api/landlords/{user_id}/queue", "happy")

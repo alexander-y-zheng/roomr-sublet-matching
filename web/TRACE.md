@@ -167,3 +167,106 @@ section 11. Each entry is written by the unattended session that built the secti
     need sessions.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 02:07 · S2: Trust chain backend
+- Prompt (summary): unattended run of section S2 (Trust chain backend), start mode. Follow
+  `web/CLAUDE.md` section 10 for S2 only; decide without asking and log decisions in section 14.
+- Plan:
+  - Core (`demo/core/`): `models.py` (`ownership_document` table; `landlord.verified_via`,
+    `verified_at`; `listing.lease_on_file`, `lease_end`, `tenant_confirmed_at`; staff item kind
+    `ownership_review` with statuses `approved` / `rejected`); `config.py` (property records path,
+    uploads folder, document kinds, upload limits, the simulated-check caption, the new reject
+    reason, F12); `verification.py` (`check_landlord_ownership`, pure, every row of web 3.1's table;
+    `ownership_file_problem`); `trust.py` (the three-step chain, pure); `services.py`
+    (`submit_ownership_document`, `approve_ownership_review`, `reject_ownership_review`, the lease
+    rule in `create_listing`, `tenant_confirmed_at` on listing approval, uploads cleared on a
+    scenario load); `queries.py` (landlord account with its evidence, trust chains on listing views
+    and queue items, ownership reviews in the staff queue); `matching.py` (trust chain on room cards).
+  - Data and seeds: `demo/assets/property_records.csv` (12 fictional parcels); `seed/cast.py`
+    (ownership facts per landlord, Beacon Row Realty and its sublessor, lease facts, F12 demo
+    values); `seed/scenarios.py` (landlords verified through their documents, F12 preset);
+    `seed/population.py` (pool rooms: lease on file, lease end, tenant confirmed at load).
+  - Streamlit backup: the listing form gets the lease fields; the landlord window already shows
+    the account reason; ownership reviews get Approve / Reject in the staff queue.
+  - API (`web/api/`): `POST /api/landlords/{user_id}/ownership` (multipart upload, type sniffing,
+    5 MB limit, stored under `uploads/`, never served), `POST /api/staff-items/{id}/approve-ownership`
+    and `/reject-ownership`, the lease fields on the listing form, trust chains and evidence in the
+    responses, form options and demo values for F12; regenerated TS types.
+  - Samples: `web/client/public/samples/deed_SAMPLE.svg`, `management_agreement_SAMPLE.svg`,
+    `lease_SAMPLE.svg` (watermarked, fictional, matching the demo values).
+  - Tests: `demo/tests/test_trust.py` (RT_OWN_01-03, RT_TEN_01-02), F12 and F6 checks in
+    `test_seed.py`; API route cases for the new endpoints and upload tests (type and size limits,
+    never served back).
+  - Docs: root `CLAUDE.md` (rules, schema, checks, cast, presets, checklist, tests).
+- What was built or changed (files):
+  - `demo/core/`: `models.py` (`ownership_document`; `landlord.verified_via` / `verified_at`;
+    `listing.lease_on_file` / `lease_end` / `tenant_confirmed_at` with a CHECK that the sublet ends
+    by the lease; staff item kind `ownership_review`, statuses `approved` / `rejected`), `config.py`,
+    `events.py` (`ownership_checked`, `landlord_verified`, `ownership_reviewed`, `listing_unblocked`),
+    `verification.py` (`check_landlord_ownership`, `property_records`, `normalize_owner`,
+    `ownership_file_problem`, `blocked_next_step`), new `trust.py`, `services.py`
+    (`submit_ownership_document`, `approve_ownership_review`, `reject_ownership_review`,
+    `uploads_dir`, `clear_uploads`, the lease rule, `tenant_confirmed_at`), `queries.py` (account
+    evidence, trust chains, `tenant_confirmation`, `subletter_trust`, ownership reviews in the staff
+    queue), `matching.py` (trust chains on deck cards).
+  - `demo/assets/property_records.csv` (12 fictional parcels); `demo/seed/cast.py` (ownership facts,
+    Beacon Row Realty, Hana, leases, F12 demo values), `scenarios.py` (landlords verified through
+    their documents, F12, uploads cleared on every load), `population.py` (pool leases).
+  - Streamlit backup: `views/sublessor.py` ("Your lease ends", "Lease on file"), `views/admin.py`
+    (Approve / Reject for ownership reviews).
+  - `web/api/`: `uploads.py` (type sniffing, storage, never served), `routes/landlord.py`
+    (`POST /api/landlords/{user_id}/ownership`), `routes/admin.py` (`approve-ownership`,
+    `reject-ownership`), `routes/session.py` (form options, demo values, sample URLs),
+    `schemas.py` (trust chain, account evidence, lease fields); `web/client/src/api/types.gen.ts`;
+    `web/client/scripts/e2e-server.mjs` (temp uploads folder); `web/client/public/samples/`
+    (`deed_SAMPLE.svg`, `management_agreement_SAMPLE.svg`, `lease_SAMPLE.svg`).
+  - Tests: new `demo/tests/test_trust.py`, `web/api/tests/test_uploads.py`; F6 and F12 checks and the
+    pool lease state in `test_seed.py`; route cases for the 3 new endpoints in `test_routes.py`;
+    `test_flow.py`'s table list and `factories.submit_listing` (lease defaults) updated for the new
+    schema and rule.
+  - Docs: root `CLAUDE.md` (sections 4, 8, 9, 10, 15.1, 15.4, 16.2, 17, 22), `web/CLAUDE.md` section 14.
+- Rule or threshold changes: R-TRUST-04 and R-TRUST-05 added to the root rule table; R-TRUST-01 now
+  rests on R-TRUST-04. New reject reason "Not a current tenant of this unit". Upload limit 5 MB
+  (PDF, PNG, JPEG, SVG). Preset F12_LANDLORD_OWNERSHIP and checklist line F12.
+- Tests run and results (layer: passed/failed counts), final run after the last code change:
+  - Python core + Streamlit (`demo/tests`, in two parts): 612 passed, 3 xfailed (the 3 accepted
+    random-habit cells), 0 failed. F12 loads in about 0.2 s warm (`test_scenarios_load`).
+  - API (`web/api/tests`): 201 passed, 1 skipped (pre-existing), 0 failed.
+  - Client static: `tsc --noEmit` and eslint (zero warnings) clean.
+  - Client unit (vitest): 18 passed.
+  - End to end (Playwright): 6 passed.
+- Review rounds:
+  - Round 1: 0 blocker / 1 major / 7 minor. Fixed: the pool rooms' starting lease state had no test
+    (major, now in `test_population_loads_the_pool_with_price_checks`); the command-line reset now
+    clears the uploads too (moved into `seed.scenarios.load_scenario`); the API deletes a stored
+    file if the service raises; "." and ".." are no file name; the ownership event is checked for
+    pass and pending; the root layout lists the new files. Accepted as is: setup leaves
+    "Northline Properties is verified" in the landlord's bell (preset setup already leaves the
+    openers' notifications there, and setup never toasts). Deferred: Streamlit Approve / Reject not
+    under AppTest; no request-size ceiling before Starlette spools an upload.
+  - Round 2 (new reviewer): 0 blocker / 0 major / 8 minor: clean, the loop ended. Fixed anyway: one
+    next step for a blocked listing from both `create_listing` and the status card (and its own text
+    with no landlord); an empty upload says "That file is empty."; an owner name of only "LLC"/"Inc"
+    is a refusal; the tenant step says why it is still open on a rejected or expired listing; a
+    "subletter for unit" queue item carries that subletter's student step (`subletter_trust`).
+    Deferred: a staff-approved account for a parcel outside the records still reads "deed + city
+    record"; Streamlit ownership buttons not under AppTest; the upload size ceiling.
+- What broke and how it was fixed:
+  - Two Bash heredocs holding Python patch scripts failed to parse in the tool; the scripts went
+    into the scratchpad as files instead.
+  - `_log(..., kind=...)` collided with the event kind argument; the payload key is `document_kind`.
+  - `test_db_init_creates_all_tables` listed the tables: the new `ownership_document` table was
+    added to its expected set (the schema changed on purpose).
+  - S1's form-options test asserted the new reject reason was absent ("S2 adds it"); it now asserts
+    it is present.
+  - One test asserted a 405 for `GET /api/landlords/{id}/ownership`; the API's catch-all answers
+    unknown GETs with 404, which is the "never served" outcome the test wants.
+- Open questions for the team:
+  - Should a staff-approved ownership review (a parcel missing from the records) show its own badge
+    ("verified by staff review") instead of "deed + city record"? No preset reaches it.
+  - The listing form keeps only the lease's file name (no lease upload is stored). Enough for the
+    demo story ("lease on file, the landlord's approval confirms the tenant")?
+  - Spec sheet sections that need the same change: B5 (R-TRUST-04, R-TRUST-05), B2 (the property
+    records as a fictional stand-in), B8 and Part C (F12, and F6 now says why Quick Keys fails).
+- Steering (team writes this):
+- Verification (team writes this):

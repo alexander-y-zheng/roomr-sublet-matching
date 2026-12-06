@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import SQLModel, select
 
-from core import clock, config, events, matching, services
+from core import clock, config, events, matching, queries, services
 from core import db as db_module
 from core.events import EventKind
 from core.models import (
@@ -219,10 +219,17 @@ def _check_f5(b: scenarios.Build) -> None:
 
 
 def _check_f6(b: scenarios.Build) -> None:
-    """F6: "Can't go live: landlord account not verified"."""
+    """F6: "Can't go live: landlord account not verified", and the landlord account says why: its
+    seeded deed names another owner than the property records (R-TRUST-04, S2)."""
     listing = _one(Listing, Listing.id == b.listings["chris_room"])
     assert listing.status == ListingStatus.BLOCKED and listing.landlord_id == b.landlords["quick_keys"]
     assert _events(EventKind.LISTING_BLOCKED)[-1].payload["message"] == "Can't go live: landlord account not verified."
+    assert queries.listings_of(b.users["chris"])[0].headline == "Can't go live: landlord account not verified."
+    account = queries.landlord_account(b.users["quick_keys"])
+    assert not account.verified and account.document.status == "fail"
+    assert account.reason == ("The document names Quick Keys Holdings LLC, but city records list Larkmoor Realty "
+                              "Trust LLC as the owner of parcel RP-02134-022.")
+    assert account.next_step == "Upload a management agreement signed by Larkmoor Realty Trust LLC, or contact support."
 
 
 def _check_f7(b: scenarios.Build) -> None:
@@ -245,6 +252,8 @@ def _check_f8(b: scenarios.Build) -> None:
     assert _one(Match, Match.id == b.matches["jordan:maya_room"]).status == MatchStatus.MATCHED
     second = b.matches["leo:noor_room"]
     assert _one(Match, Match.id == second).status == MatchStatus.LANDLORD_PENDING
+    [leo_item] = [i for i in queries.landlord_queue(b.users["northline"]) if i.match_id == second]
+    assert [s.key for s in leo_item.subletter_trust.steps] == ["student"] and leo_item.subletter_trust.passed
     refused = services.propose_sublet(b.matches["jordan:maya_room"], b.users["maya"])
     assert not refused.ok and refused.message.startswith("This room is on hold")
     refused = services.landlord_decide_match(scenarios.landlord_approval_id(second), b.users["northline"], approve=True)
@@ -279,12 +288,39 @@ def _check_f11(b: scenarios.Build) -> None:
     assert deck.cards and deck.mode_label == "Ranked by: rules (model unavailable)"
 
 
+def _check_f12(b: scenarios.Build) -> None:
+    """F12 (web/CLAUDE.md 3.1): Beacon Row's deed fails on the owner name, its management agreement
+    passes, the blocked listing moves to its queue, and Approve puts it live in Leo's deck."""
+    hana_room, beacon = b.listings["hana_room"], b.users["beacon_row"]
+    assert _one(Listing, Listing.id == hana_room).status == ListingStatus.BLOCKED
+    account = queries.landlord_account(beacon)
+    assert not account.verified and account.document is None and account.blocked_listings == 1
+    attempts = cast.DEMO_VALUES.ownership["beacon_row"]
+    failed = services.submit_ownership_document(beacon, **attempts[0])
+    assert not failed.ok and failed.data["check"] == "fail"
+    assert failed.message == ("The document names Beacon Row Realty, but city records list Elmwood Court Holdings "
+                              "LLC as the owner of parcel RP-02130-031.")
+    assert _one(Listing, Listing.id == hana_room).status == ListingStatus.BLOCKED
+    passed = ok(services.submit_ownership_document(beacon, **attempts[1]))
+    assert passed.data["moved_listings"] == 1
+    account = queries.landlord_account(beacon)
+    assert account.verified and account.verified_via == "management_agreement"
+    assert account.badge == "Ownership verified · management agreement + city record (simulated)"
+    assert _one(Listing, Listing.id == hana_room).status == ListingStatus.PENDING_LANDLORD
+    [item] = queries.landlord_queue(beacon)
+    assert item.kind == "listing" and item.tenant_confirmation == "Approving confirms Hana is your current tenant."
+    assert item.subletter_trust is None
+    ok(services.landlord_decide_listing(item.approval_id, beacon, approve=True))
+    assert _one(Listing, Listing.id == hana_room).tenant_confirmed_at == config.DEMO_START
+    assert hana_room in _deck_ids(b.users["leo"])
+
+
 CHECKS = {
     "LIVE": _check_live, "LIVE_BACKUP": _check_live_backup, "MAIN": _check_main, "AFTER_MATCH": _check_after_match,
     "F1_STUDENT_FAIL": _check_f1, "F2_LANDLORD_REJECTS_LISTING": _check_f2, "F3_LANDLORD_TIMEOUT": _check_f3,
     "F4_SCAM_LISTING": _check_f4, "F5_SCAM_MESSAGE": _check_f5, "F6_UNVERIFIED_LANDLORD": _check_f6,
     "F7_ROOMMATE_REJECTS": _check_f7, "F8_DOUBLE_BOOKING": _check_f8, "F9_ONE_SIDED": _check_f9,
-    "F10_NO_MATCHES": _check_f10, "F11_MODEL_OFF": _check_f11,
+    "F10_NO_MATCHES": _check_f10, "F11_MODEL_OFF": _check_f11, "F12_LANDLORD_OWNERSHIP": _check_f12,
 }
 
 
@@ -405,6 +441,13 @@ def test_population_loads_the_pool_with_price_checks(seeded):
     assert sum(r.status == ListingStatus.LIVE for r in rooms) == ids.counts["live_listings"]
     assert {u.verification_status for u in _all(User, User.role != Role.LANDLORD.value)} == {VerificationStatus.VERIFIED}
     assert _events(EventKind.POPULATION_LOADED)[0].payload == ids.counts
+    # R-TRUST-05 (S2): every pool room starts with its lease on file, ending on the first Aug 31 on or
+    # after its sublet, and its tenant confirmed exactly when its landlord has approved it.
+    approved = {ListingStatus.LIVE, ListingStatus.ON_HOLD, ListingStatus.FILLED}
+    assert all(r.lease_on_file and r.lease_end == cast.lease_end_for(r.end_date) >= r.end_date for r in rooms)
+    assert all((r.tenant_confirmed_at == config.DEMO_START) == (r.status in approved) for r in rooms)
+    assert any(r.status not in approved for r in rooms)  # the pending pool rooms wait for the landlord
+    assert not _events(EventKind.LISTING_APPROVED)  # the starting state: no event
 
 
 def test_population_refuses_a_room_that_fails_the_price_check(seeded, monkeypatch):

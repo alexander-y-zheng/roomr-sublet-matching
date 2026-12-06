@@ -37,6 +37,7 @@ from core.models import (
 EXPECTED_TABLES = {
     "user", "landlord", "listing", "household", "request", "profile_answer", "swipe", "match",
     "approval", "agreement", "payment", "message", "staff_item", "outcome", "event", "setting",
+    "ownership_document",  # R-TRUST-04 (S2)
 }
 
 

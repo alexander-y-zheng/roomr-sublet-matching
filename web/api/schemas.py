@@ -16,7 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi import Path, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from core import matching, queries, services
+from core import matching, queries, services, trust
 from core.models import ModelMode
 
 
@@ -185,6 +185,12 @@ class FormOptionsOut(BaseModel):
     move_out_before_move_in: list[str]  # (message, next step): why Jump to move-out is disabled
     model_modes: list[Choice]
     scenarios: list[ScenarioOut]
+    ownership_doc_kinds: list[Choice]  # R-TRUST-04: deed / management agreement
+    ownership_upload_types: list[str]  # accepted upload types (web/CLAUDE.md 3.1)
+    ownership_max_bytes: int
+    ownership_caption: str  # "In production: ... Simulated here, offline."
+    trust_steps: list[Choice]  # owner / tenant / student with their labels (web/CLAUDE.md 3.2)
+    trust_caption: str
 
 
 class DemoValuesOut(BaseModel):
@@ -203,10 +209,35 @@ class DemoValuesOut(BaseModel):
     audience_bad_email: str
     landlord_reject_reason: str
     chat: dict[str, str]
+    ownership: dict[str, list[dict[str, str]]]  # landlord persona -> Verify ownership attempts, in order (F12)
+    lease_file_name: str  # the sample lease Fill demo values attaches (R-TRUST-05)
+    samples: dict[str, str]  # sample file name -> its URL in the built client (/samples/...)
 
 
 class PriceSuggestionOut(BaseModel):
     text: str | None  # "Similar rooms in Fenway: median $1,300 (from 12 listings)" (R-PRICE-01: advice only)
+
+
+# --- Trust chain (web/CLAUDE.md 3.2) ------------------------------------------------------------
+
+
+class TrustStepOut(Out):
+    """`trust.TrustStep`: one step of the chain; `status` is pass (green), fail (red, with the
+    reason in `detail`) or pending (grey)."""
+
+    key: Literal["owner", "tenant", "student"]
+    label: str
+    status: Literal["pass", "fail", "pending"]
+    detail: str
+
+
+class TrustChainOut(Out):
+    """`trust.TrustChain`: owner verified -> tenant confirmed by owner -> student verified (the
+    steps a view shows), with the "Simulated check" caption for the popover."""
+
+    steps: list[TrustStepOut]
+    caption: str
+    passed: bool
 
 
 # --- Listings, cards and decks ----------------------------------------------------------------
@@ -236,6 +267,10 @@ class ListingOut(Out):
     household: dict[str, str]
     price_text: str | None
     is_live: bool
+    lease_on_file: bool  # R-TRUST-05
+    lease_end: date | None
+    tenant_confirmed_at: datetime | None
+    trust: TrustChainOut  # all three steps
 
 
 class LandlordOptionOut(Out):
@@ -283,6 +318,7 @@ class ListingCardOut(Out):
     top_pick: bool
     scores: dict[str, Any]
     reasons_text: str
+    trust: TrustChainOut  # the owner and tenant steps
 
 
 class SubletterCardOut(Out):
@@ -307,6 +343,7 @@ class SubletterCardOut(Out):
     top_pick: bool
     scores: dict[str, Any]  # the household side's: match, p_b and model_mode only
     reasons_text: str
+    trust: TrustChainOut  # the student step
 
     @field_validator("scores", mode="before")
     @classmethod
@@ -448,12 +485,38 @@ class MessageOut(Out):
 # --- Landlord window --------------------------------------------------------------------------
 
 
+class OwnershipDocumentOut(Out):
+    """`queries.OwnershipDocumentView`: the landlord's own evidence (R-TRUST-04). Only the file's
+    name: an uploaded file is never served back (web/CLAUDE.md 3.1)."""
+
+    id: int
+    kind: Literal["deed", "management_agreement"]
+    kind_label: str
+    file_name: str | None
+    owner_name: str
+    parcel_id: str
+    record_owner: str | None
+    status: Literal["pass", "fail", "pending"]
+    reason: str
+    next_step: str
+    uploaded_at: datetime
+
+
 class LandlordAccountOut(Out):
+    """`queries.LandlordAccount`: the account panel, verified or not, with its evidence."""
+
     landlord_id: int
     company: str
     verified: bool
     reason: str
     next_step: str
+    badge: str
+    verified_via: Literal["deed", "management_agreement"] | None
+    verified_at: datetime | None
+    document: OwnershipDocumentOut | None
+    caption: str
+    blocked_listings: int
+    trust: TrustChainOut  # the owner step
 
 
 class QueueItemOut(Out):
@@ -482,6 +545,8 @@ class QueueItemOut(Out):
     answers: dict[str, str] | None
     roommates_approved: list[str]
     matched_at: datetime | None
+    tenant_confirmation: str | None  # a listing item: "Approving confirms {name} is your current tenant."
+    subletter_trust: TrustChainOut | None  # a subletter item: that subletter's student step
 
 
 class UnitOut(Out):
@@ -508,6 +573,7 @@ class StaffItemOut(Out):
     context: str
     text: str | None
     open: bool
+    decided_by: Literal["clear_fraud", "approve_reject"]  # which two buttons the item takes
 
 
 class SwitchesOut(Out):
@@ -756,6 +822,8 @@ class ListingIn(BaseModel):
     step_free: bool = False
     elevator: bool = False
     listing_text: Text | None = None
+    lease_end: date | None = None  # R-TRUST-05: the service refuses a missing one with what to do
+    lease_file_name: Name | None = None  # the lease on file (simulated: only its name is kept)
 
 
 class SublessorIn(BaseModel):
@@ -847,6 +915,9 @@ MIRRORS: list[tuple[type[BaseModel], type]] = [
     (MatchOut, queries.MatchView),
     (MessageOut, queries.MessageView),
     (LandlordAccountOut, queries.LandlordAccount),
+    (OwnershipDocumentOut, queries.OwnershipDocumentView),
+    (TrustStepOut, trust.TrustStep),
+    (TrustChainOut, trust.TrustChain),
     (QueueItemOut, queries.QueueItem),
     (UnitOut, queries.UnitView),
     (StaffItemOut, queries.StaffItemView),

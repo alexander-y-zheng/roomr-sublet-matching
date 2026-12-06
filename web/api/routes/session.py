@@ -84,6 +84,11 @@ def form_options() -> FormOptionsOut:
         move_out_before_move_in=list(services.MOVE_OUT_BEFORE_MOVE_IN),
         model_modes=[Choice(value=m.value, label=matching.mode_label(m)) for m in ModelMode],
         scenarios=[ScenarioOut(name=k, description=v) for k, v in config.SCENARIOS.items()],
+        ownership_doc_kinds=[Choice(value=k, label=v) for k, v in config.OWNERSHIP_DOC_KINDS.items()],
+        ownership_upload_types=list(config.OWNERSHIP_CONTENT_TYPES), ownership_max_bytes=config.OWNERSHIP_MAX_BYTES,
+        ownership_caption=config.SIMULATED_OWNERSHIP_CAPTION,
+        trust_steps=[Choice(value=k, label=v) for k, v in config.TRUST_STEP_LABELS.items()],
+        trust_caption=config.SIMULATED_TRUST_CAPTION,
     )
 
 
@@ -93,7 +98,13 @@ def demo_values() -> DemoValuesOut:
     values = jsonable_encoder(dataclasses.asdict(cast.DEMO_VALUES))
     values["listing_landlord"] = {l.sublessor: l.landlord for l in cast.LISTINGS}
     values["listing_landlord"]["admin_add_listing"] = cast.ADD_LISTING_ROOM.landlord
+    values["samples"] = {name: f"/samples/{name}" for name in SAMPLE_FILES}
     return DemoValuesOut(**values)
+
+
+# The synthetic sample documents in web/client/public/samples/ that Fill demo values attaches
+# (web/CLAUDE.md 3.1-3.2): the client fetches one and uploads it as a File.
+SAMPLE_FILES = (cast.F12_DEED.file_name, cast.F12_AGREEMENT.file_name, cast.LEASE_SAMPLE_FILE)
 
 
 @router.get("/personas/{window}", response_model=PersonasOut)

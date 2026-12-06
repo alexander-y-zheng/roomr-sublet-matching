@@ -12,6 +12,7 @@ import pandas as pd
 
 from core import services
 from core.models import LandlordResponse, Role
+from seed import cast
 
 SPRING = (date(2027, 1, 3), date(2027, 6, 30))
 MAYA_DATES = (date(2027, 1, 2), date(2027, 6, 30))
@@ -84,6 +85,8 @@ def submit_listing(sublessor: int, landlord_id: int | None, *, place: str = "Mis
                    dates: tuple[date, date] = MAYA_DATES, household: dict | None = None,
                    roommates: tuple[str, ...] = ("Priya", "Sam"), **facts) -> services.Result:
     z, lat, lon = PLACES[place]
+    facts.setdefault("lease_end", cast.lease_end_for(dates[1]))  # R-TRUST-05: the lease backs the sublet
+    facts.setdefault("lease_file_name", cast.LEASE_SAMPLE_FILE)
     return services.create_listing(
         sublessor, landlord_id, neighborhood=place, rent=rent, start_date=dates[0], end_date=dates[1],
         household=household or QUIET_TIDY_HOUSEHOLD, roommate_names=list(roommates), zip_code=z, lat=lat,

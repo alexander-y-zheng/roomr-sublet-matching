@@ -242,10 +242,16 @@ def staff_review(staff_id: int | None) -> None:
                       f'<div class="chips">{ui.chips(item.reasons, "fail")}</div>'
                       f'<div class="card-line">{ui.esc(item.context)}</div>'
                       + (f'<div class="card-line">“{ui.esc(item.text)}”</div>' if item.text else ""))
-            clear, fraud = st.columns(2)
-            if clear.button("Clear", key=f"staff_clear_{item.id}", use_container_width=True):
+            left, right = st.columns(2)
+            if item.decided_by == "approve_reject":  # an ownership review (R-TRUST-04)
+                if left.button("Reject", key=f"staff_reject_{item.id}", use_container_width=True):
+                    ui.act(services.reject_ownership_review(item.id, staff_id))
+                if right.button("Approve", key=f"staff_approve_{item.id}", type="primary", use_container_width=True):
+                    ui.act(services.approve_ownership_review(item.id, staff_id))
+                continue
+            if left.button("Clear", key=f"staff_clear_{item.id}", use_container_width=True):
                 ui.act(services.clear_staff_item(item.id, staff_id))
-            if fraud.button("Confirm fraud", key=f"staff_fraud_{item.id}", type="primary", use_container_width=True):
+            if right.button("Confirm fraud", key=f"staff_fraud_{item.id}", type="primary", use_container_width=True):
                 ui.act(services.confirm_fraud(item.id, staff_id))
     if done:
         with st.expander(f"Resolved ({len(done)})"):

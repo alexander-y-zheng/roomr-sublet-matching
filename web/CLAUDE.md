@@ -1233,3 +1233,42 @@ reads this after the run.
   user is a 404. The school-email check (`/api/users/{id}/verify`) runs for students only.
 - 2026-12-06 · S1 · `npm run gen:types` stamps `types.gen.ts` with the OpenAPI schema's SHA-256;
   `test_S1_generated_types_are_current` fails until the types are regenerated.
+- 2026-12-06 · S2 · The lease (R-TRUST-05) is "on file" by name only: the listing form sends the
+  attached lease's file name (`lease_file_name`, the sample `lease_SAMPLE.svg` from Fill demo values)
+  and the lease end; no lease upload is stored, since nothing checks it and the landlord's approval
+  is the real confirmation. Both are required: a missing lease or lease end is a refusal with the
+  next step. The Streamlit form gained "Your lease ends" and "Lease on file" (Fill demo values fills
+  both), so the backup's M1 still passes.
+- 2026-12-06 · S2 · Every preset verifies the cast landlords through
+  `services.submit_ownership_document` (Northline's deed and Harbor Gate's management agreement
+  pass, Quick Keys' deed fails on the owner name, Beacon Row has none), so the account panels show
+  real evidence. Those events come before `population_loaded`, so the dashboard doesn't count them.
+  `create_landlord(account_verified=True)` stays for hand-made test worlds.
+- 2026-12-06 · S2 · F12's cast: Beacon Row Realty (a landlord, so in every preset like the others)
+  and its sublessor Hana (only in F12), Jamaica Plain, $1,200, spring, Maya's quiet-and-tidy
+  household. F12 also signs up Leo, so S7's e2e can show the approved room in a subletter's deck
+  (it is Leo's top card). Story for the samples: Beacon Row sold the building to Elmwood Court
+  Holdings LLC and now manages it, so its old deed fails and the owner's management agreement passes.
+- 2026-12-06 · S2 · Parcel IDs look like `RP-<zip>-<nnn>`: plainly fictional, not any city's
+  format. A management agreement for a parcel a private person owns fails ("Upload the deed for
+  parcel ..."): web 3.1 accepts agreements for LLC-owned parcels only.
+- 2026-12-06 · S2 · A blank document kind, owner name or parcel ID, and a file that breaks the
+  upload rules, are refusals (`action_refused`, no document row); "no document attached" is the
+  check's own recorded failure. A second document while one waits for staff review is refused, and
+  a verified landlord's new submission changes nothing ("Ownership already verified").
+- 2026-12-06 · S2 · Upload type comes from the file's first bytes (`web/api/uploads.py`), never from
+  the browser's label. An accepted file is stored as `<uuid>.<ext>` (that name is `stored_path`);
+  the API deletes it again when the service refused before recording a document. A scenario load
+  deletes only files named like an upload. `ROOMR_UPLOADS_DIR` points tests and the e2e server at a
+  temporary folder, never `web/api/uploads/`.
+- 2026-12-06 · S2 · Ownership reviews are decided with **Approve** / **Reject** (statuses `approved` /
+  `rejected`); **Clear** and **Confirm fraud** refuse them, and Approve / Reject refuse every other
+  item kind. The staff queue's `decided_by` tells the client which two buttons to show.
+- 2026-12-06 · S2 · A blocked listing's status card now says its landlord "has to verify ownership
+  first; your listing goes to them as soon as they do" (a pass sends it automatically and notifies
+  the sublessor with `listing_unblocked`); **Resend** still works.
+- 2026-12-06 · S2 · The trust chain is computed in `core/trust.py` (pure): steps `pass` / `fail` /
+  `pending` with a detail line. Listing views and queue items carry all three steps, the landlord
+  account the owner step, room cards owner + tenant, subletter cards the student step. Pool rooms
+  that start live, on hold or filled have the tenant confirmed at the demo start; their lease ends
+  on the first Aug 31 on or after the sublet's end (Boston leases mostly run Sep 1 to Aug 31).

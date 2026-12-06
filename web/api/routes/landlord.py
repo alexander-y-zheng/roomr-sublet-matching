@@ -1,12 +1,16 @@
-"""Landlord window (web/CLAUDE.md section 6.4): the account panel, the approval queue with its two
-kinds of item, the units, and Approve / Reject (R-TRUST-01, R-TRUST-03)."""
+"""Landlord window (web/CLAUDE.md section 6.4): the account panel with its ownership evidence and
+the Verify ownership upload (R-TRUST-04), the approval queue with its two kinds of item, the units,
+and Approve / Reject (R-TRUST-01, R-TRUST-03, R-TRUST-05)."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, UploadFile
 
 from core import queries, services
 from core.models import Role
 from routes.common import ApiNotFound, require_user, result
 from schemas import PathId, LandlordAccountOut, LandlordDecisionIn, QueueItemOut, ResultOut, UnitOut
+from uploads import Upload
 
 router = APIRouter(prefix="/api", tags=["landlord"])
 
@@ -18,6 +22,34 @@ def account(user_id: PathId) -> LandlordAccountOut:
     if found is None:
         raise ApiNotFound(f"No landlord with id {user_id}.")
     return LandlordAccountOut.model_validate(found)
+
+
+@router.post("/landlords/{user_id}/ownership", response_model=ResultOut)
+def submit_ownership(user_id: PathId,
+                     kind: Annotated[str, Form(max_length=40)],
+                     owner_name: Annotated[str, Form(max_length=100)],
+                     parcel_id: Annotated[str, Form(max_length=40)],
+                     file: Annotated[UploadFile | None, File()] = None) -> ResultOut:
+    """**Submit for verification** (R-TRUST-04, multipart): the document kind, the owner name and
+    parcel ID as on the document, and the file (a PDF, PNG, JPEG or SVG, at most 5 MB; its type is
+    read from its bytes). An accepted file is stored under `uploads/` and never served back; the
+    service checks the typed fields against the property records. A refused submission keeps no
+    file. No file at all is the check's own failure ("Attach your deed ...")."""
+    require_user(user_id, Role.LANDLORD)
+    upload = Upload(file.file, file.filename) if file is not None else None
+    if upload is not None and upload.size == 0 and not upload.file_name:
+        upload = None  # an empty file input: no document attached
+    stored = upload.store() if upload is not None else None
+    recorded = False
+    try:
+        r = services.submit_ownership_document(
+            user_id, kind, owner_name, parcel_id, upload.file_name if upload else None, stored,
+            content_type=upload.content_type if upload else None, size_bytes=upload.size if upload else None)
+        recorded = "document_id" in r.data
+    finally:
+        if upload is not None and not recorded:
+            upload.discard()  # refused (or failed) before a document was recorded
+    return result(r)
 
 
 @router.get("/landlords/{user_id}/queue", response_model=list[QueueItemOut])

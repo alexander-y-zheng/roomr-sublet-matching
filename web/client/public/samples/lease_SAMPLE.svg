@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1100" viewBox="0 0 850 1100" role="img" aria-label="Synthetic sample lease, not a legal document">
+  <title>Synthetic sample lease (not a legal document)</title>
+  <rect width="850" height="1100" fill="#ffffff"/>
+  <rect x="40" y="40" width="770" height="1020" fill="none" stroke="#2B2320" stroke-width="2"/>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#2B2320">
+    <text x="425" y="120" font-size="34" text-anchor="middle" font-weight="bold">RESIDENTIAL LEASE</text>
+    <text x="425" y="155" font-size="16" text-anchor="middle">Synthetic sample for the Roomr class demo</text>
+    <text x="90" y="230" font-size="18">Landlord: (the unit's owner or manager, fictional)</text>
+    <text x="90" y="262" font-size="18">Tenant: (the student listing the room, fictional)</text>
+    <text x="90" y="294" font-size="18">Term: September 1, 2026 to August 31, 2027</text>
+    <text x="90" y="370" font-size="16">Subletting needs the landlord's written consent, given on Roomr when they</text>
+    <text x="90" y="398" font-size="16">approve the listing (that approval also confirms the tenant).</text>
+    <text x="90" y="426" font-size="16">Every name, number and date on this page is invented for a demo.</text>
+    <line x1="90" y1="640" x2="380" y2="640" stroke="#2B2320"/>
+    <text x="90" y="665" font-size="14">Landlord signature (sample)</text>
+    <line x1="470" y1="640" x2="760" y2="640" stroke="#2B2320"/>
+    <text x="470" y="665" font-size="14">Tenant signature (sample)</text>
+  </g>
+  <g transform="translate(425 560) rotate(-35)" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#C8443A" fill-opacity="0.22" text-anchor="middle">
+    <text y="-20" font-size="56">SYNTHETIC SAMPLE</text>
+    <text y="50" font-size="40">NOT A LEGAL DOCUMENT</text>
+  </g>
+</svg>

@@ -28,6 +28,7 @@ needs_pool = pytest.mark.skipif(not pool_data_available(),
 @pytest.fixture(autouse=True)
 def _isolated_db_path(tmp_path, monkeypatch):
     monkeypatch.setenv(config.DB_PATH_ENV, str(tmp_path / "api_test.db"))
+    monkeypatch.setenv(config.UPLOADS_DIR_ENV, str(tmp_path / "uploads"))  # never web/api/uploads (S2)
     db_module.dispose_engine()
     yield
     db_module.dispose_engine()

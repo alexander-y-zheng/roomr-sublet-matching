@@ -7,6 +7,10 @@ What it loads, in one transaction:
 - N_BACKGROUND_SUBLETTERS generated subletters (fixed-seed sample) with their answers, requests
   and swipes, and the pool households' swipes on them.
 
+Every pool room has its lease on file, a lease end on the first Aug 31 on or after its sublet's end,
+and, when its landlord has approved it (live or filled), its tenant confirmed at the demo start
+(R-TRUST-05, web/CLAUDE.md 3.2): the starting state, so no event.
+
 Every pool room goes through the same price check as any listing (R-FLAG-01, Part 0 A): the
 reference the app computes (section 13.1, never the room itself as a comparable) is stored on the
 listing, and a flagged room stops the load. Without the frozen snapshot there is no reference and
@@ -42,6 +46,7 @@ from core.features import as_bool, as_date
 from core.models import (
     Household,
     Listing,
+    ListingStatus,
     ProfileAnswer,
     Request,
     Role,
@@ -51,6 +56,10 @@ from core.models import (
 )
 from core.snapshot import SnapshotError
 from seed import cast
+
+
+# Pool rooms whose landlord has approved them, so the tenant is confirmed (R-TRUST-05).
+TENANT_CONFIRMED_STATUSES = {ListingStatus.LIVE.value, ListingStatus.ON_HOLD.value, ListingStatus.FILLED.value}
 
 
 class PopulationError(RuntimeError):
@@ -178,6 +187,8 @@ def load_population(landlord_user_id: int | None = None, landlord_id: int | None
                 elevator=as_bool(row["elevator"]), generated_description=row["generated_description"],
                 listing_text=None, status=row["demo_status"], flag_reasons=[],
                 price_reference=references.get(row["pool_id"]), synthetic=True,
+                lease_on_file=True, lease_end=cast.lease_end_for(as_date(row["end_date"])),
+                tenant_confirmed_at=config.DEMO_START if row["demo_status"] in TENANT_CONFIRMED_STATUSES else None,
             ))
             household_rows.append(dict(
                 listing_id=listing_id, roommate_names=json.loads(row["roommate_names"]),

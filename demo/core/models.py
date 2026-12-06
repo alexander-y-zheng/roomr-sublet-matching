@@ -118,12 +118,30 @@ class StaffItemKind(StrEnum):
     LISTING_FLAG = "listing_flag"
     MESSAGE_FLAG = "message_flag"
     NOTE_FLAG = "note_flag"  # a like note asking for off-platform payment; ref_id = swipe.id
+    OWNERSHIP_REVIEW = "ownership_review"  # R-TRUST-04: parcel not in city records; ref_id = ownership_document.id
 
 
 class StaffItemStatus(StrEnum):
     OPEN = "open"
     CLEARED = "cleared"
     FRAUD_CONFIRMED = "fraud_confirmed"
+    APPROVED = "approved"  # an ownership review staff approved (the landlord is verified)
+    REJECTED = "rejected"  # an ownership review staff rejected
+
+
+class OwnershipDocKind(StrEnum):
+    """What a landlord uploads to prove ownership (R-TRUST-04, web/CLAUDE.md 3.1)."""
+
+    DEED = "deed"
+    MANAGEMENT_AGREEMENT = "management_agreement"  # signed by the record owner (property managers)
+
+
+class CheckOutcome(StrEnum):
+    """A stored simulated check's result (mirrors verification.CheckStatus)."""
+
+    PASS = "pass"
+    FAIL = "fail"
+    PENDING = "pending"
 
 
 class ModelMode(StrEnum):
@@ -196,13 +214,18 @@ class User(SQLModel, table=True):
 
 
 class Landlord(SQLModel, table=True):
-    __table_args__ = (_one_of("landlord", "demo_response", LandlordResponse),)
+    __table_args__ = (
+        _one_of("landlord", "demo_response", LandlordResponse),
+        _one_of("landlord", "verified_via", OwnershipDocKind, nullable=True),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", unique=True)
     company: str  # fictional
-    account_verified: bool = False  # R-TRUST-01
+    account_verified: bool = False  # R-TRUST-01, resting on R-TRUST-04's ownership check
     demo_response: str = LandlordResponse.APPROVE.value
+    verified_via: str | None = None  # OwnershipDocKind that verified the account (R-TRUST-04)
+    verified_at: NaiveDatetime | None = None
 
 
 class Listing(SQLModel, table=True):
@@ -225,6 +248,7 @@ class Listing(SQLModel, table=True):
             name="ck_listing_text_length",
         ),
         CheckConstraint("synthetic = 1", name="ck_listing_synthetic"),
+        CheckConstraint("lease_end IS NULL OR end_date <= lease_end", name="ck_listing_within_lease"),
     )
 
     id: int | None = Field(default=None, primary_key=True)
@@ -256,6 +280,11 @@ class Listing(SQLModel, table=True):
     flag_reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     price_reference: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     synthetic: bool = True
+    # R-TRUST-05: the sublessor is the current tenant. A lease is on file (simulated), the sublet
+    # ends by the lease's end, and the landlord's listing approval confirms the tenancy.
+    lease_on_file: bool = False
+    lease_end: date | None = None
+    tenant_confirmed_at: NaiveDatetime | None = None
 
 
 class Household(SQLModel, table=True):
@@ -450,6 +479,30 @@ class StaffItem(SQLModel, table=True):
     ref_id: int  # listing.id, message.id or swipe.id, depending on kind
     reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     status: str = Field(default=StaffItemStatus.OPEN.value, index=True)
+
+
+class OwnershipDocument(SQLModel, table=True):
+    """A landlord's ownership evidence and the simulated check's result (R-TRUST-04). The file is
+    stored only to say "Document on file" (`stored_path`, never served or shown to another role);
+    nothing is parsed: the check reads the typed owner name and parcel ID."""
+
+    __tablename__ = "ownership_document"
+    __table_args__ = (
+        _one_of("ownership_document", "kind", OwnershipDocKind),
+        _one_of("ownership_document", "status", CheckOutcome),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    landlord_id: int = Field(foreign_key="landlord.id", index=True)
+    kind: str
+    file_name: str | None = None
+    stored_path: str | None = None
+    owner_name: str
+    parcel_id: str
+    uploaded_at: NaiveDatetime
+    status: str
+    reason: str
+    next_step: str = ""
 
 
 class Outcome(SQLModel, table=True):

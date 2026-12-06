@@ -34,7 +34,7 @@ import numpy as np
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from core import cf, clock, config, db, rules
+from core import cf, clock, config, db, rules, trust
 from core import commute as commute_module
 from core import eligibility as elig
 from core.eligibility import Eligibility, EligibilityListing, EligibilityRequest, check_eligibility
@@ -55,6 +55,7 @@ from core.models import (
     ListingStatus,
     Match,
     ModelMode,
+    OwnershipDocument,
     ProfileAnswer,
     Request,
     Role,
@@ -692,6 +693,7 @@ class ListingCard:
     commute_label: str
     top_pick: bool
     scores: dict[str, Any]  # stored on the swipe (section 8)
+    trust: trust.TrustChain  # the owner and tenant steps (web/CLAUDE.md 3.2)
 
     @property
     def reasons_text(self) -> str:
@@ -723,6 +725,7 @@ class SubletterCard:
     warning: str | None
     top_pick: bool
     scores: dict[str, Any]
+    trust: trust.TrustChain  # the student step (web/CLAUDE.md 3.2)
 
     @property
     def reasons_text(self) -> str:
@@ -746,6 +749,8 @@ class _Room:
     household: Household
     sublessor: User
     landlord_verified: bool
+    landlord: Landlord | None = None
+    document: OwnershipDocument | None = None  # the landlord's latest ownership document
 
     @property
     def eligibility_listing(self) -> EligibilityListing:
@@ -778,12 +783,17 @@ def _rooms(session: Session, *, live_only: bool = True, ids: Iterable[int] | Non
         statement = statement.where(Listing.status == ListingStatus.LIVE.value)
     if ids is not None:
         statement = statement.where(Listing.id.in_(list(ids)))
-    verified = {l.id: l.account_verified for l in session.exec(select(Landlord))}
+    landlords = {l.id: l for l in session.exec(select(Landlord))}
+    documents: dict[int, OwnershipDocument] = {}
+    for d in session.exec(select(OwnershipDocument).order_by(OwnershipDocument.id)):
+        documents[d.landlord_id] = d  # the latest per landlord
     out = []
     for listing, household, sublessor in session.exec(statement.order_by(Listing.id)):
         if listing.lat is None or listing.lon is None:
             continue  # no commute estimate possible; services refuse such listings
-        out.append(_Room(listing, household, sublessor, bool(verified.get(listing.landlord_id, False))))
+        landlord = landlords.get(listing.landlord_id)
+        out.append(_Room(listing, household, sublessor, bool(landlord and landlord.account_verified), landlord,
+                         documents.get(listing.landlord_id)))
     return out
 
 
@@ -927,7 +937,7 @@ def _listing_cards(session: Session, person: _Person, rooms: list[_Room], eligib
             sublessor_verified=room.sublessor.verification_status == VerificationStatus.VERIFIED.value,
             badge=listing_badge(l), match_score=sc.match, match_pct=sc.pct, reasons=tuple(reasons),
             watchouts=tuple(watch), warning=warning, commute_label=inp.commute.label, top_pick=False,
-            scores=_scores_dict(sc),
+            scores=_scores_dict(sc), trust=trust.room_chain(l, room.landlord, room.document),
         ))
     cards.sort(key=lambda c: (-c.match_score, c.listing_id))
     return cards, used
@@ -950,7 +960,7 @@ def _subletter_cards(session: Session, room: _Room, people: list[_Person], eligi
             badge=config.SYNTHETIC_BADGE, is_audience=u.is_audience, start_date=r.start_date,
             end_date=r.end_date, answers=_answer_labels(person.answers), note=notes.get(u.id),
             match_score=sc.match, match_pct=sc.pct, reasons=tuple(reasons), watchouts=tuple(watch),
-            warning=warning, top_pick=False, scores=_scores_dict(sc),
+            warning=warning, top_pick=False, scores=_scores_dict(sc), trust=trust.person_chain(u),
         ))
     cards.sort(key=lambda c: (-c.match_score, c.user_id))
     return cards, used
