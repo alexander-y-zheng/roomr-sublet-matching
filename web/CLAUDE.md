@@ -1460,3 +1460,39 @@ reads this after the run.
   `compact` variant; demo values survive a scenario reset like the form options.
 - 2026-12-06 · S5 · Deferred to S9: a focus trap in the match overlay, the coral button's lighter
   hover (it reads as disabled after a mouse click), a slim Up next strip above the card below 760 px.
+- 2026-12-06 · S6 · The sublessor window acts through the S1 endpoints; one core change (review round
+  3): `queries._deal_status` gives a room on hold or filled the headline and next step of the deal
+  holding it (sign, the other side signs, pay, move-in, room checked, completed), because the fixed
+  per-status text asked for steps already done. The Streamlit backup shows the same text.
+- 2026-12-06 · S6 · Which room the window opens: the one in the URL (`listing`), else this sublessor's
+  room in the contrast pair (so **View as strong match (A)** opens A's room), else a live or held one,
+  else the first. **List another room** opens the listing form again; the lease keeps its file name
+  only (S2).
+- 2026-12-06 · S6 · A live listing shows the audience spotlight first, then a compact status card
+  (photo beside the status; dates, landlord and lease under **Listing details**), so L8-L9 are in view
+  at 640 x 1000 without scrolling (an e2e check). Other states show the full status card, which is
+  the news then.
+- 2026-12-06 · S6 · While a profile from the spotlight is held for ♥ Like / ✕ Pass, the Swipe tab shows
+  "Reviewing {name} above" instead of the deck, so only one Pass / Like bar is on screen. A swipe from
+  the held area writes the spotlight, deck and Likes you caches at once, so nothing offers that
+  profile again while the refetch is on its way.
+- 2026-12-06 · S6 · Swipe decks (both windows) overlay the leaving card and the next one in the stack's
+  grid cell instead of AnimatePresence's `popLayout`, which measured the leaving card at its old width
+  (a resize mid-exit scrolled sideways); DragCard marks a leaving card `inert` itself. E2e locates the
+  card on top as the swipe card that is not inert.
+- 2026-12-06 · S6 · The match banner is sticky under the top bar (top of the window when the bar
+  scrolls away below 760 px), so it shows wherever the driver has scrolled. Below 760 px only the two
+  newest toasts show, in a narrower stack (the bell keeps every notification).
+- 2026-12-06 · S6 · Synthetic badges on every person row (Likes you, the Matches list); Up next carries
+  one "All synthetic" badge for its rows (each card on top carries its own). Up next stacks a person's
+  school under the first name.
+- 2026-12-06 · S6 · Match news is seeded from the first matches read made since the window mounted,
+  never a cached list: a match made while the window showed someone else (A -> B -> A) is old news (in
+  the bell and Matches), and a stale list can't later raise a banner for an old match.
+- 2026-12-06 · S6 · The sublessor's deal card has no Pay button (the subletter pays) and says what it
+  waits on instead; roommate Approve / Reject use the default button size; a roommate's Reject sends
+  "Roommate declined", as the Streamlit backup does.
+- 2026-12-06 · S6 · Deferred: the `listing` and `match` URL parameters aren't tied to the reset
+  generation (a persona's own rooms only, so low impact); the spotlight profile also appears as A's
+  deck top card; price suggestions are requested per keystroke; the cancelled deal card has no pill;
+  the top bar's four lines at 640 px (S4's shell).
