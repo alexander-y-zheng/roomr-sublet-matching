@@ -827,3 +827,52 @@ section 11. Each entry is written by the unattended session that built the secti
     returns its bytes or names its stored file.
   - Tests: vitest `tests/landlord.test.tsx`; Playwright `e2e/s7-landlord.spec.ts` (L1, L1b, L12, F2,
     F3, F6, F8, F12, cross-window timing within 2 s), screenshots to `test-results/screens/S7/`.
+- What was built or changed (files):
+  - `web/client/src/windows/Landlord/`: `LandlordWindow.tsx`, `AccountPanel.tsx`, `OwnershipForm.tsx`,
+    `Queue.tsx`, `Units.tsx`, `Landlord.css`; `src/windows/RoleWindow.tsx` (routes the landlord role);
+    `src/api/client.ts` (landlord calls and keys, `postForm` for the multipart upload);
+    `src/design/TrustChain.tsx` (`reasons` prop: the account panel doesn't repeat a failed step's reason).
+  - Tests: `web/client/tests/landlord.test.tsx` (14 tests), `web/client/e2e/s7-landlord.spec.ts`
+    (7 tests), `web/api/tests/test_landlord_window.py` (the upload is never retrievable over HTTP),
+    assertions added to `demo/tests/test_trust.py` and `demo/tests/test_seed.py`.
+  - Core (review round 1): `demo/core/config.py` (`TRUST_OWNER_AGREEMENT_LABEL`), `demo/core/trust.py`
+    (the owner step names the management agreement), `demo/core/services.py`
+    (`SUBLETTER_BUSY_LANDLORD`: the landlord's own next step for F8).
+  - Docs: `web/CLAUDE.md` section 14, root `CLAUDE.md` section 22, this entry, `web/PROGRESS.md`.
+- Rule or threshold changes: none. Two texts changed (also in the Streamlit backup): the owner step's
+  label after a management agreement, and the next step of the landlord's F8 refusal.
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`): 623 passed, 3 xfailed (the accepted coverage
+    cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 247 passed, 1 skipped, 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 165 passed in 11 files.
+  - End to end (Playwright, all specs): 42 passed (7 of them S7's: L1 + L1b, L12, F2, F3, F6, F8, F12).
+    Cross-window within 2 s: sublessor -> landlord (L12, the request arrives), landlord -> sublessor
+    (F2, the rejection), landlord -> subletter (F12, the room in Leo's deck), clock -> landlord (F3).
+- Review rounds:
+  - Round 1: code 0 blocker / 0 major / 8 minor; visual 0 / 1 / 7. Fixed: the owner step said "deed +
+    city record" on accounts verified by a management agreement, contradicting the badge (major: core
+    label from `verified_via`, tests in Python and e2e); F8's next step was a subletter's ("Pick
+    another match.") -> the landlord's own; Synthetic badge on the sublessor row; Fill demo values off
+    while submitting; a "Demo attempt n of 2" line; F3 now shows the 48 h reminder before the expiry;
+    the API scan requires 200s; a CSS locator replaced by text; the ownership toast shortened; both
+    item kinds styled alike; the refusal full width; two test names. Deferred: toasts that outlive
+    their item, a "New" marker in S5's Up next.
+  - Round 2: code 0 / 0 / 6; visual 0 / 0 / 12. Clean round (no accepted blocker or major). Fixed
+    anyway: the form starts over after a recorded check; a decided item keeps its buttons off until
+    the refetch drops it; Submit off while the sample loads; a refusal when the reject reasons can't
+    load; the badge amber before any document (red only after a failed check); "(this one fails on
+    purpose)" dropped; the due line in ink at 16 px; decisions logged. Deferred (PR body): the
+    landlord's third-person notification texts, "Waiting for the landlord" on the landlord's own unit
+    row, no line for an expired request, the reject reason not on the unit row, toasts over the 1280 px
+    badges, the evidence line's wrap, S5's Up next "New" marker.
+- What broke and how it was fixed: a getByText regex missed text after an inline icon (wrapped the
+  text in spans); the account panel showed a failed check's reason twice (chain and result box); a
+  vitest Response built from a jsdom Blob failed in undici (built it from the string).
+- Open questions for the team: should Northline's F3 expiry be announced in the landlord window (today
+  it only disappears; Maya and Leo are told)? Should web 3.2's chain label say "ownership document"
+  rather than naming the deed?
+- Steering (team writes this):
+- Verification (team writes this):
+
