@@ -58,7 +58,9 @@ test("S11 every shipped photo loads, with a contact sheet per kind", async ({ pa
 });
 
 test("S11 a path outside the photo manifest is a 404", async ({ request }) => {
-  for (const path of ["manifest.json", "../manifest.json", "bedroom/missing.jpg", "%2e%2e/%2e%2e/server.py"]) {
+  // The HTTP client normalizes `..` before sending, so traversal through `..` is tested against
+  // photos.lookup() directly in web/api/tests/test_photos.py; these paths reach the photo route.
+  for (const path of ["manifest.json", "bedroom/missing.jpg", "bedroom%2F..%2F..%2Fserver.py", "BEDROOM/x.JPG"]) {
     expect((await request.get(`/api/photos/${path}`)).status(), path).toBe(404);
   }
 });

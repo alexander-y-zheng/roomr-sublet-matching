@@ -114,10 +114,11 @@ def _load(folder: Path) -> PhotoSet:
             continue  # a malformed entry is skipped, never a server error
         # Only reviewed photos with an allowed license and a credit ship (R-IMG-01).
         if (e.get("reviewed") is not True or photo.kind not in KINDS or not license_allowed(photo.license)
-                or not photo.author or not photo.source_url or not photo.file.endswith(".jpg")
+                or not photo.author or not photo.source_url or not photo.license_url
+                or not photo.file.endswith(".jpg")
                 or photo.file.count("/") != 1 or photo.file.split("/")[0] != photo.kind
                 or not (folder / photo.file).is_file() or _sha256(folder / photo.file) != photo.sha256):
-            continue  # a file replaced after review is never served
+            continue  # a file changed before the server read the manifest is never served
         by_file[photo.file] = photo
     ordered = sorted(by_file.values(), key=lambda p: p.file)
     by_neighborhood: dict[str, Photo] = {}
@@ -176,6 +177,10 @@ def for_room(key: int | str, neighborhood: str | None) -> list[Assigned]:
 def lookup(path: str) -> Path | None:
     """The file to serve for `/api/photos/<path>`, or None. Only manifest entries are served: the
     request path is a dictionary key, never joined onto the folder, so `..` and absolute paths
-    can't reach anything else."""
-    photo = photo_set().by_file.get(path)
-    return photo_set().folder / photo.file if photo is not None else None
+    can't reach anything else. A file deleted after the manifest was read is a 404, not an error."""
+    found = photo_set()
+    photo = found.by_file.get(path)
+    if photo is None:
+        return None
+    file = found.folder / photo.file
+    return file if file.is_file() else None

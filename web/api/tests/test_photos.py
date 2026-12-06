@@ -59,8 +59,7 @@ def test_RT_IMG_01_every_manifest_entry_is_credited_licensed_reviewed_and_intact
         assert not any(bad in e["license"].upper() for bad in ("NC", "ND")), e["file"]
         assert e["author"].strip() and e["title"].strip(), e["file"]
         assert e["source_url"].startswith(SOURCE_HOSTS), (e["file"], e["source_url"])
-        if e["license"] not in ("CC0 1.0", "PDM 1.0") or e["license_url"]:
-            assert e["license_url"].startswith(LICENSE_URL_HOSTS), (e["file"], e["license_url"])
+        assert e["license_url"].startswith(LICENSE_URL_HOSTS), (e["file"], e["license_url"])
         assert e["kind"] in photos.KINDS and e["file"].startswith(e["kind"] + "/") and e["file"].endswith(".jpg")
         assert (e["kind"] == "neighborhood") == bool(e["neighborhood"]), e["file"]
         body = (PHOTOS_DIR / e["file"]).read_bytes()
@@ -228,6 +227,45 @@ def test_RT_IMG_01_unreviewed_or_unlisted_files_are_never_served(tmp_path, monke
             assert c.get(f"/api/photos/bedroom/{name}").status_code == 404, name
         assert [p["src"] for p in c.get("/api/photo-credits").json()["photos"]] == ["/api/photos/bedroom/ok.jpg"]
     assert {p.src for p in photos.for_room(1, None)} == {"/api/photos/bedroom/ok.jpg"}
+
+
+def test_RT_IMG_01_a_file_deleted_after_load_is_a_404_not_an_error(tmp_path, monkeypatch, no_cache, dist):
+    """The manifest is read once per process; a listed file that disappears afterwards is a 404,
+    and an entry without a license link is never loaded (the credits page needs it)."""
+    from fastapi.testclient import TestClient
+
+    from server import create_app
+
+    folder = tmp_path / "photos"
+    (folder / "bedroom").mkdir(parents=True)
+    jpeg = b"\xff\xd8\xff\xe0 test image"
+    for name in ("gone.jpg", "nolink.jpg"):
+        (folder / "bedroom" / name).write_bytes(jpeg)
+    base = {"kind": "bedroom", "neighborhood": None, "title": "t", "author": "a", "license": "CC BY 2.0",
+            "license_url": "https://creativecommons.org/licenses/by/2.0/", "source_url": "https://example.org/x",
+            "origin": "test", "fetched_at": "2026-12-06", "sha256": hashlib.sha256(jpeg).hexdigest(), "reviewed": True}
+    manifest = [{**base, "file": "bedroom/gone.jpg"}, {**base, "file": "bedroom/nolink.jpg", "license_url": ""}]
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setenv(photos.PHOTOS_DIR_ENV, str(folder))
+    with TestClient(create_app(client_dist=dist)) as c:
+        assert [p["src"] for p in c.get("/api/photo-credits").json()["photos"]] == ["/api/photos/bedroom/gone.jpg"]
+        assert c.get("/api/photos/bedroom/nolink.jpg").status_code == 404
+        assert c.get("/api/photos/bedroom/gone.jpg").status_code == 200
+        (folder / "bedroom" / "gone.jpg").unlink()
+        r = c.get("/api/photos/bedroom/gone.jpg")
+        assert r.status_code == 404 and r.json()["ok"] is False
+
+
+def test_RT_IMG_01_people_never_get_photos():
+    """Cards and views of people keep initials art (R-IMG-01, root section 3): no photo field."""
+    import schemas
+
+    for model in (schemas.SubletterCardOut, schemas.SpotlightOut, schemas.UserOut, schemas.PersonaOptionOut,
+                  schemas.MessageOut):
+        assert not {"photos", "photo_start"} & set(model.model_fields), model.__name__
+    queue_people = {f for f in schemas.QueueItemOut.model_fields if f.startswith(("subletter", "sublessor"))}
+    assert queue_people and not any("photo" in f for f in queue_people)
+    assert "photos" not in schemas.QueueItemOut.model_fields  # the room's photos are on its `listing`
 
 
 def test_RT_IMG_01_empty_manifest_falls_back_to_room_art(tmp_path, monkeypatch, no_cache, dist):

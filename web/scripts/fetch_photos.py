@@ -212,6 +212,12 @@ def normalize_license(name: str) -> str | None:
     return f"CC BY{'-SA' if m.group(1) else ''} {m.group(2)}"
 
 
+def _decode_creator(name: str) -> str:
+    """Openverse sometimes returns a creator escaped JavaScript-style ("Jaros%u0142aw%20Ceborski")."""
+    name = re.sub(r"%u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), name)
+    return urllib.parse.unquote(name) if re.search(r"%[0-9a-fA-F]{2}", name) else name
+
+
 def _excluded(*texts: str) -> bool:
     """A title, description or tag names something we never show; words match at their start, so
     "dorm" also catches "dormitory" but "sign" never catches "design"."""
@@ -294,7 +300,7 @@ def openverse_candidates(query: str, limit: int = 20, sources: str | None = None
         license_name = normalize_license(f"{r.get('license', '')} {version}".strip())
         if r.get("license") in ("cc0", "pdm"):
             license_name = normalize_license(r["license"])
-        author = (r.get("creator") or "").strip()
+        author = _decode_creator((r.get("creator") or "").strip())
         title = (r.get("title") or "").strip()
         tags = " ".join(t.get("name", "") for t in r.get("tags") or [])
         if not (license_name and author and r.get("license_url") and r.get("foreign_landing_url")):
