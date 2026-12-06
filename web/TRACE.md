@@ -421,7 +421,15 @@ section 11. Each entry is written by the unattended session that built the secti
   rooms), West Medford (14), Mission Hill, Roxbury, Coolidge Corner, Symphony, Packard's Corner,
   Jamaica Plain, East Cambridge, Kendall Square and Melrose (every candidate had people, plates, house numbers, signs,
   a landmark, or no known location); those cards show the room and common photos only.
-- Tests run and results (layer: passed/failed counts): see the review rounds below for the final run.
+- Tests run and results (layer: passed/failed counts), final fresh run after the round 5 fixes:
+  - Python core + Streamlit (`demo`, `pytest -q`): 622 passed, 3 xfailed (the accepted coverage
+    cells), 0 failed.
+  - API (`pytest -q ..\web\api\tests`): 246 passed, 1 skipped (the SSE route case, covered by
+    `test_stream.py`; skipped on main too), 0 failed.
+  - Client static: `npm run typecheck` and `npm run lint` clean (zero warnings).
+  - Client unit (`npm test -- --run`): 18 passed in 4 files.
+  - End to end (`npx playwright test`): 8 passed, including `s11-photos.spec.ts` (every shipped
+    photo loads through the real server; contact sheets in `web/client/test-results/screens/S11/`).
 - Review rounds (a fresh code reviewer and a fresh visual reviewer each round; the visual reviewer
   opens every shipped file at full size and zooms on anything suspect):
   - Round 1: code 0 blocker / 1 major / 4 minor; visual 6 blocker / 3 major / 9 minor. Fixed: every
@@ -465,6 +473,20 @@ section 11. Each entry is written by the unattended session that built the secti
     straight to `lookup()` (a client may normalize `..`); test docstrings no longer name a street;
     the fetcher docstring matches its sources. Kept as minor: elevated views, pocket parks, staged
     bedrooms, close-ups, European-looking rooms (as in rounds 2 and 3).
+  - Round 5 (resumed session; clean): code 0 blocker / 0 major / 7 minor; visual 0 blocker /
+    0 major / 9 minor (the visual reviewer made its own 2 x 2 sheets at 600 px and zoomed on
+    windows, mirrors, screens, frames, badges, door glass, plates and signs). Fixed (minors): a file
+    deleted after the manifest was read is a 404, not a 500; an entry without a license link is
+    never loaded and the manifest test requires one on every entry; the Openverse author
+    "Jaros%u0142aw%20Ceborski" is now "Jarosław Ceborski" and the fetcher decodes such names; a test
+    that people models (subletter cards, spotlight, users, personas, messages, queue people fields)
+    carry no photos; the two e2e traversal paths the HTTP client normalized away were replaced by
+    paths that reach the photo route (traversal through `..` stays tested on `lookup()`); the root
+    R-AGG-01 row mentions the illustrative photos; one review reason no longer hints which street
+    holds a scraped post. Deferred (in the PR body): personal items in two bedrooms, a busy loft
+    bedroom, the speaker close-up as a kitchen photo, unreadable appliance badges, six 500 px
+    neighborhood photos, a graffiti tag on an Allston chimney, the grand Lynn Victorian, and the
+    sha256 check running once per process (a file swapped while the server runs is served).
 - What broke and how it was fixed:
   - The S1 GET guard scans every GET response for `url` / `title` keys and `http` links (R-DATA-01).
     The Photo credits page must carry each photo's license and source links (CC BY / BY-SA
