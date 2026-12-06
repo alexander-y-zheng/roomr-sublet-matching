@@ -169,17 +169,41 @@ describe("S4 shell", () => {
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
-  it("a scenario load's events never toast", async () => {
+  it("a scenario load's events never toast, even ones addressed to this persona", async () => {
     let notes: unknown[] = [];
-    fakeApi({ ...BASE, "/api/users/1/notifications": () => notes });
+    let noteReads = 0;
+    fakeApi({
+      ...BASE,
+      "/api/users/1/notifications": () => {
+        noteReads += 1;
+        return notes;
+      },
+    });
     const live = fakeLive();
     renderApp("?role=landlord", live.deps);
     await screen.findByRole("heading", { name: "Nadia" });
     notes = [{ id: 3, at: "2026-12-08T09:00:00", kind: "listing_submitted", text: "Setup notice" }];
-    live.emit(change(3, { generation: "g2", reset: true }));
-    live.emit(change(3, { generation: "g2" }));
-    await new Promise((r) => setTimeout(r, 50));
+    const before = noteReads;
+    live.emit(change(3, { generation: "g2", reset: true, events: [{ id: 3, kind: "listing_submitted", notify: [1] }] }));
+    await waitFor(() => expect(noteReads).toBeGreaterThan(before)); // the refetch carrying the note came back
+    live.emit(change(4, { generation: "g2" }));
+    await waitFor(() => expect(noteReads).toBeGreaterThan(before + 1));
     expect(within(screen.getByRole("status", { name: "Notifications" })).queryByText("Setup notice")).toBeNull();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+  });
+
+  it("a change already seen as the baseline still toasts the events it carries (review round 1)", async () => {
+    // The baseline read (fakeLive's fetchSignature) already reported event 1, so the window's first
+    // reads include its notification; the stream then delivers the same signature with its events.
+    const notes = [{ id: 1, at: "2026-12-08T09:00:00", kind: "listing_submitted", text: "Raced the baseline" }];
+    fakeApi({ ...BASE, "/api/users/1/notifications": notes });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    await screen.findByRole("heading", { name: "Nadia" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Notifications" })).toBeInTheDocument());
+    expect(within(screen.getByRole("status", { name: "Notifications" })).queryByText("Raced the baseline")).toBeNull();
+    live.emit(change(1, { events: [{ id: 1, kind: "listing_submitted", notify: [1] }] }));
+    expect(await within(screen.getByRole("status", { name: "Notifications" })).findByText("Raced the baseline")).toBeInTheDocument();
   });
 
   it("Presenter zoom scales the root font size and is kept in the URL", async () => {
@@ -197,6 +221,8 @@ describe("S4 shell", () => {
   it("the footer links to the Photo credits page and says what is synthetic", async () => {
     fakeApi({
       ...BASE,
+      "/api/users/2": user({ id: 2, name: "Dana" }),
+      "/api/users/2/notifications": [],
       "/api/photo-credits": {
         note: "Every photo is illustrative.",
         photos: [
@@ -212,6 +238,9 @@ describe("S4 shell", () => {
     expect(screen.getByText(/All Roomr users and listings are synthetic\. Around Boston shows real room facts/)).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Photo credits" });
     expect(link).toHaveAttribute("href", "/?role=landlord&page=credits");
+    // A persona picked under Acting as stays in the link, so Back to the window keeps it (review round 1).
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Acting as" }), "user:2");
+    expect(link).toHaveAttribute("href", "/?role=landlord&as=user%3A2&page=credits");
     window.history.replaceState(null, "", "/?role=landlord&page=credits");
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(await screen.findByRole("heading", { name: "Photo credits" })).toBeInTheDocument();

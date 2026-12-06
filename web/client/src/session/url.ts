@@ -52,6 +52,22 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
+/** The whole query string, re-rendering when any parameter changes: a component that builds a
+ * link with `hrefWith` reads this, so its link never keeps an old `as` or `tab`. */
+export function useSearch(): string {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.search,
+    () => "",
+  );
+}
+
+/** A link to this window with some parameters changed, kept current as the URL changes. */
+export function useHrefWith(updates: Record<string, string | null>, hash = ""): string {
+  useSearch();
+  return hrefWith(updates, hash);
+}
+
 /** One URL parameter, re-rendering when it changes. */
 export function useSearchParam(name: string): string | null {
   return useSyncExternalStore(

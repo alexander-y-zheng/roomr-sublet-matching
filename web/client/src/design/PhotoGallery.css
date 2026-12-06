@@ -21,6 +21,17 @@
   opacity: 1;
 }
 
+/* A soft shade behind the progress dots, so they show on a bright photo too. */
+.gallery__shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5rem;
+  background: linear-gradient(rgba(43, 35, 32, 0.35), rgba(43, 35, 32, 0));
+  pointer-events: none;
+}
+
 .gallery__dots {
   position: absolute;
   top: 0.6rem;

@@ -29,10 +29,14 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
     let last: string | null = null;
     return subscribeLive((change) => {
       const next = signatureOf(change);
-      if (next === last) return;
+      // The baseline read and the stream's first message can arrive in either order, so a change
+      // that carries events reaches the listeners even with a signature already seen (the
+      // notification toasts skip events they have shown). Only the refetch is deduplicated.
+      if (next === last && change.events.length === 0) return;
+      const fresh = next !== last;
       last = next;
       for (const listener of listeners) listener(change);
-      void queryClient.invalidateQueries();
+      if (fresh) void queryClient.invalidateQueries();
     }, deps);
   }, [queryClient, deps, listeners]);
   return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;

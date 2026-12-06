@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-/** Close an open popover on Escape or a click outside `ref` (shared by the trust chain and the bell). */
+/** Close an open popover on Escape or a press outside `ref` (shared by the trust chain and the
+ * bell). Opening moves focus into the panel (its `[role=dialog]`); Escape closes it and returns
+ * focus to the button inside `ref` that opened it. */
 export function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void): void {
   const latest = useRef(onClose);
   useEffect(() => {
@@ -8,24 +10,27 @@ export function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, on
   });
   useEffect(() => {
     if (!open) return;
+    ref.current?.querySelector<HTMLElement>("[role=dialog]")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") latest.current();
+      if (event.key !== "Escape") return;
+      latest.current();
+      ref.current?.querySelector<HTMLElement>("button[aria-expanded]")?.focus();
     };
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) latest.current();
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
     };
   }, [open, ref]);
 }
 
 export function PopoverPanel({ id, label, children, align = "start" }: { id: string; label: string; children: ReactNode; align?: "start" | "end" }) {
   return (
-    <div id={id} className={`popover popover--${align}`} role="dialog" aria-label={label}>
+    <div id={id} className={`popover popover--${align}`} role="dialog" aria-label={label} tabIndex={-1}>
       {children}
     </div>
   );

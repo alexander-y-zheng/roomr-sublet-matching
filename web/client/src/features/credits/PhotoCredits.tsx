@@ -5,7 +5,7 @@ import { api, keys } from "../../api/client";
 import { Card } from "../../design/Card";
 import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
-import { hrefWith } from "../../session/url";
+import { useHrefWith } from "../../session/url";
 import "./PhotoCredits.css";
 
 const KIND_LABELS = { bedroom: "Bedroom", common: "Common space", neighborhood: "Neighborhood" } as const;
@@ -17,6 +17,7 @@ const KIND_LABELS = { bedroom: "Bedroom", common: "Common space", neighborhood: 
 export function PhotoCredits() {
   const credits = useQuery({ queryKey: keys.photoCredits, queryFn: api.photoCredits });
   const photos = credits.data?.photos;
+  const back = useHrefWith({ page: null });
 
   useEffect(() => {
     if (!photos || !window.location.hash) return;
@@ -25,7 +26,7 @@ export function PhotoCredits() {
 
   return (
     <Card className="credits">
-      <a className="credits__back" href={hrefWith({ page: null })}>
+      <a className="credits__back" href={back}>
         <ArrowLeft aria-hidden="true" /> Back to the window
       </a>
       <h1>Photo credits</h1>

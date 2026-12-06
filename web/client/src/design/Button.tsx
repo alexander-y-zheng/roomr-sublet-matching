@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import "./Button.css";
 
@@ -18,10 +19,16 @@ export function Button({ variant = "primary", size = "md", icon, busy = false, c
   const classes = ["btn", `btn--${variant}`, `btn--${size}`, busy ? "btn--busy" : "", className ?? ""].filter(Boolean).join(" ");
   return (
     <button type={type ?? "button"} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
-      {icon && (
-        <span className="btn__icon" aria-hidden="true">
-          {icon}
+      {busy ? (
+        <span className="btn__icon btn__spinner" aria-hidden="true">
+          <LoaderCircle />
         </span>
+      ) : (
+        icon && (
+          <span className="btn__icon" aria-hidden="true">
+            {icon}
+          </span>
+        )
       )}
       {children}
     </button>

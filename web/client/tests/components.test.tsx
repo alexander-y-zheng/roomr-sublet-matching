@@ -16,6 +16,7 @@ import { Tabs } from "../src/design/Tabs";
 import { Timeline } from "../src/design/Timeline";
 import { TOAST_MS, ToastProvider, useToast } from "../src/design/Toast";
 import { TrustChain } from "../src/design/TrustChain";
+import { setParams } from "../src/session/url";
 
 afterEach(() => {
   window.history.replaceState(null, "", "/");
@@ -65,6 +66,7 @@ describe("S4 Button", () => {
     const button = screen.getByRole("button", { name: "Sign" });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.querySelector(".btn__spinner")).not.toBeNull();
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -226,6 +228,24 @@ describe("S4 PhotoGallery (web 3.4, R-IMG-01)", () => {
     expect(screen.getByRole("img", { name: "Illustrative photo of Allston" })).toBeInTheDocument();
   });
 
+  it("skips a photo that fails to load and still moves between the others (review round 1)", () => {
+    render(<PhotoGallery photos={PHOTOS} neighborhood="Allston" />);
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/common/b.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/neighborhood/c.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/common/b.jpg");
+  });
+
+  it("keeps its credit link on the window's current URL", () => {
+    window.history.replaceState(null, "", "/?role=subletter&as=user:4");
+    render(<PhotoGallery photos={PHOTOS} neighborhood="Allston" />);
+    expect(screen.getByRole("link", { name: "Photo credit" })).toHaveAttribute("href", "/?role=subletter&as=user%3A4&page=credits#credit-a");
+    act(() => setParams({ as: "user:9" }));
+    expect(screen.getByRole("link", { name: "Photo credit" })).toHaveAttribute("href", "/?role=subletter&as=user%3A9&page=credits#credit-a");
+  });
+
   it("opens on the start photo, and on the new start when the room changes", () => {
     const { rerender } = render(<PhotoGallery photos={PHOTOS} neighborhood="Allston" start={1} />);
     expect(screen.getByRole("img")).toHaveAttribute("src", "/api/photos/common/b.jpg");
@@ -297,6 +317,23 @@ describe("S4 TrustChain (web 3.2)", () => {
     expect(within(panel).getByText(CHAIN.caption)).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says on the chain itself which steps haven't passed, with the failed reason under it (review round 1)", () => {
+    render(<TrustChain chain={CHAIN} />);
+    expect(screen.getByText("· not yet")).toBeInTheDocument();
+    expect(screen.getByText("· failed")).toBeInTheDocument();
+    expect(screen.getByText("School email check failed.", { selector: ".trust__reason" })).toBeVisible();
+    expect(screen.queryByText("Deed on file, matched to the city record.")).toBeNull(); // a pass's detail stays in the popover
+  });
+
+  it("moves focus into the popover and back to the chain on Escape", async () => {
+    render(<TrustChain chain={CHAIN} />);
+    const chain = screen.getByRole("button", { name: /Chain of trust/ });
+    await userEvent.click(chain);
+    expect(screen.getByRole("dialog", { name: "Chain of trust" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(chain).toHaveFocus();
   });
 
   it("shows only the steps it is given (a room card: owner and tenant)", () => {

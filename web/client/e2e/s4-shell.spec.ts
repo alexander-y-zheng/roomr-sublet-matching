@@ -55,9 +55,13 @@ test("S4 four windows follow a preset loaded from Demo Control within 2 s", asyn
   await admin.getByRole("combobox", { name: "Scenario" }).selectOption("F3_LANDLORD_TIMEOUT");
   await admin.getByRole("button", { name: "Load scenario" }).click();
   await admin.screenshot({ path: `${SHOTS}/admin-1280-confirm.png`, fullPage: true });
+  // The 2 s start when the load's POST answers (the load is done), not when Demo Control's own
+  // window has followed it (review round 1).
+  const answered = admin.waitForResponse((r) => r.url().endsWith("/api/admin/scenario") && r.request().method() === "POST", {
+    timeout: 15_000,
+  });
   await admin.getByRole("button", { name: "Yes, erase and load" }).click();
-  // The load has finished when Demo Control's own top bar shows the new scenario.
-  await expect(status(admin).getByText("F3_LANDLORD_TIMEOUT", { exact: true })).toBeVisible({ timeout: 15_000 });
+  expect((await (await answered).json()) as { ok: boolean }).toMatchObject({ ok: true });
   const loadedAt = Date.now();
 
   const expected = {
@@ -78,6 +82,7 @@ test("S4 four windows follow a preset loaded from Demo Control within 2 s", asyn
     }),
   );
   expect(Date.now() - loadedAt).toBeLessThanOrEqual(2_000);
+  await expect(status(admin).getByText("F3_LANDLORD_TIMEOUT", { exact: true })).toBeVisible({ timeout: 2_000 });
 
   await admin.screenshot({ path: `${SHOTS}/admin-1280-loaded.png`, fullPage: true });
   for (const [role, page] of Object.entries(others)) {
@@ -124,6 +129,11 @@ test("S4 a notification for the acting persona slides in as a toast within 2 s",
   const toasts = sublessor.getByRole("status", { name: "Notifications" });
   await expect(toasts.getByText(newest.text)).toBeVisible({ timeout: 2_000 });
   await expect(sublessor.getByRole("button", { name: `Notifications, ${fresh.length} new` })).toBeVisible();
+  // The toast sits below the top bar, never over Acting as, the bell or Presenter zoom (review round 1).
+  const barBottom = await sublessor.locator(".topbar").evaluate((el) => el.getBoundingClientRect().bottom);
+  const toastTop = await toasts.locator(".toast").first().evaluate((el) => el.getBoundingClientRect().top);
+  expect(toastTop).toBeGreaterThanOrEqual(barBottom);
+  await expect.poll(() => toasts.locator(".toast").first().evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await sublessor.screenshot({ path: `${SHOTS}/sublessor-640-toast.png`, fullPage: true });
   await sublessor.getByRole("button", { name: /^Notifications, \d+ new$/ }).click();
   const panel = sublessor.getByRole("dialog", { name: "Notifications" });
@@ -171,6 +181,7 @@ test("S4 Presenter zoom scales every window and the narrow layout never scrolls 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByRole("button", { name: "Presenter zoom" }).click();
     await expect(page.locator("html")).not.toHaveClass(/presenter-zoom/);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("16px");
     await page.screenshot({ path: `${SHOTS}/${role}-1280.png`, fullPage: true });
     await page.context().close();
   }
@@ -194,8 +205,14 @@ test("S4 the footer opens Photo credits; the design sheet shows every component"
     const photo = page.getByRole("img", { name: "Illustrative photo · not this room" }).first();
     await expect(photo).toBeVisible();
     await expect.poll(() => photo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    // A full-page capture draws a sticky top bar mid-page, so the sheet's captures pin it to the top.
+    await page.addStyleTag({ content: ".topbar { position: static !important; }" });
     await page.getByRole("button", { name: "Chain of trust. Owner verified: passed; Tenant confirmed by owner: not yet; Student verified: failed. Show details" }).click();
-    await expect(page.getByRole("dialog", { name: "Chain of trust" })).toBeVisible();
+    const popover = page.getByRole("dialog", { name: "Chain of trust" });
+    await expect(popover).toBeVisible();
+    await expect(popover.getByText("Simulated check")).toBeVisible();
+    await popover.screenshot({ path: `${SHOTS}/trust-popover-${width}.png` });
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Show a notification toast" }).click();
     await expect(page.getByRole("status", { name: "Notifications" }).getByText("Northline approved your listing")).toBeVisible();
     await noHorizontalScroll(page);

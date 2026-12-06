@@ -88,6 +88,17 @@
   color: var(--ink-muted);
 }
 
+.trust__state {
+  font-weight: 700;
+}
+
+.trust__reason {
+  margin: 0.3rem 0 0;
+  color: var(--brick-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
 .trust__step--pulse .trust__dot {
   animation: trust-pulse 0.8s ease-out 1;
 }

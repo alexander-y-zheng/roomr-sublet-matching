@@ -23,7 +23,7 @@ import { Tabs } from "../../design/Tabs";
 import { Timeline } from "../../design/Timeline";
 import { useToast } from "../../design/Toast";
 import { TrustChain } from "../../design/TrustChain";
-import { hrefWith } from "../../session/url";
+import { useHrefWith } from "../../session/url";
 import "./DesignSheet.css";
 
 const CAPTION =
@@ -53,18 +53,26 @@ const STEPS: TimelineStep[] = [
  */
 export function DesignSheet() {
   const { push } = useToast();
+  const back = useHrefWith({ page: null });
   const credits = useQuery({ queryKey: keys.photoCredits, queryFn: api.photoCredits });
   const photos: Photo[] = (["bedroom", "common", "neighborhood"] as const).flatMap((kind) => {
     const found = credits.data?.photos.find((p) => p.kind === kind);
     return found
-      ? [{ src: found.src, kind, label: kind === "neighborhood" ? "Illustrative photo of Allston" : "Illustrative photo · not this room", credit_id: found.id }]
+      ? [
+          {
+            src: found.src,
+            kind,
+            label: found.neighborhood ? `Illustrative photo of ${found.neighborhood}` : "Illustrative photo · not this room",
+            credit_id: found.id,
+          },
+        ]
       : [];
   });
 
   return (
     <div className="sheet">
       <Card>
-        <a href={hrefWith({ page: null })}>Back to the window</a>
+        <a href={back}>Back to the window</a>
         <h1>Roomr design sheet</h1>
         <p>Every shared component with synthetic sample data, for review.</p>
       </Card>

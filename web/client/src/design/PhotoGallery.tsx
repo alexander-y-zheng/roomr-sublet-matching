@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { useState, type PointerEvent } from "react";
 import type { Photo } from "../api/client";
-import { hrefWith } from "../session/url";
+import { hrefWith, useSearch } from "../session/url";
 import { RoomArt } from "./RoomArt";
 import "./PhotoGallery.css";
 
@@ -16,6 +16,7 @@ interface Props {
   start?: number;
 }
 
+/** A photo's entry on the Photo credits page (call it from a component that reads `useSearch`). */
 export function creditHref(photo: Photo): string {
   return hrefWith({ page: "credits" }, `#credit-${photo.credit_id}`);
 }
@@ -25,8 +26,8 @@ export function creditHref(photo: Photo): string {
  * illustrative: its label ("Illustrative photo · not this room") is always visible on a cream chip
  * and is its alt text, and its ⓘ opens its entry on the Photo credits page. Tapping the left or
  * right half moves between photos; a press that moves 8 px or more is left to the card's drag.
- * The `RoomArt` placeholder sits underneath, so the layout never jumps, and replaces a photo that
- * fails to load. A room with no photo shows `RoomArt` alone.
+ * The `RoomArt` placeholder sits underneath, so the layout never jumps. A photo that fails to load
+ * is skipped; when none loads, or the room has none, `RoomArt` shows alone.
  */
 export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
   const roomKey = `${photos.map((p) => p.src).join("|")}#${start}`;
@@ -35,6 +36,7 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [down, setDown] = useState<{ x: number; y: number } | null>(null);
+  useSearch(); // the credit link keeps this window's current `as` and `tab`
 
   if (shownFor !== roomKey) {
     // Another room (a re-ranked deck): open on its start photo (React's "adjust state on a prop
@@ -43,11 +45,12 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
     setIndex(start);
   }
 
-  const count = photos.length;
-  const current = count > 0 ? photos[((index % count) + count) % count] : undefined;
+  const usable = photos.filter((p) => !failed.has(p.src));
+  const count = usable.length;
   const position = count > 0 ? ((index % count) + count) % count : 0;
+  const current = usable[position];
 
-  if (!current || failed.has(current.src)) {
+  if (!current) {
     return (
       <div className="gallery">
         <RoomArt neighborhood={neighborhood} />
@@ -79,8 +82,9 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
       />
       {count > 1 && (
         <>
+          <span className="gallery__shade" aria-hidden="true" />
           <ol className="gallery__dots" aria-hidden="true">
-            {photos.map((p, i) => (
+            {usable.map((p, i) => (
               <li key={p.src} className={i === position ? "gallery__dot gallery__dot--on" : "gallery__dot"} />
             ))}
           </ol>

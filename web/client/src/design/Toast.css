@@ -1,6 +1,8 @@
+/* Below the top bar (its height is --topbar-h, set by TopBar), so a toast never covers Acting as,
+   the bell, Presenter zoom or the A/B buttons (S4 review round 1). */
 .toasts {
   position: fixed;
-  top: 0.75rem;
+  top: calc(var(--topbar-h, 0px) + 0.75rem);
   right: 0.75rem;
   z-index: 50;
   display: flex;

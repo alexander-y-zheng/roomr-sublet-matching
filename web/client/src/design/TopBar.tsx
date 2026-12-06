@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { ZoomIn } from "lucide-react";
 import { api, keys, type Health, type PersonaOption } from "../api/client";
 import { NotificationCenter } from "../features/notifications/NotificationCenter";
@@ -107,8 +108,19 @@ export function TopBar({ role, data, error }: Props) {
   const session = useSession();
   const top = data?.top;
   const ready = !error && data?.ok && top?.scenario;
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The toast stack starts below the bar (--topbar-h), whatever its height at this width and zoom.
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--topbar-h", `${element.getBoundingClientRect().height}px`);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <header className="topbar">
+    <header className="topbar" ref={bar}>
       <div className="topbar__row">
         <div className="topbar__brand">
           <p className="topbar__wordmark">Roomr</p>

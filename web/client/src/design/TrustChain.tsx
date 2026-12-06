@@ -9,6 +9,9 @@ import "./TrustChain.css";
 import "./Popover.css";
 
 const STATUS_TEXT: Record<TrustStep["status"], string> = { pass: "passed", fail: "failed", pending: "not yet" };
+// On the chain itself a step that hasn't passed says so, so a red or grey "Owner verified" never
+// reads as a pass from the back row (S4 review round 1).
+const INLINE_STATUS: Record<TrustStep["status"], string> = { pass: "", fail: "failed", pending: "not yet" };
 const LIGHT_UP_S = 0.15; // steps light up left to right, about 150 ms apart (web/CLAUDE.md 5.3)
 
 function StepIcon({ status }: { status: TrustStep["status"] }) {
@@ -21,7 +24,7 @@ function StepIcon({ status }: { status: TrustStep["status"] }) {
  * The chain of trust (web/CLAUDE.md 3.2): owner verified → tenant confirmed by owner → student
  * verified, with only the steps the view passes in `chain.steps` (room cards: owner and tenant;
  * subletter cards: student; landlord queue items: all three). Passed steps are green, pending
- * grey, failed red with the reason. Clicking opens a popover explaining each step and the
+ * grey and marked "not yet", failed red and marked "failed", with the reason under the chain. Clicking opens a popover explaining each step and the
  * "Simulated check" caption. On first view the steps light up left to right; a step that passes
  * while shown pulses once. Reduced motion shows them at once.
  */
@@ -67,11 +70,21 @@ export function TrustChain({ chain }: { chain: Chain }) {
               >
                 <StepIcon status={step.status} />
               </span>
-              <span className="trust__label">{step.label}</span>
+              <span className="trust__label">
+                {step.label}
+                {INLINE_STATUS[step.status] && <span className="trust__state"> · {INLINE_STATUS[step.status]}</span>}
+              </span>
             </motion.span>
           </span>
         ))}
       </button>
+      {chain.steps
+        .filter((s) => s.status === "fail" && s.detail)
+        .map((s) => (
+          <p key={s.key} className="trust__reason">
+            {s.detail}
+          </p>
+        ))}
       {open && (
         <PopoverPanel id={panelId} label="Chain of trust">
           <ol className="trust__details">
