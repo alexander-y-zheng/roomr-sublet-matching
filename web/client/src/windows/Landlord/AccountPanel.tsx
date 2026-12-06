@@ -71,6 +71,8 @@ interface Props {
 export function AccountPanel({ account: a, userId, personaKey }: Props) {
   const doc = a.document ?? null;
   const pending = !a.verified && doc?.status === "pending";
+  // Red only once a check has failed; not started yet (no document) or waiting is amber (S7 review).
+  const tone = a.verified ? "sage" : doc?.status === "fail" ? "brick" : "amber";
   return (
     <section className={`account account--${a.verified ? "verified" : pending ? "pending" : "unverified"}`} aria-labelledby="ll-account">
       <div className="account__head">
@@ -78,7 +80,7 @@ export function AccountPanel({ account: a, userId, personaKey }: Props) {
           {a.company}
         </h2>
         <div className="account__badges">
-          <Badge tone={a.verified ? "sage" : pending ? "amber" : "brick"} icon={a.verified ? <ShieldCheck /> : <ShieldAlert />}>
+          <Badge tone={tone} icon={a.verified ? <ShieldCheck /> : <ShieldAlert />}>
             {a.badge}
           </Badge>
           <SimulatedBadge />
@@ -99,7 +101,7 @@ export function AccountPanel({ account: a, userId, personaKey }: Props) {
           {doc ? (
             <CheckResult doc={doc} />
           ) : (
-            <div className="own-check own-check--brick" role="status" aria-label="Ownership check result">
+            <div className="own-check own-check--amber" role="status" aria-label="Ownership check result">
               <p className="own-check__title">
                 <CircleAlert aria-hidden="true" />
                 <span>{a.reason}</span>

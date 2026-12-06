@@ -1458,4 +1458,8 @@ Demo windows (tile the first three side by side, keep admin in a tab):
   and no photo title gives an address or names a street where a scraped post sits. Spec sheet: B4b or B8
   may add a line ("room cards show illustrative photos, labeled as such, with credits"); B5 may add
   R-IMG-01.
+- Decided 2026-12-06 (React refactor S7, unattended; `web/CLAUDE.md` section 14): an owner step
+  passed on a management agreement reads "Owner verified (management agreement + city record)", and
+  the landlord's F8 refusal ("This subletter already has an active sublet.") gives the landlord's own
+  next step. The Streamlit backup shows the same text. Below the spec sheet's level of detail.
 - A move-out dispute path to staff is out of scope unless time allows.

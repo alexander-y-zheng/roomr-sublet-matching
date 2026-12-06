@@ -290,6 +290,7 @@ describe("OwnershipForm (F12)", () => {
     // A recorded check result shows on the account panel, not as a refusal here.
     await waitFor(() => expect(screen.getByRole("button", { name: "Submit for verification" })).not.toBeDisabled());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Owner name (as on the document)")).toHaveValue(""); // starts over for the next attempt
   });
 
   it("R-UX-01 a refusal that records nothing (a blank field) shows here with its next step", async () => {
@@ -326,7 +327,7 @@ describe("Queue (L1, L12, F8)", () => {
     expect(within(card).getAllByText("Synthetic")).toHaveLength(2); // the listing and its sublessor (R-DATA-02)
   });
 
-  it("L1 Approve and Reject send one decision each, with the reason picked", async () => {
+  it("L1 Approve sends one decision and then holds the buttons", async () => {
     const bodies: unknown[] = [];
     fakeApi({
       "/api/landlord-approvals/7/listing": (_u: string, init?: RequestInit) => {
@@ -336,12 +337,26 @@ describe("Queue (L1, L12, F8)", () => {
     });
     wrap(<Queue items={[item()]} landlordUserId={1} reasons={REASONS} verified />);
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(bodies).toEqual([{ landlord_user_id: 1, approve: true, reason: null }]));
     await screen.findByText("Approved: the listing is live.");
+    // Decided: no second decision while the refetch is on its way.
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
+  });
+
+  it("L1 Reject sends the reason picked", async () => {
+    const bodies: unknown[] = [];
+    fakeApi({
+      "/api/landlord-approvals/7/listing": (_u: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return ok("Rejected: Lease doesn't allow subletting.");
+      },
+    });
+    wrap(<Queue items={[item()]} landlordUserId={1} reasons={REASONS} verified />);
     await userEvent.selectOptions(screen.getByLabelText("Reason to reject"), "Lease doesn't allow subletting");
     await userEvent.click(screen.getByRole("button", { name: "Reject" }));
-    await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[0]).toEqual({ landlord_user_id: 1, approve: true, reason: null });
-    expect(bodies[1]).toEqual({ landlord_user_id: 1, approve: false, reason: "Lease doesn't allow subletting" });
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ landlord_user_id: 1, approve: false, reason: "Lease doesn't allow subletting" });
   });
 
   it("L12 R-PRIV-01 a subletter item shows name, school, dates, coverage, six answers and the roommates; no email, budget, work area, commute or note", () => {

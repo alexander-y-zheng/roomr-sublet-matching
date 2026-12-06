@@ -313,7 +313,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
 
   // 1. The sample deed: fails with the mismatch reason.
   await panel.getByRole("button", { name: "Fill demo values" }).click();
-  await expect(panel.getByText("Demo attempt 1 of 2: the deed (this one fails on purpose)")).toBeVisible();
+  await expect(panel.getByText("Demo attempt 1 of 2: the deed")).toBeVisible();
   await expect(panel.getByText("Attached:")).toContainText("deed_SAMPLE.svg");
   await expect(panel.getByLabel("Owner name (as on the document)")).toHaveValue("Beacon Row Realty");
   await expect(panel.getByLabel("Parcel ID")).toHaveValue("RP-02130-031");
@@ -325,6 +325,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
     panel.getByText("The document names Beacon Row Realty, but city records list Elmwood Court Holdings LLC as the owner of parcel RP-02130-031."),
   ).toBeVisible();
   await expect(panel.getByText("Deed · deed_SAMPLE.svg")).toBeVisible();
+  await expect(panel.getByLabel("Owner name (as on the document)")).toHaveValue(""); // the form starts over
   await page.screenshot({ path: `${SHOTS}/f12-deed-failed-640.png`, fullPage: true });
 
   // 2. The management agreement signed by the record owner: passes; the badge turns green and the

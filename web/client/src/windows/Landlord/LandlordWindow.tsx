@@ -28,11 +28,15 @@ function Home({ userId, personaKey }: { userId: number; personaKey: string | nul
     );
   }
   if (!account.data || !queue.data || !units.data) return <Card aria-busy="true">Loading…</Card>;
+  const noReasons = options.isError ? (
+    <Refusal message="Couldn't load the reasons to reject." nextStep="Reload the window before rejecting a request." />
+  ) : null;
   return (
     <>
       <Card className="landlord__card">
         <AccountPanel account={account.data} userId={userId} personaKey={personaKey} />
       </Card>
+      {noReasons}
       <Queue items={queue.data} landlordUserId={userId} reasons={options.data?.landlord_reject_reasons ?? []} verified={account.data.verified} />
       <Card className="landlord__card">
         <Units units={units.data} />

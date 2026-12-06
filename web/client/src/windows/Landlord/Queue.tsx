@@ -178,6 +178,8 @@ function QueueCard({ item, landlordUserId, reasons }: ItemProps) {
   const { push } = useToast();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  // Decided: the buttons stay off until the refetched queue drops the item (no double decision).
+  const [decided, setDecided] = useState(false);
   const [refusal, setRefusal] = useState<ApiResult | null>(null);
   const selectId = useId();
   const { kind, title } = itemTitle(item);
@@ -188,8 +190,10 @@ function QueueCard({ item, landlordUserId, reasons }: ItemProps) {
     setRefusal(null);
     try {
       const result = await api.landlordDecide(item.approval_id, item.kind === "listing" ? "listing" : "subletter", landlordUserId, approve, approve ? null : reason || null);
-      if (result.ok) push({ title: result.message, body: result.next_step || undefined, tone: approve ? "sage" : "neutral", kind: "result" });
-      else setRefusal(result);
+      if (result.ok) {
+        setDecided(true);
+        push({ title: result.message, body: result.next_step || undefined, tone: approve ? "sage" : "neutral", kind: "result" });
+      } else setRefusal(result);
     } catch (error) {
       setRefusal({
         ok: false,
@@ -220,7 +224,7 @@ function QueueCard({ item, landlordUserId, reasons }: ItemProps) {
         </p>
         {refusal && !refusal.ok && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
         <div className="queue__actions" role="group" aria-label={`Decide: ${title}`}>
-          <Button icon={<Check />} busy={busy === "approve"} disabled={busy !== null} onClick={() => void decide(true)}>
+          <Button icon={<Check />} busy={busy === "approve"} disabled={busy !== null || decided} onClick={() => void decide(true)}>
             Approve
           </Button>
           <label className="queue__reason" htmlFor={selectId}>
@@ -234,7 +238,7 @@ function QueueCard({ item, landlordUserId, reasons }: ItemProps) {
               ))}
             </select>
           </label>
-          <Button variant="danger" icon={<X />} busy={busy === "reject"} disabled={busy !== null} onClick={() => void decide(false)}>
+          <Button variant="danger" icon={<X />} busy={busy === "reject"} disabled={busy !== null || decided} onClick={() => void decide(false)}>
             Reject
           </Button>
         </div>

@@ -125,9 +125,13 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
         const moved = typeof result.data?.moved_listings === "number" ? result.data.moved_listings : 0;
         push({ title: "Ownership verified.", body: moved > 0 ? `${plural(moved, "listing")} moved to your approval queue.` : undefined, tone: "sage", kind: "result" });
       }
-      // A check's own failure or pending review is recorded: the account panel shows it. Anything
-      // else (a blank field, a bad file) recorded nothing, so it shows here.
-      else if (!result.data || !("check" in result.data)) setRefusal(result);
+      // A check's own failure or pending review is recorded: the account panel shows it, and the form
+      // starts over for the next attempt. Anything else (a blank field, a bad file) recorded nothing,
+      // so it shows here and the draft stays.
+      else if (result.data && "check" in result.data) {
+        setDraft(EMPTY_DRAFT);
+        showInInput(null);
+      } else setRefusal(result);
     } catch (error) {
       setRefusal({
         ok: false,
@@ -164,7 +168,6 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
       {attempt && attempts.length > 1 && (
         <p className="ownership-form__attempt">
           Demo attempt {attemptNo} of {attempts.length}: the {attempt.kind === "management_agreement" ? "management agreement" : "deed"}
-          {attemptNo < attempts.length ? " (this one fails on purpose)" : ""}
         </p>
       )}
       <p className="landlord__muted">
@@ -199,7 +202,7 @@ export function OwnershipForm({ userId, personaKey, latest }: Props) {
       )}
       {refusal && !refusal.ok && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
       <div className="form__actions">
-        <Button type="submit" busy={busy} icon={<ShieldCheck />}>
+        <Button type="submit" busy={busy} disabled={filling} icon={<ShieldCheck />}>
           Submit for verification
         </Button>
       </div>
