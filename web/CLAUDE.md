@@ -1530,3 +1530,27 @@ reads this after the run.
   landlord" in the landlord's window; an expired request leaves no line on its unit; "Rejected by
   you" doesn't repeat the reason; at 1280 px the toast stack can cover the account badges for 5 s;
   Up next has no "New" marker for a room that just went live (S5's window).
+- 2026-12-06 · S8 · The admin window acts through the S1 endpoints; one API change: the Add listing
+  status carries the room's dates (`AddListingOut.start_date`, `end_date`), shown on a line above the
+  **Add listing** button (the runbook label; review round 2 moved the room off the button). Every
+  Demo Control action toasts the server's own message, keeps a refusal next to its control, and stays
+  busy until Demo Control's reads have refetched, so a switch never flicks back. Live controls, the
+  clock, the switches, Add listing and staff items are keyed by the reset generation, so a load drops
+  their local state (the ranking toggle, the picked deal, a refusal), as the Streamlit loader does.
+- 2026-12-06 · S8 · The model card, market coverage and data notes are kept (refetched, not dropped)
+  when a load resets the cache: none of them changes with a scenario.
+- 2026-12-06 · S8 · The comparison table counts mutual likes and the learning curve subletter likes
+  (root 12.5); both said "Precision@5", so the table now says "Precision@5 (mutual likes)" and the curve
+  "precision@5 of subletter likes" (review round 1). Factor importances are shown as a share of split
+  gain (what `ml/train.py` writes). Chart colors were checked with the dataviz palette validator; the
+  overlapping content and hybrid lines are blue and dashed terracotta, never the status green/red pair,
+  and random order is a dotted gray baseline.
+- 2026-12-06 · S8 · Demo Control is two columns at full width (loader and Live controls; clock,
+  switches, Add listing) and one column below about 62 rem. The before/after ranking's "Now" rows start
+  at their 0-swipe places and slide to the new ones on open (fade only under reduced motion). A jump
+  to a time the clock already shows says "The clock is at this time now." The ranking mode is the
+  shared `Segmented` control, off while a switch is saved.
+- 2026-12-06 · S8 · Deferred (minor): rent on the ranking rows (needs a `RankRowOut` field); the toast
+  clock text ("Clock: Wed Dec 09, 2026 09:00.") is the server's and differs from the top bar's format;
+  identical toasts can stack after a repeated pick (S4's toast stack); chart text does not grow with
+  Presenter zoom; the ranking's open animation has no motion-on test.
