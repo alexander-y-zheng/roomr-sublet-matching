@@ -196,7 +196,7 @@ export function SubletterDeck({ listingId, sublessorId, place, reasons, onMatch,
         <div className="split">
           <div className="deck__main">
             <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
-              <AnimatePresence initial={false} custom={motionState} mode="popLayout">
+              <AnimatePresence initial={false} custom={motionState}>
                 {top && (
                   <DragCard
                     key={top.user_id}

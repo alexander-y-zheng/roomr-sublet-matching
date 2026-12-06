@@ -17,9 +17,21 @@
   font-weight: 600;
 }
 
-/* The exiting card is popped out of the layout (AnimatePresence popLayout) and positioned here. */
+/* The card leaving and the card arriving share one grid cell, so they overlay without either one
+   being measured and taken out of the flow (AnimatePresence's popLayout mode could leave a swiped
+   card behind when the next one arrived before its exit ended). */
 .deck__stack {
   position: relative;
+  display: grid;
+}
+
+.deck__stack > .swipecard {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.deck__stack > .swipecard[inert] {
+  pointer-events: none;
 }
 
 .swipecard {

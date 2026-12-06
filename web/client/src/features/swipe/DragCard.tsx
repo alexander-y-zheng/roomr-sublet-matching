@@ -1,5 +1,5 @@
-import { animate, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
-import { forwardRef, type ReactNode } from "react";
+import { animate, motion, useIsPresent, useMotionValue, useTransform, type PanInfo } from "framer-motion";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ApiError } from "../../api/client";
 import { rotationFor, stampOpacity, swipeDecision, type SwipeDirection } from "./threshold";
 
@@ -37,8 +37,18 @@ interface DragProps {
 
 /** The card on top: it follows the pointer, tilts up to ±15° and shows the LIKE or PASS stamp as it
  * goes; a release past 120 px, or a fling, commits; a shorter release springs back (web 5.3). A tap
- * on the photo (under 8 px) still changes the photo (PhotoGallery). */
-export const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard({ dataId, label, disabled, motion: m, onCommit, children }, ref) {
+ * on the photo (under 8 px) still changes the photo (PhotoGallery). A card on its way out can't be
+ * focused, clicked, dragged or read by assistive tech (`inert`); the deck's grid overlays it with
+ * the next card. */
+export function DragCard({ dataId, label, disabled, motion: m, onCommit, children }: DragProps) {
+  const isPresent = useIsPresent();
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (isPresent || !element) return;
+    element.setAttribute("inert", ""); // React 18 has no `inert` prop
+    return () => element.removeAttribute("inert");
+  }, [isPresent]);
   const x = useMotionValue(0);
   const rotate = useTransform(x, (v) => (m.reduce ? 0 : rotationFor(v)));
   const like = useTransform(x, (v) => stampOpacity(v, "like"));
@@ -59,7 +69,7 @@ export const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard(
       initial="enter"
       animate="center"
       exit="exit"
-      drag={disabled ? false : "x"}
+      drag={disabled || !isPresent ? false : "x"}
       dragMomentum={false}
       dragElastic={0.85}
       dragSnapToOrigin={false}
@@ -76,7 +86,7 @@ export const DragCard = forwardRef<HTMLDivElement, DragProps>(function DragCard(
       {children}
     </motion.div>
   );
-});
+}
 
 /** A request that failed outright (network, a 4xx) as a refusal with a next step (R-UX-01). */
 export function failure(error: unknown): { message: string; next_step: string } {

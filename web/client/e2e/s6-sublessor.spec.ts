@@ -45,7 +45,9 @@ type MatchRow = { id: number; status: string; listing_id: number; roommates: { i
 const toasts = (page: Page) => page.getByRole("status", { name: "Notifications" });
 const spotlight = (page: Page) => page.getByRole("region", { name: "Audience profile" });
 const statusCard = (page: Page) => page.getByRole("article", { name: /^Your listing in / });
-const deckCard = (page: Page) => page.getByTestId("swipe-card");
+// The card on top; a swiped card fading out is `inert` (DragCard) until it leaves the DOM.
+const deckCard = (page: Page) => page.getByTestId("swipe-card").and(page.locator(":not([inert])"));
+const anyCard = (page: Page) => page.getByTestId("swipe-card");
 
 async function noHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -304,10 +306,13 @@ test("S6 Swipe subletters: the household's deck by buttons and keys, with Up nex
   await page.getByRole("button", { name: "✕ Pass" }).click();
   await page.getByRole("button", { name: "Roommates" }).click();
   await expect(deckCard(page)).toHaveAttribute("data-user-id", String(before.cards[1]?.user_id));
+  await expect(anyCard(page)).toHaveCount(1); // the swiped card has left (none is left behind)
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByText(`${before.cards.length - 2} subletters in your deck`)).toBeVisible();
-  const after = await json<Deck>(request, `/api/listings/${pair.a_listing_id}/deck`);
-  expect(after.cards.length).toBe(before.cards.length - 2);
+  await expect
+    .poll(async () => (await json<Deck>(request, `/api/listings/${pair.a_listing_id}/deck`)).cards.length)
+    .toBe(before.cards.length - 2);
+  await expect(anyCard(page)).toHaveCount(1);
   await page.setViewportSize({ width: 640, height: 1000 });
   await noHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/deck-640.png`, fullPage: true });

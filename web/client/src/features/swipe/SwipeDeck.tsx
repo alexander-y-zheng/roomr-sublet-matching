@@ -234,7 +234,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
         <div className="split">
           <div className="deck__main">
             <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
-              <AnimatePresence initial={false} custom={motionState} mode="popLayout">
+              <AnimatePresence initial={false} custom={motionState}>
                 {top && (
                   <DragCard
                     key={top.listing_id}
