@@ -46,8 +46,10 @@ export function NotificationCenter({ userId }: { userId: number }) {
   );
 
   useEffect(() => {
-    // Another persona (the top bar keys this component by it): the last one's notices go.
+    // Another persona (the top bar keys this component by it): the last one's notices go, also when
+    // the next persona is a sign-up form with no bell (review round 5).
     clear("notification");
+    return () => clear("notification");
   }, [clear]);
 
   const generation = useRef<string | null | undefined>(undefined);

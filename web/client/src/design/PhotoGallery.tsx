@@ -114,7 +114,14 @@ export function PhotoGallery({ photos, neighborhood, start = 0 }: Props) {
         </>
       )}
       <span className="gallery__label">{current.label}</span>
-      <a className="gallery__credit" href={creditHref(current)} aria-label="Photo credit" title="Photo credit">
+      <a
+        className="gallery__credit"
+        href={creditHref(current)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Photo credit (opens in a new tab)"
+        title="Photo credit"
+      >
         <Info aria-hidden="true" />
       </a>
     </div>

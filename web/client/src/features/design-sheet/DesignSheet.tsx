@@ -72,7 +72,9 @@ export function DesignSheet() {
   return (
     <div className="sheet">
       <Card>
-        <a href={back}>Back to the window</a>
+        <a href={back} className="sheet__back">
+          Back to the window
+        </a>
         <h1>Roomr design sheet</h1>
         <p>Every shared component with synthetic sample data, for review.</p>
       </Card>

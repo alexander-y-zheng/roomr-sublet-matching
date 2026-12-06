@@ -213,7 +213,9 @@ describe("S4 PhotoGallery (web 3.4, R-IMG-01)", () => {
     expect(img).toHaveAttribute("src", "/api/photos/bedroom/a.jpg");
     expect(img).toHaveAttribute("loading", "lazy");
     expect(screen.getByText("Illustrative photo · not this room", { selector: ".gallery__label" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Photo credit" })).toHaveAttribute("href", "/?page=credits#credit-a");
+    const credit = screen.getByRole("link", { name: "Photo credit (opens in a new tab)" });
+    expect(credit).toHaveAttribute("href", "/?page=credits#credit-a");
+    expect(credit).toHaveAttribute("target", "_blank"); // a swipe card keeps its state (review round 5)
     expect(container.querySelector(".room-art")).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -251,9 +253,10 @@ describe("S4 PhotoGallery (web 3.4, R-IMG-01)", () => {
   it("keeps its credit link on the window's current URL", () => {
     window.history.replaceState(null, "", "/?role=subletter&as=user:4");
     render(<PhotoGallery photos={PHOTOS} neighborhood="Allston" />);
-    expect(screen.getByRole("link", { name: "Photo credit" })).toHaveAttribute("href", "/?role=subletter&as=user%3A4&page=credits#credit-a");
+    const credit = () => screen.getByRole("link", { name: "Photo credit (opens in a new tab)" });
+    expect(credit()).toHaveAttribute("href", "/?role=subletter&as=user%3A4&page=credits#credit-a");
     act(() => setParams({ as: "user:9" }));
-    expect(screen.getByRole("link", { name: "Photo credit" })).toHaveAttribute("href", "/?role=subletter&as=user%3A9&page=credits#credit-a");
+    expect(credit()).toHaveAttribute("href", "/?role=subletter&as=user%3A9&page=credits#credit-a");
   });
 
   it("opens on the start photo, and on the new start when the room changes", () => {

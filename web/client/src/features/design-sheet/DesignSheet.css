@@ -15,6 +15,10 @@
   margin-bottom: 0.75rem;
 }
 
+.sheet__back {
+  font-weight: 600;
+}
+
 .sheet__caption {
   margin: 1rem 0 0.4rem;
   font-family: var(--font-body);

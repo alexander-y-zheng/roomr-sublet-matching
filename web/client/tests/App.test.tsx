@@ -410,6 +410,24 @@ describe("S4 shell", () => {
     expect(screen.getByText("Simulated check")).toBeInTheDocument();
   });
 
+  it("a switch to a sign-up option (no bell) also clears the toasts (review round 5)", async () => {
+    let notes: unknown[] = [];
+    fakeApi({
+      ...BASE,
+      "/api/personas/*": personas({ options: [...personas().options, { value: "signup:leo", label: "＋ Sign up: Leo", group: "new" }] }),
+      "/api/users/1/notifications": () => notes,
+    });
+    const live = fakeLive();
+    renderApp("?role=landlord", live.deps);
+    await screen.findByRole("heading", { name: "Nadia" });
+    notes = [{ id: 7, at: "2026-12-08T09:00:00", kind: "listing_submitted", text: "For Nadia only" }];
+    live.emit(change(7, { events: [{ id: 7, kind: "listing_submitted", notify: [1] }] }));
+    const toasts = screen.getByRole("status", { name: "Notifications" });
+    expect(await within(toasts).findByText("For Nadia only")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Acting as" }), "signup:leo");
+    await waitFor(() => expect(within(toasts).queryByText("For Nadia only")).toBeNull());
+  });
+
   it("a persona switch clears the last persona's notification toasts (review round 3)", async () => {
     let notes: unknown[] = [];
     fakeApi({ ...BASE, "/api/users/1/notifications": () => notes, "/api/users/2": user({ id: 2, name: "Dana" }), "/api/users/2/notifications": [] });
