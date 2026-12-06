@@ -101,14 +101,16 @@ def test_RT_OWN_01_upload_rules():
     for bad in ("text/html", "application/x-msdownload", None):
         assert verification.ownership_file_problem(bad, 10).status == CheckStatus.FAIL
     assert verification.ownership_file_problem("image/png", 0).reason == "That file is empty."
+    assert verification.ownership_file_problem("application/octet-stream", 0).reason == "That file is empty."
 
 
 def test_RT_OWN_01_service_records_every_outcome(world):
     """The service saves a document row and an `ownership_checked` event for every outcome; a
     failed check changes nothing else; a bad file or a blank field is a refusal with no row."""
     beacon_user, beacon = make_landlord("Bea", "Beacon Row Realty", verified=False)
-    refused = services.submit_ownership_document(beacon_user, "deed", "", "RP-02130-031", "deed.svg")
-    assert not refused.ok and refused.next_step
+    for blank in ("", "  ", "LLC", "Inc."):
+        refused = services.submit_ownership_document(beacon_user, "deed", blank, "RP-02130-031", "deed.svg")
+        assert not refused.ok and refused.next_step, blank
     refused = services.submit_ownership_document(beacon_user, "deed", "X", "RP-02130-031", "deed.exe",
                                                  content_type="application/octet-stream", size_bytes=10)
     assert not refused.ok and refused.next_step == "Upload a PDF or image (max 5 MB)."
@@ -143,6 +145,8 @@ def test_RT_OWN_02_ownership_unblocks(world):
     hana = make_sublessor("Hana")
     blocked = submit_listing(hana, beacon, place="Allston")
     assert not blocked.ok and blocked.message == "Can't go live: landlord account not verified."
+    step = "Beacon Row Realty has to verify ownership first. Your listing goes to them as soon as they do."
+    assert blocked.next_step == step == queries.listing_view(blocked.data["listing_id"]).next_step
     listing_id = blocked.data["listing_id"]
     assert _listing(listing_id).status == ListingStatus.BLOCKED
     passed = ok(services.submit_ownership_document(beacon_user, **cast.F12_AGREEMENT.form()))
@@ -299,6 +303,12 @@ def test_RT_TEN_02_not_a_current_tenant(world):
     assert view.status == ListingStatus.REJECTED and view.tenant_confirmed_at is None
     assert view.headline == "Northline Properties rejected your listing: Not a current tenant of this unit."
     assert view.trust.steps[1].status == "fail"
+    # Rejected for another reason: the tenant step stays open and says why.
+    other = ok(submit_listing(make_sublessor("Iris"), world.northline[1], place="Fenway"))
+    ok(services.landlord_decide_listing(other.data["approval_id"], world.northline[0], approve=False,
+                                        reason="Unit not available"))
+    step = queries.listing_view(other.data["listing_id"]).trust.steps[1]
+    assert (step.status, step.detail) == ("pending", "Not confirmed: Northline Properties rejected the listing.")
 
 
 # --- The chain's other steps, and the uploads folder ------------------------------------------
@@ -339,3 +349,9 @@ def test_scenario_load_clears_only_upload_files(tmp_path, monkeypatch):
     assert not upload.exists() and keep.exists()
     assert services.is_upload_name("0123456789abcdef0123456789abcdef.svg")
     assert not services.is_upload_name("../0123456789abcdef0123456789abcdef.svg")
+
+
+def test_blocked_listing_without_a_landlord_says_what_to_do(world):
+    blocked = submit_listing(make_sublessor("Hana"), None, place="Allston")
+    assert not blocked.ok and blocked.next_step == "Pick your landlord on the listing form and submit the room again."
+    assert queries.listing_view(blocked.data["listing_id"]).next_step == blocked.next_step

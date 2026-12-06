@@ -707,7 +707,7 @@ def submit_ownership_document(landlord_user_id: int, kind: str, owner_name: str,
         if kind not in {k.value for k in OwnershipDocKind}:
             return _refuse(s, "submit_ownership_document", "Pick the document kind: deed or management agreement.",
                            "Choose one and submit again.", actor_id=user.id)
-        if not (owner_name or "").strip() or not verification.normalize_parcel(parcel_id):
+        if not verification.normalize_owner(owner_name) or not verification.normalize_parcel(parcel_id):
             return _refuse(s, "submit_ownership_document",
                            "Type the owner name and the parcel ID exactly as they appear on the document.",
                            "Fill in both fields and submit again.", actor_id=user.id)

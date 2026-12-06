@@ -546,6 +546,7 @@ class QueueItemOut(Out):
     roommates_approved: list[str]
     matched_at: datetime | None
     tenant_confirmation: str | None  # a listing item: "Approving confirms {name} is your current tenant."
+    subletter_trust: TrustChainOut | None  # a subletter item: that subletter's student step
 
 
 class UnitOut(Out):

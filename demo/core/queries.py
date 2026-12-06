@@ -322,7 +322,7 @@ def _listing_status(listing: Listing, landlord: Landlord | None, approval: Appro
         return f"{company} rejected your listing: {reason}.", "Talk to your landlord, then list the room again."
     if status == ListingStatus.BLOCKED.value:
         return ("Can't go live: landlord account not verified.",
-                f"{company} has to verify ownership first; your listing goes to them as soon as they do.")
+                verification.blocked_next_step(landlord.company if landlord else None))
     if status == ListingStatus.LANDLORD_NO_RESPONSE.value:
         return (f"{company} didn't answer within {config.LANDLORD_TIMEOUT_HOURS} hours.",
                 "Press Resend to ask again.")
@@ -760,6 +760,9 @@ class QueueItem:
     # A listing item: "Approving confirms {name} is your current tenant." (R-TRUST-05). The
     # listing view carries the lease on file, the lease end and the trust chain.
     tenant_confirmation: str | None = None
+    # A subletter item: the student step of the subletter being approved (the listing's chain has
+    # the sublessor's).
+    subletter_trust: TrustChain | None = None
 
 
 def _answer_text(answers: dict[str, str]) -> dict[str, str]:
@@ -820,7 +823,8 @@ def landlord_queue(user_id: int) -> list[QueueItem]:
                 subletter_verified=sub.verification_status == VerificationStatus.VERIFIED.value,
                 their_start=request.start_date if request else None, their_end=request.end_date if request else None,
                 sublet_start=start, sublet_end=end, covered_pct=pct, answers=_answer_text(answers),
-                roommates_approved=approved, matched_at=match.created_at, **base))
+                roommates_approved=approved, matched_at=match.created_at, subletter_trust=trust.person_chain(sub),
+                **base))
         return out
 
 

@@ -252,6 +252,8 @@ def _check_f8(b: scenarios.Build) -> None:
     assert _one(Match, Match.id == b.matches["jordan:maya_room"]).status == MatchStatus.MATCHED
     second = b.matches["leo:noor_room"]
     assert _one(Match, Match.id == second).status == MatchStatus.LANDLORD_PENDING
+    [leo_item] = [i for i in queries.landlord_queue(b.users["northline"]) if i.match_id == second]
+    assert [s.key for s in leo_item.subletter_trust.steps] == ["student"] and leo_item.subletter_trust.passed
     refused = services.propose_sublet(b.matches["jordan:maya_room"], b.users["maya"])
     assert not refused.ok and refused.message.startswith("This room is on hold")
     refused = services.landlord_decide_match(scenarios.landlord_approval_id(second), b.users["northline"], approve=True)
@@ -307,6 +309,7 @@ def _check_f12(b: scenarios.Build) -> None:
     assert _one(Listing, Listing.id == hana_room).status == ListingStatus.PENDING_LANDLORD
     [item] = queries.landlord_queue(beacon)
     assert item.kind == "listing" and item.tenant_confirmation == "Approving confirms Hana is your current tenant."
+    assert item.subletter_trust is None
     ok(services.landlord_decide_listing(item.approval_id, beacon, approve=True))
     assert _one(Listing, Listing.id == hana_room).tenant_confirmed_at == config.DEMO_START
     assert hana_room in _deck_ids(b.users["leo"])

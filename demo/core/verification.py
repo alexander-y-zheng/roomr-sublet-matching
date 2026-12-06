@@ -107,14 +107,22 @@ def next_verification_state(result: CheckResult, *, tries_used: int, current: st
 # --- Landlord (R-TRUST-01, R-TRUST-03) --------------------------------------------------------
 
 
+def blocked_next_step(company: str | None) -> str:
+    """What a sublessor whose listing is blocked can do next (R-UX-01). With a landlord, nothing:
+    a passed ownership check (R-TRUST-04) sends the listing on by itself."""
+    if not company:
+        return "Pick your landlord on the listing form and submit the room again."
+    return f"{company} has to verify ownership first. Your listing goes to them as soon as they do."
+
+
 def check_landlord_account(landlord: Any) -> CheckResult:
-    """R-TRUST-01: a listing can go live only under a verified landlord account."""
+    """R-TRUST-01: a listing can go live only under a verified landlord account (R-TRUST-04)."""
     if landlord is not None and landlord.account_verified:
         return CheckResult(CheckStatus.PASS, "Landlord account verified.", "")
     return CheckResult(
         CheckStatus.FAIL,
         "Can't go live: landlord account not verified.",
-        "Ask your landlord or property manager to verify their account, then resubmit.",
+        blocked_next_step(getattr(landlord, "company", None)),
     )
 
 
@@ -182,12 +190,12 @@ def normalize_owner(name: str | None) -> str:
 def ownership_file_problem(content_type: str | None, size_bytes: int | None) -> CheckResult | None:
     """The upload rules (web/CLAUDE.md 3.1): a PDF, PNG, JPEG or SVG of at most 5 MB."""
     next_step = "Upload a PDF or image (max 5 MB)."
-    if content_type not in config.OWNERSHIP_CONTENT_TYPES:
-        return CheckResult(CheckStatus.FAIL, "That file type can't be used: upload a PDF, PNG, JPEG or SVG.", next_step)
-    if size_bytes is not None and size_bytes > config.OWNERSHIP_MAX_BYTES:
-        return CheckResult(CheckStatus.FAIL, "That file is larger than 5 MB.", next_step)
     if size_bytes is not None and size_bytes <= 0:
         return CheckResult(CheckStatus.FAIL, "That file is empty.", next_step)
+    if size_bytes is not None and size_bytes > config.OWNERSHIP_MAX_BYTES:
+        return CheckResult(CheckStatus.FAIL, "That file is larger than 5 MB.", next_step)
+    if content_type not in config.OWNERSHIP_CONTENT_TYPES:
+        return CheckResult(CheckStatus.FAIL, "That file type can't be used: upload a PDF, PNG, JPEG or SVG.", next_step)
     return None
 
 

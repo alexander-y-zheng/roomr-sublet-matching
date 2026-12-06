@@ -69,6 +69,10 @@ def tenant_step(listing: Listing, landlord: Landlord | None, rejected_reason: st
         return _step("tenant", PASS, f"Confirmed by {company} on {_day(listing.tenant_confirmed_at)}.")
     if listing.status == ListingStatus.REJECTED.value and rejected_reason == NOT_A_TENANT:
         return _step("tenant", FAIL, f"{company} says this person is not a current tenant of the unit.")
+    if listing.status == ListingStatus.REJECTED.value:
+        return _step("tenant", PENDING, f"Not confirmed: {company} rejected the listing.")
+    if listing.status == ListingStatus.LANDLORD_NO_RESPONSE.value:
+        return _step("tenant", PENDING, f"Not confirmed: {company} didn't answer in time.")
     if not listing.lease_on_file:
         return _step("tenant", PENDING, "No lease on file.")
     return _step("tenant", PENDING, f"Lease on file; waiting for {company} to confirm the tenant.")
