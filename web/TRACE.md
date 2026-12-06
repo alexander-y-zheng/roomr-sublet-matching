@@ -876,3 +876,64 @@ section 11. Each entry is written by the unattended session that built the secti
 - Steering (team writes this):
 - Verification (team writes this):
 
+### 2026-12-06 18:15 · S8: Admin window
+- Prompt (summary): unattended run of section S8 (web/CLAUDE.md 6.5 and 11): build the admin window
+  (Demo Control) on the S1 admin endpoints, with tests, the review loop, the PR and the merge.
+- Plan: client only, on the existing `/api/admin/*`, `/api/staff-items/*` and `/api/market/coverage`
+  routes. `windows/Admin/`: tabs Demo Control · Staff review · Dashboard · Model card; Demo Control
+  = scenario loader (S4) + Live controls (Pick contrast pair, Show ranking before/after swipes with the
+  open animation) + Demo clock (+1 day, +72 hours, Deal select, Jump to move-in / move-out with the
+  disabled reason) + Switches (ranking mode, force-fail) + Add listing; Staff review with Clear /
+  Confirm fraud and Approve / Reject for ownership reviews; Dashboard (metrics, funnel bar chart, the
+  setup / this-run / total columns, drop-offs, Market coverage); Model card (comparison table,
+  learning-curve line chart, `curve_line` word for word, top-factor bar charts, data notes). One API
+  change: the Add listing status carries the room's dates. Vitest per control; e2e L6, L7, L13, L14,
+  F4, F5, F10, F11 and M1's jumps.
+- What was built or changed (files):
+  - Client: `web/client/src/windows/Admin/` (`AdminWindow.tsx`, `LiveControls.tsx`, `DemoClock.tsx`,
+    `Switches.tsx` with Add listing, `StaffReview.tsx`, `Dashboard.tsx` with Market coverage,
+    `ModelCard.tsx`, `charts.ts`, `useAction.ts`, `DemoControl.css`); `src/api/client.ts` (admin calls
+    and keys); `src/api/LiveProvider.tsx` (the model card, market coverage and data notes survive a
+    reset's cache drop); `src/windows/fields.tsx` (`Segmented` takes `disabled`); `types.gen.ts`.
+  - API: `web/api/schemas.py` / `routes/admin.py` (`AddListingOut.start_date`, `end_date`).
+  - Tests: `web/client/tests/admin.test.tsx` (24), `web/client/e2e/s8-admin.spec.ts` (8),
+    `web/api/tests/test_routes.py` (the dates); `tests/App.test.tsx` and `e2e/s0-bootstrap.spec.ts`
+    now expect "Demo Control" twice (role pill and tab) and the clock text twice (top bar and Demo
+    clock): adjusted for the new content, not weakened.
+  - Docs: `web/CLAUDE.md` section 14, this entry, `web/PROGRESS.md`.
+- Rule or threshold changes: none.
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`, in two parts): 623 passed, 3 xfailed (the
+    accepted coverage cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 247 passed, 1 skipped, 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 189 passed in 12 files.
+  - End to end (Playwright, all specs): 50 passed (8 of them S8's). Cross-window within 2 s: admin ->
+    sublessor and landlord (L7), subletter -> admin (Demo Control follows the audience's swipes; the
+    dashboard's "This run" column, L13), admin -> sublessor (F4 removal), sublessor -> admin and
+    subletter (F5 flag and banner), admin -> subletter (F10 alert, F11 rules label), loader ->
+    sublessor (L14).
+- Review rounds:
+  - Round 1: code 0 blocker / 0 major / 7 minor; visual 0 / 1 / 9. Fixed: the comparison table and the
+    learning curve both said "Precision@5" but count different likes (major: the table now says
+    "Precision@5 (mutual likes)", the curve "precision@5 of subletter likes", with a y-axis title;
+    tests). Also: the hybrid line dashed, 14 px chart text, a darker preset-setup bar, round share ticks
+    on the factor charts ("share of split gain"), Synthetic badges on the contrast panel, ranking and
+    staff review, the contrast facts in ink, the Deal select full width, "The clock is at this time
+    now." instead of "Already past" at the exact time, one mode switch at a time, staff items keyed by
+    load, e2e waits before screenshots, polling after a jump, the force-fail switch clicked by its label.
+  - Round 2: code 0 / 0 / 5; visual 0 / 0 / 13. Clean round. Fixed anyway: two independent Demo Control
+    columns (a tall Live controls card no longer pushes the clock down), **Add listing** as the button
+    with the room on a line above it, curve colors off the red/green status pair (content blue, hybrid
+    terracotta dashed, CF green), move labels at 16 px bold, the switches and Add listing keyed by load,
+    "Counted in" for the unit column, the last-crawl date unwrapped, the redated-period note with
+    semicolons, the on-Roomr count's wording.
+  - Rejected: none.
+- What broke and how it was fixed: the loader remounted when the first health read made the scenario
+  "ready" (an early click on Load scenario lost its confirm step; it now keeps one place in the tree);
+  recharts legend icons are `svg.recharts-surface` too (e2e takes the first); a flagged message's text
+  shows in the chat and in a toast (e2e scopes to the Matches panel).
+- Open questions for the team: should the ranking rows carry the rent (two Somerville rooms read alike
+  from the back row)? It needs one more field on `RankRowOut`.
+- Steering (team writes this):
+- Verification (team writes this):

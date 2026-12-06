@@ -1,0 +1,494 @@
+/* Demo Control and the other admin tabs (S8, web/CLAUDE.md 6.5). The admin window usually sits in a
+   tab of its own at full width; it still works at 640 px (5.2). Sizes are in rem, so Presenter zoom
+   scales them. */
+
+/* Two independent columns at full width (review round 2): a tall Live controls card never pushes
+   the clock down; below about 62 rem they stack, the loader and live controls first. */
+.admin--control {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  align-items: start;
+}
+
+.admin__column {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.admin__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin__card.loader {
+  align-items: flex-start;
+}
+
+.admin__heading {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.admin__subheading {
+  margin: 0.75rem 0 0;
+  font-size: 1.15rem;
+}
+
+.admin__line {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.admin__muted {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.admin__caption {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.admin__note {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+  max-width: 100%;
+}
+
+.admin__field select {
+  width: 100%;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin__table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.admin__table th,
+.admin__table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--surface-2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin__table thead th {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.admin__table tbody th {
+  font-weight: 600;
+}
+
+.admin__table .nowrap {
+  white-space: nowrap;
+}
+
+.admin__table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin__details summary,
+.staff__done summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.admin__notes {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Live controls: contrast pair and the before/after ranking (L6, L7) ------------------------- */
+
+.contrast {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--sage);
+  border-radius: 16px;
+  background: var(--sage-tint);
+}
+
+.contrast p {
+  margin: 0;
+}
+
+.contrast__summary {
+  font-size: 1.2rem;
+}
+
+.contrast__rooms {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.contrast__warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--amber-ink);
+  font-weight: 600;
+}
+
+.ranking {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ranking__cols {
+  align-self: stretch;
+}
+
+.ranking__cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.ranking__col {
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.ranking__title {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.ranking__list {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking__row {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.4rem;
+  min-height: 3rem;
+  margin-bottom: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 1rem;
+}
+
+.ranking__rank {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.ranking__place {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ranking__tag {
+  color: var(--link);
+}
+
+.ranking__pct {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.ranking__move {
+  grid-column: 2 / 4;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.ranking__move--up {
+  color: var(--sage-ink);
+}
+
+.ranking__move--down {
+  color: var(--brick-ink);
+}
+
+.ranking__move--same {
+  color: var(--ink-muted);
+}
+
+/* --- Demo clock ---------------------------------------------------------------------------------- */
+
+.clock__now {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.clock__jumps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.clock__jump {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.clock__why {
+  margin: 0;
+  color: var(--amber-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* --- Switches ------------------------------------------------------------------------------------ */
+
+.toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.toggle__track {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 1.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--ink-muted);
+  transition: background 0.15s;
+}
+
+.toggle__track::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+
+.toggle input:checked + .toggle__track {
+  background: var(--brick);
+}
+
+.toggle input:checked + .toggle__track::after {
+  transform: translateX(1.3rem);
+}
+
+.toggle input:focus-visible + .toggle__track {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.toggle input:disabled + .toggle__track {
+  opacity: 0.6;
+}
+
+/* --- Staff review -------------------------------------------------------------------------------- */
+
+.staff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.staff__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.staff__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.staff__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.staff__kind {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.staff__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff__context {
+  margin: 0;
+  font-weight: 600;
+}
+
+.staff__text {
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-left: 4px solid var(--brick);
+  border-radius: 8px;
+  background: var(--brick-tint);
+  font-size: 1.05rem;
+}
+
+.staff__done ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Dashboard and model card -------------------------------------------------------------------- */
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.metric__label {
+  font-weight: 600;
+}
+
+.metric__value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.chart__title {
+  margin-bottom: 0.25rem;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.factors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.curve-line {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: var(--sky-tint);
+  color: var(--sky-ink);
+  font-weight: 600;
+}
+
+.curve-line svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+}

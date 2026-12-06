@@ -61,10 +61,10 @@ describe("S0 top bar from /api/health", () => {
     renderApp("?role=admin");
     const status = await screen.findByLabelText("Demo status");
     expect(within(status).getByText("LIVE")).toBeInTheDocument();
-    expect(screen.getByText("Tue, Dec 8, 9:00 AM")).toBeInTheDocument();
+    expect(within(status).getByText("Tue, Dec 8, 9:00 AM")).toBeInTheDocument(); // Demo Control shows it too (S8)
     expect(screen.getByText("Ranked by: hybrid model")).toBeInTheDocument();
     expect(screen.getByText("Roomr")).toBeInTheDocument();
-    expect(screen.getByText("Demo Control")).toBeInTheDocument();
+    expect(screen.getAllByText("Demo Control")).toHaveLength(2); // the role pill, and the first tab (S8)
     expect(fetchMock).toHaveBeenCalledWith("/api/health", expect.anything());
   });
 

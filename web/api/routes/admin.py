@@ -113,7 +113,7 @@ def _add_listing_status() -> AddListingOut:
     return AddListingOut(added=owner is not None and bool(queries.listings_of(owner)),
                          sublessor_name=cast.sublessor(room.sublessor).name,
                          landlord_company=cast.landlord(room.landlord).company, neighborhood=room.neighborhood,
-                         rent=room.rent)
+                         rent=room.rent, start_date=room.start, end_date=room.end)
 
 
 @router.get("/admin/add-listing", response_model=AddListingOut)

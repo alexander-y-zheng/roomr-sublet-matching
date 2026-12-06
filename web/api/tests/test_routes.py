@@ -1271,6 +1271,9 @@ def _(api, preset):
     preset("F10_NO_MATCHES")
     body = get(api, "/api/admin/add-listing")
     assert body["added"] is False and body["sublessor_name"] == "Elena"
+    from seed import cast  # the button names the room's dates (S8)
+
+    assert (body["start_date"], body["end_date"]) == (cast.ADD_LISTING_ROOM.start.isoformat(), cast.ADD_LISTING_ROOM.end.isoformat())
     ok(api.post("/api/admin/add-listing", json={}))
     assert get(api, "/api/admin/add-listing")["added"] is True
 

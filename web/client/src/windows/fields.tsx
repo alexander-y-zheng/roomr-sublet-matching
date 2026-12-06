@@ -24,13 +24,15 @@ interface SegmentedProps {
   onChange: (value: string) => void;
   /** `lg`: the audience form's period options, large enough to tap from the stage. */
   size?: "md" | "lg";
+  /** Off while a choice is being saved (Demo Control's ranking mode: one switch at a time). */
+  disabled?: boolean;
 }
 
 /** A segmented control: native radio buttons styled as pills, so arrow keys and screen readers work
  * as for any radio group, and the form offers only the fixed answers (root section 7, L3). */
-export function Segmented({ label, name, choices, value, onChange, size = "md" }: SegmentedProps) {
+export function Segmented({ label, name, choices, value, onChange, size = "md", disabled = false }: SegmentedProps) {
   return (
-    <fieldset className={`seg seg--${size}`}>
+    <fieldset className={`seg seg--${size}`} disabled={disabled}>
       <legend className="seg__legend">{label}</legend>
       <div className="seg__options">
         {choices.map((c) => (
