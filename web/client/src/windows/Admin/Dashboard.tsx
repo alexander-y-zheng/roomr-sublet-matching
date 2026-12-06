@@ -53,10 +53,10 @@ function FunnelChart({ rows }: { rows: DashboardRow[] }) {
       <ResponsiveContainer width="100%" height={rows.length * 34 + 56}>
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }} barCategoryGap={6}>
           <CartesianGrid horizontal={false} stroke={CHART.grid} />
-          <XAxis type="number" allowDecimals={false} tick={{ fill: CHART.axis, fontSize: 13 }} stroke={CHART.grid} />
-          <YAxis type="category" dataKey="label" width={170} tick={{ fill: CHART.axis, fontSize: 13 }} stroke={CHART.grid} />
+          <XAxis type="number" allowDecimals={false} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
+          <YAxis type="category" dataKey="label" width={190} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
           <Tooltip cursor={{ fill: "rgba(43,35,32,0.05)" }} />
-          <Legend wrapperStyle={{ fontSize: 13 }} />
+          <Legend wrapperStyle={{ fontSize: 14 }} />
           <Bar dataKey="Preset setup" stackId="n" fill={CHART.setup} stroke="#fff" strokeWidth={2} isAnimationActive={false} />
           <Bar dataKey="This run" stackId="n" fill={CHART.run} stroke="#fff" strokeWidth={2} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>

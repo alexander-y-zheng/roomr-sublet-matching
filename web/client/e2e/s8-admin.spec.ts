@@ -113,6 +113,7 @@ test("L6 L7 the ranking before/after swipes ranks the same rooms; Pick contrast 
   }
   expect(ranking.now.some((r) => r.other_rank !== r.rank)).toBe(true); // the swipes re-ordered the deck
   await expect(live(admin).getByText(`Both columns rank the rooms still in the deck. ${ranking.left_out} rooms already swiped are left out.`)).toBeVisible();
+  for (const row of await now.all()) await expect(row).toHaveCSS("opacity", "1"); // the open animation has settled
   await admin.screenshot({ path: `${SHOTS}/l6-ranking-1280.png`, fullPage: true });
 
   // L7: the role windows start on someone else, then follow the pick.
@@ -276,6 +277,7 @@ test("F5 Riley's off-platform message warns Leo and reaches Staff review within 
   await expect(subletter.getByRole("tabpanel", { name: "Matches" }).getByText("Only deposits paid here are protected. Never pay outside the platform.")).toBeVisible({ timeout: Math.max(1, 2_000 - (Date.now() - at)) });
   expect(Date.now() - at).toBeLessThanOrEqual(2_000);
   await expect(message.getByText("“Zelle me the deposit to hold it”")).toBeVisible();
+  await expect(message.locator("xpath=..")).toHaveCSS("opacity", "1"); // its fade-in has settled
   await admin.screenshot({ path: `${SHOTS}/f5-message-flag-1280.png`, fullPage: true });
   await subletter.screenshot({ path: `${SHOTS}/f5-leo-warning-640.png`, fullPage: true });
 
@@ -326,11 +328,13 @@ test("F11 the ranking mode switched to rules re-ranks Leo's deck within 2 s with
   await expect(card).toHaveAccessibleName(`Swipe card: ${rules.cards[0]?.neighborhood}`, { timeout: 2_000 });
   await subletter.getByRole("button", { name: "♥ Like" }).click();
   await expect.poll(async () => (await json<{ n_swipes: number }>(request, `/api/subletters/${leo}/deck`)).n_swipes).toBe(1);
+  await expect(card).toBeVisible(); // the next card, ranked by rules
+  await expect(subletter.getByRole("button", { name: "♥ Like" })).toBeEnabled();
   await admin.screenshot({ path: `${SHOTS}/f11-rules-1280.png`, fullPage: true });
   await subletter.screenshot({ path: `${SHOTS}/f11-leo-rules-640.png`, fullPage: true });
   // The force-fail switch: Alex's school check fails even for a school email (root section 10).
   const force = switches.getByRole("switch", { name: "Force the student check to fail" });
-  await force.check({ force: true });
+  await switches.getByText("Force the student check to fail").click();
   await expect(force).toBeChecked();
   await expect.poll(async () => (await json<{ force_fail: boolean }>(request, "/api/admin/switches")).force_fail).toBe(true);
   for (const p of [admin, subletter]) await p.context().close();
@@ -370,12 +374,11 @@ test("M1 the Deal select drives Jump to move-in; move-out waits for move-in, the
   await clock(admin).getByRole("button", { name: "Jump to move-in" }).click();
   await expect(status(admin).getByText("Sun, Jan 3, 9:00 AM")).toBeVisible();
   await expect(clock(admin).getByRole("button", { name: "Jump to move-in" })).toBeDisabled();
-  await expect(clock(admin).getByText(/^Already past \(/)).toBeVisible();
+  await expect(clock(admin).getByText("The clock is at this time now.")).toBeVisible();
   expect((await post(request, `/api/matches/${m0.id}/move-in`, { user_id: leo })).ok).toBe(true);
   await expect(moveOut).toBeEnabled({ timeout: 2_000 });
   await moveOut.click();
-  const t = await top(request);
-  expect(t.now.startsWith("2027-06-30T09:00")).toBe(true);
+  await expect.poll(async () => (await top(request)).now).toBe("2027-06-30T09:00:00");
   await expect(status(admin).getByText("Wed, Jun 30, 9:00 AM")).toBeVisible();
   await admin.screenshot({ path: `${SHOTS}/m1-moved-out-1280.png`, fullPage: true });
   await admin.context().close();

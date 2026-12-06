@@ -6,16 +6,18 @@ export const CHART = {
   cf: "#2f6fb0", // a deeper sky
   hybrid: "#3d8a50", // a deeper sage
   baseline: "#9a8a82", // random order: a dashed gray reference line, not a series to compare
-  setup: "#c9bdb5", // a preset's own setup: context, behind this run
+  setup: "#a8968b", // a preset's own setup: context, behind this run
   run: "#c4553b",
   grid: "#ece3d8",
   axis: "#7a6a62",
 } as const;
 
 /** The learning curve's methods in a fixed order with their colors (queries.CURVE_METHODS). */
-export const CURVE_SERIES: { method: string; color: string; dashed?: boolean }[] = [
+// Content and hybrid nearly overlap, so the hybrid is dashed as well as colored (identity is never
+// color alone); random order is a dotted gray baseline.
+export const CURVE_SERIES: { method: string; color: string; dash?: string }[] = [
   { method: "Content model", color: CHART.content },
   { method: "CF only", color: CHART.cf },
-  { method: "Hybrid", color: CHART.hybrid },
-  { method: "Random order", color: CHART.baseline, dashed: true },
+  { method: "Hybrid", color: CHART.hybrid, dash: "9 4" },
+  { method: "Random order", color: CHART.baseline, dash: "2 4" },
 ];

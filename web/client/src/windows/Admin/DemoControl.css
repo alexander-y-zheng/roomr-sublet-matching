@@ -74,6 +74,7 @@
 }
 
 .admin__field select {
+  width: 100%;
   min-height: 2.75rem;
   max-width: 100%;
   padding: 0.3rem 0.8rem;
@@ -165,6 +166,11 @@
   font-size: 1.2rem;
 }
 
+.contrast__rooms {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
 .contrast__warning {
   display: flex;
   flex-wrap: wrap;
@@ -177,7 +183,12 @@
 .ranking {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 0.5rem;
+}
+
+.ranking__cols {
+  align-self: stretch;
 }
 
 .ranking__cols {
@@ -361,6 +372,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.staff__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
 
 .staff__head {

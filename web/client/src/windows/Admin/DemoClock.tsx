@@ -14,7 +14,8 @@ type Jump = "move_in" | "move_out";
 export function jumpBlock(deal: DealOption | null, to: Jump, now: string, wait: readonly string[]): string | null {
   if (!deal) return null;
   const at = to === "move_in" ? deal.move_in : deal.move_out;
-  if (at <= now) return `Already past (${formatDemoClock(at)}).`;
+  if (at === now) return "The clock is at this time now.";
+  if (at < now) return `Already past (${formatDemoClock(at)}).`;
   if (to === "move_out" && !deal.moved_in) return wait.filter(Boolean).join(" ");
   return null;
 }

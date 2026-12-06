@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { api, type StaffItem } from "../../api/client";
-import { StatusBadge } from "../../design/Badge";
+import { Badge, StatusBadge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Chip } from "../../design/Chip";
@@ -78,9 +78,12 @@ export function StaffReview({ items, actor }: { items: StaffItem[]; actor: numbe
   const done = items.filter((i) => !i.open);
   return (
     <section className="staff" aria-labelledby="staff-title">
-      <h2 id="staff-title" className="admin__heading">
-        Staff review ({open.length} open)
-      </h2>
+      <div className="staff__title">
+        <h2 id="staff-title" className="admin__heading">
+          Staff review ({open.length} open)
+        </h2>
+        <Badge tone="neutral">All users and listings synthetic</Badge>
+      </div>
       {open.length === 0 ? (
         <Card>
           <EmptyState title="Nothing to review" icon={<ShieldCheck />}>

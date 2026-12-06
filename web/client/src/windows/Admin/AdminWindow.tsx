@@ -117,9 +117,11 @@ function DemoControl({ actor, ready }: { actor: number | null; ready: boolean })
 
 function StaffTab({ actor }: { actor: number | null }) {
   const queue = useQuery({ queryKey: keys.staffQueue, queryFn: api.staffQueue });
+  const health = useQuery({ queryKey: keys.health, queryFn: api.health });
+  const generation = health.data?.top?.generation ?? ""; // a load reuses item ids: drop old refusals
   if (queue.isError) return <Refusal message="Couldn't load the staff review queue." nextStep="Reload the window." />;
   if (!queue.data) return <Card aria-busy="true">Loading…</Card>;
-  return <StaffReview items={queue.data} actor={actor} />;
+  return <StaffReview key={generation} items={queue.data} actor={actor} />;
 }
 
 const TABS = [

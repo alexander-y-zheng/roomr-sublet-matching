@@ -9,7 +9,7 @@ import { ToastProvider } from "../src/design/Toast";
 import { DashboardTab, MarketCoverageCard } from "../src/windows/Admin/Dashboard";
 import { DemoClock, jumpBlock } from "../src/windows/Admin/DemoClock";
 import { LiveControls, moveText, PICKED_TEXT, RankingTable } from "../src/windows/Admin/LiveControls";
-import { curveRows, ModelCardTab } from "../src/windows/Admin/ModelCard";
+import { curveRows, ModelCardTab, shareTicks } from "../src/windows/Admin/ModelCard";
 import { StaffReview } from "../src/windows/Admin/StaffReview";
 import { AddListing, modeName, Switches } from "../src/windows/Admin/Switches";
 import { fakeApi } from "./fakeApi";
@@ -185,7 +185,8 @@ describe("S8 demo clock (M1 jumps, F3)", () => {
     expect(jumpBlock(deal(), "move_in", now, WAIT)).toBeNull();
     expect(jumpBlock(deal(), "move_out", now, WAIT)).toBe(WAIT.join(" "));
     expect(jumpBlock(deal({ moved_in: true }), "move_out", now, WAIT)).toBeNull();
-    expect(jumpBlock(deal(), "move_in", "2027-01-02T09:00:00", WAIT)).toMatch(/^Already past \(/);
+    expect(jumpBlock(deal(), "move_in", "2027-01-02T09:00:00", WAIT)).toBe("The clock is at this time now.");
+    expect(jumpBlock(deal(), "move_in", "2027-01-03T09:00:00", WAIT)).toMatch(/^Already past \(/);
     expect(jumpBlock(null, "move_in", now, WAIT)).toBeNull();
   });
 
@@ -484,6 +485,13 @@ const CARD: ModelCard = {
 };
 
 describe("S8 model card (L13, root 12.5)", () => {
+  it("shareTicks gives round ticks for the factor charts", () => {
+    expect(shareTicks(0.2955)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(shareTicks(0.2066)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(shareTicks(0.18)).toEqual([0, 0.05, 0.1, 0.15, 0.2]);
+    expect(shareTicks(0)).toEqual([0, 0.05]);
+  });
+
   it("curveRows puts each k in one row with every method", () => {
     expect(curveRows(CARD)).toEqual([
       { k: 0, "Random order": 0.347, "Content model": 0.569, "CF only": 0.341, Hybrid: 0.569 },
@@ -497,12 +505,15 @@ describe("S8 model card (L13, root 12.5)", () => {
     expect(await screen.findByText("Data source: synthetic")).toBeInTheDocument();
     expect(screen.getByText(/300/)).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Comparison table" });
+    // Review round 1: the table counts mutual likes and the curve subletter likes; each says which.
+    expect(within(table).getByRole("columnheader", { name: "Precision@5 (mutual likes)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Learning curve: precision@5 of subletter likes after k swipes of history" })).toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /LightGBM content 0\.825 0\.352 ± 0\.033/ })).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: /^Learning curve chart/ })).toBeInTheDocument();
     expect(screen.getByTestId("curve-line").textContent).toBe(CARD.curve_line);
     const numbers = screen.getByRole("table", { name: "Curve numbers" });
     expect(within(numbers).getByRole("row", { name: /^CF only 0\.341 ± 0\.040 0\.445 ± 0\.040$/ })).toBeInTheDocument();
-    expect(screen.getByRole("figure", { name: "Top factors: Model A: does the subletter like the room?" })).toHaveTextContent("Commute minutes: 0.296");
+    expect(screen.getByRole("figure", { name: "Top factors: Model A: does the subletter like the room?" })).toHaveTextContent("Commute minutes: 29.6% of split gain");
     expect(await screen.findByText(/20 synthetic rooms/)).toBeInTheDocument();
     expect(screen.getByText(/66 in Jul 6 to Dec 18, 2027/)).toBeInTheDocument();
     expect(screen.getByText("Synthetic data: the metrics show the models recover the generator's preferences.")).toBeInTheDocument();

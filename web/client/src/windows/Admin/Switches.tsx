@@ -42,6 +42,7 @@ export function Switches({ actor, modeLabel }: { actor: number | null; modeLabel
           choices={modes.map((m) => ({ value: m.value, label: modeName(m.label) }))}
           value={requested ?? ""}
           onChange={(value) => value !== requested && mode.run(value)}
+          disabled={mode.busy}
         />
       )}
       {s && requestedLabel && modeLabel && requestedLabel !== modeLabel && (

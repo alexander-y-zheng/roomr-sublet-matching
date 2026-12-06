@@ -72,6 +72,7 @@ export function RankingTable({ ranking, swipes, tags }: { ranking: Ranking; swip
   const n = ranking.left_out;
   return (
     <div className="ranking" role="group" aria-label="Ranking before and after swipes">
+      <Badge tone="neutral">All synthetic</Badge>
       <div className="ranking__cols">
         {column("At 0 swipes", ranking.before, false)}
         {column(`Now, after ${plural(swipes, "swipe")}`, ranking.now, true)}
@@ -90,9 +91,9 @@ function ContrastPanel() {
   return (
     <div className="contrast" role="group" aria-label="Contrast pair">
       <p className="contrast__summary">
-        <strong>{p.summary}</strong> · gap {p.gap_points} points
+        <strong>{p.summary}</strong> · gap {p.gap_points} points <Badge tone="neutral">All synthetic</Badge>
       </p>
-      <p className="admin__caption">
+      <p className="contrast__rooms">
         A: {p.a_room}
         <br />
         B: {p.b_room}
