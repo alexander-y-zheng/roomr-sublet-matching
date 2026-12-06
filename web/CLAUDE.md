@@ -1357,3 +1357,43 @@ reads this after the run.
   commits held the photos the review rejected (a logo, a person) and text tying street names to
   scraped posts, and the repo is public (section 8). It was never pushed, so no published history
   is rewritten; the merge itself is the usual `--merge`.
+- 2026-12-06 · S4 · Window state that must survive a reload lives in the URL: `as` (the pinned
+  persona, an option value such as `user:12`), `tab` (the open tab; a second tab set names its own
+  parameter), `zoom=1` (Presenter zoom) and `page` (`credits`, `design`). Changes use
+  `history.replaceState`, so they add no Back-button steps; links built from the URL re-render
+  when it changes, so the Photo credits link and Back to the window keep the current persona.
+- 2026-12-06 · S4 · Persona following mirrors the Streamlit `persona_picker` (root 14.1): with no
+  pin the window acts as the server's `default`; a pin holds until the window's marker changes,
+  and then a scenario load always drops it (a reset reuses ids), a new suggestion or a contrast
+  pick drops it when the suggestion is one of the window's options, and otherwise it stays. A pin
+  read from the URL on load takes the current marker as its baseline, so a reload keeps it.
+- 2026-12-06 · S4 · Status colors as text use darker shades (`--sage-ink`, `--amber-ink`,
+  `--brick-ink`, `--sky-ink`) on tints (`--*-tint`), because the spec's fills fail AA as text on
+  white (sage 3.3:1, amber 2.2:1, sky 3.5:1); the fills stay for dots, bars and borders. Coral
+  buttons carry ink text (white is 3.0:1), brick buttons white (4.8:1). `tests/tokens.test.ts`
+  reads `tokens.css` and checks every pair.
+- 2026-12-06 · S4 · Notification toasts come from the live stream's notify lists (S1): an event
+  addressed to the acting persona is toasted with the server's own text once its notification is
+  in the refetched list. A change that carries events reaches the listeners even when its
+  signature was already seen (the baseline read and the stream's first message race). Scenario
+  loads never toast. The toast stack starts below the top bar (`--topbar-h`, measured), so it never
+  covers Acting as, the bell, Presenter zoom or the A/B buttons (review round 1).
+- 2026-12-06 · S4 · The admin window has the scenario loader (**Load scenario** → **Yes, erase and
+  load**) now, because S4's end-to-end test loads a preset from Demo Control; S8 builds the rest
+  of Demo Control around it. The role windows show only the acting persona's card until S5–S7.
+- 2026-12-06 · S4 · `?page=design` is an unlinked design sheet showing every shared component with
+  synthetic sample data. It exists for the visual review of S4 and as a reference for S5–S9; no
+  window links to it.
+- 2026-12-06 · S4 · The footer reads "All Roomr users and listings are synthetic. Around Boston
+  shows real room facts from public posts, unverified." (S3's note: Around Boston rooms are not
+  synthetic).
+- 2026-12-06 · S4 · On a trust chain, a step that hasn't passed says so on the chain itself
+  ("· not yet", "· failed") and a failed step's reason shows under it, so a red "Owner verified"
+  never reads as a pass from the back row (review round 1).
+- 2026-12-06 · S4 · Below 760 px the top bar is not sticky, so three side-by-side windows keep
+  their height for the card; at 1280 px it stays sticky. The tab panel renders only the open tab,
+  so a section that needs a draft to survive switching tabs keeps it above the tabs.
+- 2026-12-06 · S4 · Reduced motion: the app wraps everything in `MotionConfig reducedMotion="user"`
+  and components ask `useReduceMotion()` (framer-motion's `useReducedMotionConfig`), so a test can
+  force either mode; the CSS rule in `tokens.css` shortens CSS animations. Vitest sets
+  `MotionGlobalConfig.skipAnimations` because jsdom never finishes framer-motion's exit animations.
