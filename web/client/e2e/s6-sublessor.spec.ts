@@ -331,6 +331,7 @@ test("S6 Swipe subletters: the household's deck by buttons and keys, with Up nex
     .poll(async () => (await json<Deck>(request, `/api/listings/${pair.a_listing_id}/deck`)).cards.length)
     .toBe(before.cards.length - 2);
   await expect(anyCard(page)).toHaveCount(1);
+  await expect(deckCard(page)).toHaveCSS("opacity", "1"); // the next card has finished coming in
   await page.setViewportSize({ width: 640, height: 1000 });
   await noHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/deck-640.png`, fullPage: true });

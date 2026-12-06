@@ -437,10 +437,13 @@ def test_S6_status_card_follows_the_deal(seeded):
         return view.headline, view.next_step
 
     scenarios.load_scenario("MAIN")
-    maya, room, leo, _ = _main_cast_through_forms()
+    maya, room, leo, jordan = _main_cast_through_forms()
     northline_user = int(_suggested(Role.LANDLORD))
     ok(services.swipe_listing(leo, room, liked=True))
     match_id = ok(services.swipe_subletter(maya, room, leo, liked=True)).data["match_id"]
+    # A newer match on the same room that is still waiting never speaks for the deal holding it.
+    ok(services.swipe_listing(jordan, room, liked=True))
+    ok(services.swipe_subletter(maya, room, jordan, liked=True))
     ok(services.propose_sublet(match_id, maya))
     for approval in _pending_approvals(match_id, ApproverKind.ROOMMATE):
         ok(services.roommate_decide(approval.id, approve=True))

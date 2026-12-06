@@ -313,7 +313,8 @@ def _latest_document(s: Session, landlord_id: int | None) -> OwnershipDocument |
 def _deal_status(s: Session, listing: Listing) -> tuple[str, str] | None:
     """A room in a deal (on hold or filled): the headline and next step follow the deal's own stage,
     so the card never asks for a step that is already done (R-UX-01; web S6 review round 3)."""
-    match = s.exec(select(Match).where(Match.listing_id == listing.id, Match.status != MatchStatus.CANCELLED.value)
+    # The deal that holds the room (R-HOLD-01: one per listing), not a newer match still waiting.
+    match = s.exec(select(Match).where(Match.listing_id == listing.id, Match.status.in_(ADVANCED_DEAL_STATUSES))
                    .order_by(Match.id.desc())).first()
     if match is None:
         return None
