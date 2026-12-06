@@ -427,6 +427,40 @@ def test_M1_main_end_to_end(seeded):
     assert "action_refused" not in kinds
 
 
+def test_S6_status_card_follows_the_deal(seeded):
+    """A room in a deal (on hold, then filled): the status card's headline and next step follow the
+    deal's stage, so it never asks the sublessor for a step already done (R-UX-01, web S6 review)."""
+    from core import queries
+
+    def card() -> tuple[str, str]:
+        view = queries.listing_view(room)
+        return view.headline, view.next_step
+
+    scenarios.load_scenario("MAIN")
+    maya, room, leo, _ = _main_cast_through_forms()
+    northline_user = int(_suggested(Role.LANDLORD))
+    ok(services.swipe_listing(leo, room, liked=True))
+    match_id = ok(services.swipe_subletter(maya, room, leo, liked=True)).data["match_id"]
+    ok(services.propose_sublet(match_id, maya))
+    for approval in _pending_approvals(match_id, ApproverKind.ROOMMATE):
+        ok(services.roommate_decide(approval.id, approve=True))
+    ok(services.landlord_decide_match(scenarios.landlord_approval_id(match_id), northline_user, approve=True))
+    assert card() == ("On hold for Leo, approved by your landlord.", "Sign the agreement in Matches.")
+    ok(services.sign_agreement(match_id, maya))
+    assert card() == ("On hold for Leo. You signed the agreement.", "Waiting for Leo to sign.")
+    ok(services.sign_agreement(match_id, leo))
+    assert card()[1] == "Waiting for Leo to pay the first month and deposit (simulated)."
+    ok(services.pay(match_id, leo))
+    assert card()[1] == "Waiting for Leo to confirm move-in."
+    agreement = _one(Agreement, Agreement.match_id == match_id)
+    ok(services.set_clock(datetime.combine(agreement.start_date, config.DEMO_START.time())))
+    ok(services.confirm_move_in(match_id, leo))
+    assert card() == ("Filled: Leo has moved in.", "Check the room at move-out in Matches.")
+    ok(services.set_clock(datetime.combine(agreement.end_date, config.DEMO_START.time())))
+    ok(services.room_checked(match_id, maya))
+    assert card() == ("Sublet completed: the deposit went back to Leo.", "")
+
+
 # --- Population ----------------------------------------------------------------------------------
 
 

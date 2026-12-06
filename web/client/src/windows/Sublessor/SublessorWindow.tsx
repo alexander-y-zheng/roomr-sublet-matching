@@ -59,8 +59,9 @@ function Home({ userId, personaKey, name }: { userId: number; personaKey: string
   const [reviewing, setReviewing] = useState<(Reviewing & { listingId: number }) | null>(null);
   // A match made in the subletter's window (they liked back) gets a banner here; one made in this
   // window gets the overlay (root step 7 decision 4, web 5.3).
-  // Only a read made since this window mounted counts as "already seen", so a match made while the
-  // window showed someone else (A -> B -> A) still gets its banner.
+  // Matches are "already seen" as of the first read made since this window mounted, never a cached
+  // list from before: a match made while the window showed someone else (A -> B -> A) is old news
+  // then (it is in the bell and Matches), and no stale list can later turn one into a new banner.
   const { news, banner, onMatch, closeNews, closeBanner } = useMatchNews(matches.isFetchedAfterMount ? matches.data : undefined);
   const pair = contrast.data;
   const listing = listings.data ? pickListing(listings.data, picked, pair ? [pair.a_listing_id, pair.b_listing_id] : []) : null;

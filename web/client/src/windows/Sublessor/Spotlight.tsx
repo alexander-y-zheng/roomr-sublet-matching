@@ -5,6 +5,7 @@ import { Avatar } from "../../design/Avatar";
 import { Badge, StatusBadge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
+import { Refusal } from "../../design/Refusal";
 import { MatchPct, ReasonChips } from "../../features/swipe/RoomCard";
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
 export function Spotlight({ listingId, onReview }: Props) {
   const spot = useQuery({ queryKey: keys.spotlight(listingId), queryFn: () => api.spotlight(listingId) });
   const s = spot.data;
+  if (spot.isError) return <Refusal message="Couldn't load the audience profile." nextStep="Reload the window." />;
   if (!s) return null;
   const card = s.card;
   return (

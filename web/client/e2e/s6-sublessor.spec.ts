@@ -431,6 +431,7 @@ test("M1 the sublessor's steps: sign up, list (suggested price, lease), live on 
   expect((await post(request, `/api/matches/${match.id}/pay`, { user_id: leo })).ok).toBe(true);
   await expect(deal.getByRole("list", { name: "Payments (simulated)" }).getByText("Held", { exact: true })).toHaveCount(2, { timeout: 2_000 });
   await expect(deal.getByRole("button", { name: "Pay first month + deposit (simulated)" })).toHaveCount(0); // the subletter pays
+  await expect(statusCard(page).getByText("Next: Waiting for Leo to confirm move-in.")).toBeVisible(); // follows the deal
   await page.screenshot({ path: `${SHOTS}/m1-paid-held-640.png`, fullPage: true });
   expect((await post(request, "/api/admin/clock/jump", { match_id: match.id, to: "move_in" })).ok).toBe(true);
   expect((await post(request, `/api/matches/${match.id}/move-in`, { user_id: leo })).ok).toBe(true);
@@ -441,6 +442,7 @@ test("M1 the sublessor's steps: sign up, list (suggested price, lease), live on 
   await deal.getByRole("group", { name: "Did it work out?" }).getByRole("button", { name: "Yes" }).click();
   await expect(toasts(page).getByText("Thanks for telling us.")).toBeVisible();
   await expect(deal.getByRole("group", { name: "Did it work out?" })).toHaveCount(0);
+  await expect(statusCard(page).getByText("Sublet completed: the deposit went back to Leo.")).toBeVisible();
   expect(((await json<MatchRow[]>(request, `/api/users/${maya}/matches`))[0] as MatchRow).status).toBe("completed");
   await page.screenshot({ path: `${SHOTS}/m1-completed-640.png`, fullPage: true });
   await page.context().close();
