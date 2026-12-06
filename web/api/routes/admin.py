@@ -8,6 +8,8 @@ from core import matching, queries, services
 from core.models import Role
 from routes.common import ApiNotFound, require_user, result
 from schemas import (
+    PathId,
+    QueryId,
     AddListingOut,
     AdvanceClockIn,
     AudienceStatusOut,
@@ -61,7 +63,7 @@ def contrast() -> ContrastSummaryOut | None:
 
 
 @router.get("/admin/ranking", response_model=RankingOut)
-def ranking(user_id: int) -> RankingOut:
+def ranking(user_id: QueryId) -> RankingOut:
     """**Show ranking before/after swipes** (L6): the rooms still in the deck, top 5 at 0 swipes
     (content only) and top 5 now, each with its move."""
     require_user(user_id, Role.SUBLETTER)
@@ -133,13 +135,13 @@ def staff_queue() -> list[StaffItemOut]:
 
 
 @router.post("/staff-items/{item_id}/clear", response_model=ResultOut)
-def clear(item_id: int, body: StaffActorIn) -> ResultOut:
+def clear(item_id: PathId, body: StaffActorIn) -> ResultOut:
     """**Clear**: nothing wrong; a never-approved listing goes on to its landlord (root 13.2)."""
     return result(services.clear_staff_item(item_id, body.actor_id))
 
 
 @router.post("/staff-items/{item_id}/confirm-fraud", response_model=ResultOut)
-def confirm_fraud(item_id: int, body: StaffActorIn) -> ResultOut:
+def confirm_fraud(item_id: PathId, body: StaffActorIn) -> ResultOut:
     """**Confirm fraud**: remove the listing or cancel the match, returning held money (R-FLAG-01)."""
     return result(services.confirm_fraud(item_id, body.actor_id))
 

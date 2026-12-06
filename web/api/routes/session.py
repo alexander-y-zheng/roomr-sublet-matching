@@ -10,8 +10,9 @@ from fastapi.encoders import jsonable_encoder
 
 from core import config, db, matching, queries, services
 from core.models import ModelMode, Role, RoomType
-from routes.common import require_user, result
+from routes.common import require_listing, require_user, result
 from schemas import (
+    PathId,
     Choice,
     DemoValuesOut,
     FormOptionsOut,
@@ -113,20 +114,20 @@ def personas(window: WindowRole) -> PersonasOut:
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-def user(user_id: int) -> UserOut:
+def user(user_id: PathId) -> UserOut:
     """The acting persona itself (its own email; never another person's, R-PRIV-01)."""
     return UserOut.model_validate(require_user(user_id))
 
 
 @router.get("/users/{user_id}/notifications", response_model=list[NoteOut])
-def notifications(user_id: int) -> list[NoteOut]:
+def notifications(user_id: PathId) -> list[NoteOut]:
     """The latest 20 notifications addressed to this persona, newest first (the bell)."""
     require_user(user_id)
     return [NoteOut.model_validate(n) for n in queries.notifications(user_id)]
 
 
 @router.get("/users/{user_id}/matches", response_model=list[MatchOut])
-def matches(user_id: int) -> list[MatchOut]:
+def matches(user_id: PathId) -> list[MatchOut]:
     """This persona's matches, newest first, with each deal's timeline and next actions."""
     require_user(user_id)
     return [MatchOut.model_validate(m) for m in queries.matches_for(user_id)]
@@ -139,7 +140,7 @@ def sign_up(body: SignUpIn) -> ResultOut:
 
 
 @router.post("/users/{user_id}/verify", response_model=ResultOut)
-def verify(user_id: int, body: VerifyIn) -> ResultOut:
+def verify(user_id: PathId, body: VerifyIn) -> ResultOut:
     """R-TRUST-02: the simulated school-email check; three failures lock the account."""
     return result(services.verify_school_email(user_id, body.email))
 
@@ -147,5 +148,11 @@ def verify(user_id: int, body: VerifyIn) -> ResultOut:
 @router.post("/top-pick", response_model=ResultOut)
 def top_pick(body: TopPickIn) -> ResultOut:
     """Keep today's top pick fixed (root 11.4): the client sends this when a deck says
-    `top_pick_is_new`, since a GET never writes."""
+    `top_pick_is_new`, since a GET never writes. Ids that name nothing are a 404."""
+    if body.kind == "subletter":
+        require_user(body.owner_id, Role.SUBLETTER)
+        require_listing(body.target_id)
+    else:
+        require_listing(body.owner_id)
+        require_user(body.target_id, Role.SUBLETTER)
     return result(services.remember_top_pick(body.kind, body.owner_id, body.target_id))

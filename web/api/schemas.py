@@ -10,9 +10,10 @@ what a view may show about another person (R-PRIV-01) and never holds scraped id
 """
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi.encoders import jsonable_encoder
+from fastapi import Path, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core import matching, queries, services
@@ -302,8 +303,18 @@ class SubletterCardOut(Out):
     watchouts: list[ReasonOut]
     warning: str | None
     top_pick: bool
-    scores: dict[str, Any]
+    scores: dict[str, Any]  # the household side's: match, p_b and model_mode only
     reasons_text: str
+
+    @field_validator("scores", mode="before")
+    @classmethod
+    def _household_scores(cls, value: Any) -> Any:
+        """The subletter's own side (content_score, cf_score, cf_weight) is computed from their
+        budget and commute, which R-PRIV-01 keeps from the household before a match."""
+        return {k: v for k, v in dict(value).items() if k in HOUSEHOLD_SCORE_KEYS}
+
+
+HOUSEHOLD_SCORE_KEYS = ("match", "p_b", "model_mode")
 
 
 class DeckFields(Out):
@@ -634,14 +645,20 @@ class ChangeOut(BaseModel):
     generation: str | None
     scenario: str | None
     event_id: int | None
-    reset: bool  # the generation changed: a scenario load erased the database
-    initial: bool  # the first message on a new connection: the baseline, not a change
+    reset: bool  # a scenario load erased the database (from the erase until its name is recorded):
+    # drop every cached read; `events` is empty, since a preset's setup is never news
+    initial: bool  # the first message on a (re)connection: compare it with the last signature the
+    # window saw, and refetch if it differs (changes made while the stream was reconnecting)
     events: list[EventBriefOut]
 
 
 # --- Request bodies ---------------------------------------------------------------------------
 
-Id = int
+MAX_ID = 2**63 - 1  # SQLite's largest integer: a bigger id is malformed (422), not a server error
+Id = Annotated[int, Field(ge=1, le=MAX_ID)]
+PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
+QueryId = Annotated[int, Query(ge=1, le=MAX_ID)]
+ClockAmount = Annotated[float, Field(ge=0, le=24 * 366, allow_inf_nan=False)]  # days or hours forward
 
 
 class SignUpIn(BaseModel):
@@ -767,8 +784,8 @@ class ContrastIn(StaffActorIn):
 
 
 class AdvanceClockIn(StaffActorIn):
-    days: float = 0
-    hours: float = 0
+    days: ClockAmount = 0
+    hours: ClockAmount = 0
 
 
 class JumpClockIn(StaffActorIn):

@@ -6,8 +6,9 @@ from fastapi import APIRouter, Query
 
 from core import matching, queries, services
 from core.models import Role
-from routes.common import require_listing, require_user, result
+from routes.common import ApiNotFound, require_listing, require_user, result
 from schemas import (
+    PathId,
     ContrastPeopleOut,
     LandlordOptionOut,
     ListingIn,
@@ -25,16 +26,18 @@ router = APIRouter(prefix="/api", tags=["sublessor"])
 
 
 @router.get("/sublessors/{user_id}/listings", response_model=list[ListingOut])
-def listings(user_id: int) -> list[ListingOut]:
+def listings(user_id: PathId) -> list[ListingOut]:
     """This sublessor's listings, each with its status card text (R-UX-01)."""
     require_user(user_id, Role.SUBLESSOR)
     return [ListingOut.model_validate(l) for l in queries.listings_of(user_id)]
 
 
 @router.post("/sublessors/{user_id}/listings", response_model=ResultOut)
-def create_listing(user_id: int, body: ListingIn) -> ResultOut:
+def create_listing(user_id: PathId, body: ListingIn) -> ResultOut:
     """Create and submit a listing: red flags first (R-FLAG-01), then the landlord check
     (R-TRUST-01). The rent is the sublessor's own (R-PRICE-01)."""
+    if body.landlord_id is not None and body.landlord_id not in {l.landlord_id for l in queries.landlords()}:
+        raise ApiNotFound(f"No landlord with id {body.landlord_id}.", "Pick a landlord from the list.")
     fields = body.model_dump(exclude={"landlord_id"})
     return result(services.create_listing(user_id, body.landlord_id, **fields))
 
@@ -53,32 +56,32 @@ def price_suggestion(room_type: str = Query(...), neighborhood: str = Query(...)
 
 
 @router.get("/listings/{listing_id}", response_model=ListingOut)
-def listing(listing_id: int) -> ListingOut:
+def listing(listing_id: PathId) -> ListingOut:
     return ListingOut.model_validate(require_listing(listing_id))
 
 
 @router.post("/listings/{listing_id}/resend", response_model=ResultOut)
-def resend(listing_id: int, body: SublessorIn) -> ResultOut:
+def resend(listing_id: PathId, body: SublessorIn) -> ResultOut:
     """R-TRUST-03: resend a listing whose approval timed out, or recheck a blocked one."""
     return result(services.resend_listing_approval(listing_id, body.sublessor_id))
 
 
 @router.get("/listings/{listing_id}/deck", response_model=SubletterDeckOut)
-def deck(listing_id: int) -> SubletterDeckOut:
+def deck(listing_id: PathId) -> SubletterDeckOut:
     """Swipe subletters: this household's deck, best match first (root 11.4)."""
     require_listing(listing_id)
     return SubletterDeckOut.model_validate(matching.sublessor_deck(listing_id))
 
 
 @router.get("/listings/{listing_id}/likes", response_model=list[SubletterCardOut])
-def likes(listing_id: int) -> list[SubletterCardOut]:
+def likes(listing_id: PathId) -> list[SubletterCardOut]:
     """Likes you: subletters who liked this room, best match first."""
     require_listing(listing_id)
     return [SubletterCardOut.model_validate(c) for c in matching.likes_you_listing(listing_id)]
 
 
 @router.get("/listings/{listing_id}/spotlight", response_model=SpotlightOut | None)
-def spotlight(listing_id: int) -> SpotlightOut | None:
+def spotlight(listing_id: PathId) -> SpotlightOut | None:
     """L8-L9: the audience profile's match % and rank for this room (null without a profile)."""
     require_listing(listing_id)
     found = matching.spotlight(listing_id)
@@ -86,7 +89,7 @@ def spotlight(listing_id: int) -> SpotlightOut | None:
 
 
 @router.post("/listings/{listing_id}/swipes", response_model=ResultOut)
-def swipe(listing_id: int, body: SubletterSwipeIn) -> ResultOut:
+def swipe(listing_id: PathId, body: SubletterSwipeIn) -> ResultOut:
     """The household (through the sublessor) likes or passes a subletter for this room."""
     return result(services.swipe_subletter(body.sublessor_id, listing_id, body.subletter_id, liked=body.liked,
                                            note=body.note, pass_reason=body.pass_reason))

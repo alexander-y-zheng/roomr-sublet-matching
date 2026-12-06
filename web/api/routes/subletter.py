@@ -8,6 +8,7 @@ from core import matching, queries, services
 from core.models import Role
 from routes.common import require_user, result
 from schemas import (
+    PathId,
     AnswersIn,
     AudienceIn,
     ListingCardOut,
@@ -31,7 +32,7 @@ def create_audience_profile(body: AudienceIn) -> ResultOut:
 
 
 @router.get("/subletters/{user_id}/request", response_model=RequestOut | None)
-def request(user_id: int) -> RequestOut | None:
+def request(user_id: PathId) -> RequestOut | None:
     """The subletter's current request and answers (null without an active request)."""
     require_user(user_id, Role.SUBLETTER)
     found = queries.request_for(user_id)
@@ -39,20 +40,20 @@ def request(user_id: int) -> RequestOut | None:
 
 
 @router.post("/subletters/{user_id}/answers", response_model=ResultOut)
-def save_answers(user_id: int, body: AnswersIn) -> ResultOut:
+def save_answers(user_id: PathId, body: AnswersIn) -> ResultOut:
     """The six fixed profile answers (root section 7)."""
     return result(services.save_answers(user_id, body.answers))
 
 
 @router.post("/subletters/{user_id}/request", response_model=ResultOut)
-def create_request(user_id: int, body: RequestIn) -> ResultOut:
+def create_request(user_id: PathId, body: RequestIn) -> ResultOut:
     """A request (dates, budget, work area, needs); replaces the previous active one (F10's
     "widen your search" uses this too)."""
     return result(services.create_request(user_id, **body.model_dump()))
 
 
 @router.get("/subletters/{user_id}/deck", response_model=ListingDeckOut)
-def deck(user_id: int) -> ListingDeckOut:
+def deck(user_id: PathId) -> ListingDeckOut:
     """The swipe deck (root 11.4): eligible live rooms, best match first, re-scored on every call,
     with the learning counter, the CF weight and the mode that ranked it (R-ML-01)."""
     require_user(user_id, Role.SUBLETTER)
@@ -60,7 +61,7 @@ def deck(user_id: int) -> ListingDeckOut:
 
 
 @router.post("/subletters/{user_id}/swipes", response_model=ResultOut)
-def swipe(user_id: int, body: ListingSwipeIn) -> ResultOut:
+def swipe(user_id: PathId, body: ListingSwipeIn) -> ResultOut:
     """♥ Like (optionally one detail and a note) or ✕ Pass (optionally a reason). A like back
     makes a match (`data.matched`, R-MATCH-01)."""
     return result(services.swipe_listing(user_id, body.listing_id, liked=body.liked, note=body.note,
@@ -68,13 +69,13 @@ def swipe(user_id: int, body: ListingSwipeIn) -> ResultOut:
 
 
 @router.get("/subletters/{user_id}/likes", response_model=list[ListingCardOut])
-def likes(user_id: int) -> list[ListingCardOut]:
+def likes(user_id: PathId) -> list[ListingCardOut]:
     """Likes you: rooms whose household liked this profile, best match first."""
     require_user(user_id, Role.SUBLETTER)
     return [ListingCardOut.model_validate(c) for c in matching.likes_you_subletter(user_id)]
 
 
 @router.post("/subletters/{user_id}/waitlist", response_model=ResultOut)
-def join_waitlist(user_id: int) -> ResultOut:
+def join_waitlist(user_id: PathId) -> ResultOut:
     """F10: no room fits yet; alert this subletter when a new room that fits goes live."""
     return result(services.join_waitlist(user_id))

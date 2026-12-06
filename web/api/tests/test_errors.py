@@ -101,3 +101,65 @@ def test_S1_old_database_is_reported_with_its_fix(client, monkeypatch):
     assert body == {"ok": False, "message": "This database was built by an older version of the app.",
                     "next_step": "Rebuild it: python -m seed.reset --scenario LIVE",
                     "models_problem": None, "top": None}
+
+
+def test_S1_out_of_range_ids_and_amounts_are_malformed_not_server_errors(client):
+    """Review round 1: ids beyond SQLite's integer and non-finite or backward clock amounts are a
+    422, never a 500."""
+    assert client.get("/api/users/99999999999999999999999").status_code == 422
+    assert client.get("/api/users/0").status_code == 422
+    for body in ({"days": 1, "hours": -100}, {"hours": "inf"}, {"days": "nan"}):
+        r = client.post("/api/admin/clock/advance", json=body)
+        assert r.status_code == 422 and r.json()["ok"] is False, body
+    assert client.post("/api/matches/1/sign", json={"user_id": 2**64}).status_code == 422
+
+
+@needs_pool
+def test_S1_unknown_top_pick_or_landlord_is_a_404(client, preset):
+    """Review round 1: a top pick or a listing naming nobody is refused before the service runs,
+    so it neither logs a bogus event nor fails on a foreign key."""
+    preset("F11_MODEL_OFF")
+    leo = queries.user_by_persona("leo")
+    events_before = queries.change_signature()[2]
+    r = client.post("/api/top-pick", json={"kind": "subletter", "owner_id": leo, "target_id": 999999})
+    assert r.status_code == 404 and r.json()["ok"] is False
+    r = client.post("/api/top-pick", json={"kind": "listing", "owner_id": 999999, "target_id": leo})
+    assert r.status_code == 404
+    assert queries.change_signature()[2] == events_before
+    maya = queries.user_by_persona("maya")
+    form = {"landlord_id": 99999, "neighborhood": "Fenway", "rent": 1200, "start_date": "2027-01-04",
+            "end_date": "2027-06-26", "household": {}, "roommate_names": []}
+    r = client.post(f"/api/sublessors/{maya}/listings", json=form)
+    assert r.status_code == 404 and r.json()["message"] == "No landlord with id 99999."
+
+
+@needs_pool
+def test_S1_a_second_load_and_other_writes_wait_for_a_running_load(client, preset):
+    """Review round 1: two loads at once would merge two populations. While one runs, another
+    load and every other write are refused with a next step; reads still answer."""
+    from core import services
+
+    preset("LIVE")
+    assert services._LOAD_LOCK.acquire(blocking=False)
+    try:
+        body = client.post("/api/admin/scenario", json={"name": "F9_ONE_SIDED"}).json()
+        assert body["ok"] is False and body["message"] == "A scenario is already loading." and body["next_step"]
+        body = client.post("/api/admin/force-fail", json={"on": True}).json()
+        assert body == {"ok": False, "message": "A scenario is loading right now.",
+                        "next_step": "Wait a few seconds, then try again.", "data": {}}
+        assert client.get("/api/health").json()["top"]["scenario"] == "LIVE"
+    finally:
+        services._LOAD_LOCK.release()
+    assert client.get("/api/admin/switches").json()["force_fail"] is False
+    assert client.post("/api/admin/scenario", json={"name": "F9_ONE_SIDED"}).json()["ok"] is True
+    assert not services.scenario_loading()
+
+
+@needs_pool
+def test_S1_household_cards_carry_only_the_household_side_scores(client, preset):
+    """Review round 1 (R-PRIV-01): the subletter's own side of the score comes from their budget and
+    commute, so the sublessor window gets match, p_b and the mode only."""
+    preset("F9_ONE_SIDED")
+    room = queries.listings_of(queries.user_by_persona("maya"))[0].id
+    for card in client.get(f"/api/listings/{room}/deck").json()["cards"] + client.get(f"/api/listings/{room}/likes").json():
+        assert set(card["scores"]) <= {"match", "p_b", "model_mode"} and "match" in card["scores"]

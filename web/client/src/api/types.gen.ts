@@ -197,7 +197,7 @@ export interface paths {
         /**
          * Top Pick
          * @description Keep today's top pick fixed (root 11.4): the client sends this when a deck says
-         *     `top_pick_is_new`, since a GET never writes.
+         *     `top_pick_is_new`, since a GET never writes. Ids that name nothing are a 404.
          */
         post: operations["top_pick_api_top_pick_post"];
         delete?: never;

@@ -28,7 +28,7 @@ from live import HEARTBEAT_SECONDS, Broadcaster
 from live import router as live_router
 from routes import admin, landlord, matches, session, sublessor, subletter
 from routes.common import ApiNotFound
-from schemas import ErrorOut
+from schemas import ErrorOut, ResultOut
 
 log = logging.getLogger("roomr.api")
 
@@ -59,6 +59,24 @@ def startup() -> None:
             log.warning("Models: %s", models.problem)
     except Exception:  # noqa: BLE001 - a failed preload must not stop the server (R-ML-01)
         log.exception("Model preload failed; ranking falls back to the rule score.")
+
+
+class RefuseWritesWhileLoading:
+    """While a scenario load rebuilds the database, every other POST is refused (HTTP 200, the
+    refusal shape) instead of writing into a half-built database whose ids the load reuses. Pure
+    ASGI, so the live stream is never wrapped."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (scope["type"] == "http" and scope["method"] == "POST" and scope["path"].startswith("/api/")
+                and scope["path"] != "/api/admin/scenario" and services.scenario_loading()):
+            message, next_step = services.SCENARIO_LOADING
+            response = JSONResponse(ResultOut(ok=False, message=message, next_step=next_step).model_dump(mode="json"))
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 def _error(status: int, message: str, next_step: str = "", detail: object = None) -> JSONResponse:
@@ -103,6 +121,7 @@ def create_app(client_dist: Path = CLIENT_DIST, *, heartbeat_seconds: float = HE
                   telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False})
     app.state.broadcaster = broadcaster
     app.state.heartbeat_seconds = heartbeat_seconds
+    app.add_middleware(RefuseWritesWhileLoading)
     add_error_handlers(app)
     for router in (session.router, live_router, subletter.router, sublessor.router, matches.router,
                    landlord.router, admin.router):

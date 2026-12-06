@@ -9,6 +9,7 @@ ids) and `message` (step 5 decision 2). All times come from the demo clock (sect
 
 import csv
 import re
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -1417,13 +1418,35 @@ def add_demo_listing(actor_id: int | None = None) -> Result:
 ADD_LISTING_NEXT_STEP = "Load a scenario to start over (F10_NO_MATCHES shows the waitlist alert)."
 
 
+SCENARIO_LOADING = ("A scenario is loading right now.", "Wait a few seconds, then try again.")
+_LOAD_LOCK = threading.Lock()  # one load at a time in this process (two windows share the database)
+
+
+def scenario_loading() -> bool:
+    """True while a scenario load runs in this process (the React API refuses other writes)."""
+    return _LOAD_LOCK.locked()
+
+
 def load_scenario(name: str, actor_id: int | None = None) -> Result:
     """Demo Control's scenario loader (section 14.5): erase the database and build preset `name`
     (section 15.4). The admin window asks for confirmation first. Open windows follow the new
     suggested personas through their top bar (section 14.1).
 
+    One load at a time: a second load while one runs (a double click, two admin windows) is
+    refused, because two loads interleaving would merge two populations into one database. That
+    refusal logs nothing: the database is being rebuilt under it (R-UX-01 still applies).
+
     seed.scenarios is imported here, not at the top, because the presets are built through this
     module; views may not import seed.scenarios themselves (section 19, tests/test_views.py)."""
+    if not _LOAD_LOCK.acquire(blocking=False):
+        return Result(False, "A scenario is already loading.", "Wait a few seconds, then load again if you need to.")
+    try:
+        return _load_scenario(name, actor_id)
+    finally:
+        _LOAD_LOCK.release()
+
+
+def _load_scenario(name: str, actor_id: int | None) -> Result:
     from seed import scenarios
     from seed.population import PopulationError
 

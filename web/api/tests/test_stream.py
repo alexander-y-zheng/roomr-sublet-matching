@@ -154,13 +154,14 @@ def test_S1_every_listener_gets_the_change_and_a_scenario_load_is_a_reset(preset
     for w, base in zip(windows, baselines):
         # A load can land in more than one poll (erase, then the preset): read until it says so.
         deadline = time.monotonic() + 10
-        saw_reset = False
         while True:
             _, change = w.next(timeout=max(0.1, deadline - time.monotonic()))
-            saw_reset = saw_reset or change["reset"]
+            # Review round 1: every change of a load is a reset without events, the one that
+            # records the scenario included, so no preset setup step reaches a window as news.
+            assert change["reset"] is True and change["events"] == [], change
             if change["scenario"] == "F10_NO_MATCHES":
                 break
-        assert saw_reset and change["generation"] != base["generation"]
+        assert change["generation"] != base["generation"]
 
 
 def test_S1_heartbeat_keeps_the_stream_open(preset, start_server, listen):
@@ -176,3 +177,44 @@ def test_S1_nothing_polls_before_a_window_listens(client):
     """The poller starts with the first listener, so the API tests (and a server nobody opened)
     never read the database in the background."""
     assert client.app.state.broadcaster._task is None
+
+
+def _brief(i: int, kind: str = "swipe_liked", notify: tuple[int, ...] = ()):
+    from core import queries
+
+    return queries.EventBrief(i, kind, notify)
+
+
+def test_S1_tracker_reports_a_whole_load_as_one_reset_and_bounds_events():
+    """Review round 1: a load is many commits; from the erase until the scenario is recorded every
+    change is a reset with no events. Otherwise events are read up to the reported id only."""
+    from live import Tracker
+
+    calls: list[tuple] = []
+
+    def events_after(after, up_to):
+        calls.append((after, up_to))
+        return [_brief(i) for i in range(after + 1, up_to + 1)]
+
+    t = Tracker()
+    first = t.next(("g1", "LIVE", 10), events_after)
+    assert first["reset"] is False and first["events"] == [] and calls == []
+    assert t.next(("g1", "LIVE", 10), events_after) is None
+    change = t.next(("g1", "LIVE", 12), events_after)
+    assert change["reset"] is False and [e["id"] for e in change["events"]] == [11, 12] and calls == [(10, 12)]
+    for signature in (("g2", None, 3), ("g2", None, 40), ("g2", "F9_ONE_SIDED", 41)):
+        change = t.next(signature, events_after)
+        assert change["reset"] is True and change["events"] == [], signature
+    assert calls == [(10, 12)]
+    change = t.next(("g2", "F9_ONE_SIDED", 43), events_after)
+    assert change["reset"] is False and [e["id"] for e in change["events"]] == [42, 43]
+
+
+def test_S1_events_after_stops_at_the_reported_id(preset):
+    from core import queries
+
+    preset("LIVE")
+    newest = queries.change_signature()[2]
+    found = queries.events_after(newest - 5, newest - 2)
+    assert [e.id for e in found] == [newest - 4, newest - 3, newest - 2]
+    assert [e.id for e in queries.events_after(newest - 60, newest, limit=50)][-1] == newest

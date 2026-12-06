@@ -14,7 +14,7 @@ import asyncio
 import collections
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -32,11 +32,38 @@ RETRY_MS = 1000
 HISTORY = 64  # changes kept for a listener that wakes up after several
 
 
-def _change(signature: tuple, previous: tuple | None, events: list[queries.EventBrief], *, initial: bool) -> dict[str, Any]:
+def _change(signature: tuple, events: list[queries.EventBrief], *, reset: bool, initial: bool) -> dict[str, Any]:
     generation, scenario, event_id = signature
-    reset = previous is not None and previous[0] != generation
     return ChangeOut(generation=generation, scenario=scenario, event_id=event_id, reset=reset, initial=initial,
                      events=[EventBriefOut.model_validate(e) for e in events]).model_dump(mode="json")
+
+
+class Tracker:
+    """Turns successive signatures into `change` messages (no I/O; `events_after` is passed in).
+
+    A scenario load is many commits: the erase (new generation, no scenario), every preset step,
+    then the scenario name last (root step 8). Polls land in the middle of it, so every change from
+    the new generation until the scenario is recorded is a `reset` with no events, the one that
+    records it included: a preset's setup events are the starting state, never toasts in a window
+    (whose persona ids the load reused)."""
+
+    def __init__(self) -> None:
+        self.signature: tuple | None = None
+        self.settled_generation: str | None = None  # the generation of the last signature with a scenario
+
+    def next(self, signature: tuple, events_after: Callable[[int | None, int | None], list[queries.EventBrief]],
+             ) -> dict[str, Any] | None:
+        """The message for a new signature, or None when nothing changed."""
+        if signature == self.signature:
+            return None
+        generation, scenario, event_id = signature
+        first = self.signature is None
+        reset = not first and (generation != self.settled_generation or scenario is None)
+        events = [] if first or reset else events_after(self.signature[2], event_id)
+        self.signature = signature
+        if scenario is not None:
+            self.settled_generation = generation
+        return _change(signature, events, reset=reset, initial=False)
 
 
 class Broadcaster:
@@ -45,7 +72,7 @@ class Broadcaster:
     def __init__(self, poll_seconds: float = POLL_SECONDS):
         self.poll_seconds = poll_seconds
         self.version = 0
-        self.signature: tuple | None = None
+        self.tracker = Tracker()
         self.history: collections.deque[tuple[int, dict[str, Any]]] = collections.deque(maxlen=HISTORY)
         self._changed: asyncio.Condition | None = None
         self._ready: asyncio.Event | None = None
@@ -68,25 +95,25 @@ class Broadcaster:
 
     async def _poll(self) -> None:
         assert self._changed is not None and self._ready is not None
+        failing = False
         while True:
             try:
                 signature = await run_in_threadpool(queries.change_signature)
-                if signature != self.signature:
-                    previous = self.signature
-                    events: list[queries.EventBrief] = []
-                    if previous is not None and previous[0] == signature[0]:
-                        events = await run_in_threadpool(queries.events_after, previous[2])
-                    change = _change(signature, previous, events, initial=False)
+                change = await run_in_threadpool(self.tracker.next, signature, queries.events_after)
+                if change is not None:
                     async with self._changed:
-                        self.signature = signature
                         self.version += 1
                         self.history.append((self.version, change))
                         self._changed.notify_all()
-                self._ready.set()
+                failing = False
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - a failed poll (a reset mid-read) is retried next tick
-                log.exception("Live poll failed; retrying.")
+                if not failing:  # once per failing streak, not every 400 ms
+                    log.exception("Live poll failed; retrying every %.1f s.", self.poll_seconds)
+                failing = True
+            finally:
+                self._ready.set()  # listeners get their first message even if the database fails
             await asyncio.sleep(self.poll_seconds)
 
     async def baseline(self) -> tuple[int, dict[str, Any]]:
@@ -95,8 +122,8 @@ class Broadcaster:
         self._ensure_started()
         assert self._ready is not None
         await self._ready.wait()
-        signature = self.signature or (None, None, None)
-        return self.version, _change(signature, None, [], initial=True)
+        signature = self.tracker.signature or (None, None, None)
+        return self.version, _change(signature, [], reset=False, initial=True)
 
     async def changes_after(self, version: int, timeout: float) -> list[tuple[int, dict[str, Any]]]:
         """The changes after `version`, waiting up to `timeout` seconds for one (empty on timeout)."""
@@ -145,4 +172,4 @@ async def stream(request: Request) -> StreamingResponse:
 def signature() -> ChangeOut:
     """The current change signature, as the stream's first message: a fallback for a client whose
     stream is reconnecting."""
-    return ChangeOut.model_validate(_change(queries.change_signature(), None, [], initial=True))
+    return ChangeOut.model_validate(_change(queries.change_signature(), [], reset=False, initial=True))
