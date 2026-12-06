@@ -1,12 +1,13 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSignature, Home, Wallet } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError, keys, type ApiResult, type Match } from "../../api/client";
-import { Badge, StatusBadge } from "../../design/Badge";
+import { Badge, StatusBadge, SyntheticBadge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { PhotoGallery } from "../../design/PhotoGallery";
 import { Refusal } from "../../design/Refusal";
 import { Timeline } from "../../design/Timeline";
+import { TrustChain } from "../../design/TrustChain";
 import { useToast } from "../../design/Toast";
 import { formatDateRange, formatMoney } from "../../format";
 import "./DealCard.css";
@@ -41,6 +42,9 @@ export function DealCard({ match: m, userId, reminderHours, timeoutHours }: Prop
   const { push } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<ApiResult | null>(null);
+  // The room's chain of trust (web 3.2): the owner and tenant steps, as on the deck's room card.
+  const room = useQuery({ queryKey: keys.listing(m.listing_id), queryFn: () => api.listing(m.listing_id) });
+  const chain = room.data ? { ...room.data.trust, steps: room.data.trust.steps.filter((s) => s.key !== "student") } : null;
 
   const run = async (name: string, call: () => Promise<ApiResult>) => {
     setBusy(name);
@@ -81,6 +85,11 @@ export function DealCard({ match: m, userId, reminderHours, timeoutHours }: Prop
           </div>
           <StatusBadge status={m.status} label={m.status_label} />
         </div>
+        <div className="deal__badges">
+          <SyntheticBadge />
+          {room.data && <Badge tone="neutral">{room.data.badge}</Badge>}
+        </div>
+        {chain && <TrustChain chain={chain} />}
         <Timeline steps={m.steps} cancelText={cancelled ? (m.cancel_text ?? "This match was cancelled.") : null} />
         {!cancelled && m.roommates.length > 0 && (
           <div className="deal__approvals">

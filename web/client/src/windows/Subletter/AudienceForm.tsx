@@ -138,7 +138,7 @@ export function AudienceForm({ onCreated }: Props) {
           <Field label="School email">
             <input type="text" inputMode="email" autoComplete="off" value={draft.email} onChange={(event) => set({ email: event.target.value })} />
           </Field>
-          <Button type="button" variant="ghost" size="sm" onClick={() => set({ email: demo.data?.audience_bad_email ?? "" })} disabled={!demo.data}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => set({ email: demo.data?.audience_bad_email ?? "" })} disabled={!demo.data}>
             Use a non-school email (shows the failed check)
           </Button>
         </div>

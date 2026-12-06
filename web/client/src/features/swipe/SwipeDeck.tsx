@@ -29,6 +29,8 @@ interface Props {
   /** The persona's Fill demo values note (Leo's "Quiet, tidy, on co-op at a biotech."). */
   noteDefault: string;
   onMatch: (news: MatchNews) => void;
+  /** The match overlay is open: the ← / → keys leave the deck behind it alone. */
+  paused?: boolean;
   /** What the deck shows when it has no card (the no-match state, F10, and the end of the deck). */
   empty: (deck: ListingDeck) => ReactNode;
 }
@@ -123,13 +125,14 @@ function failure(error: unknown): { message: string; next_step: string } {
  * refuses, the card springs back and the refusal shows. Today's top pick is kept for the day with
  * `POST /api/top-pick` (a GET never writes, S1).
  */
-export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empty }: Props) {
+export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paused = false, empty }: Props) {
   const queryClient = useQueryClient();
   const reduce = useReduceMotion();
   const deck = useQuery({ queryKey: keys.deck(userId), queryFn: () => api.deck(userId) });
   const [gone, setGone] = useState<ReadonlySet<number>>(() => new Set());
   const [held, setHeld] = useState<number | null>(null);
-  const [repinAfter, setRepinAfter] = useState<number | null>(null);
+  // The swipe the next card waits on: the deck read after it (newer, and without the swiped room).
+  const [repinAfter, setRepinAfter] = useState<{ at: number; id: number } | null>(null);
   const [stackHeight, setStackHeight] = useState<number | null>(null);
   const stack = useRef<HTMLDivElement>(null);
   const [seenMode, setSeenMode] = useState<string | null>(null);
@@ -153,11 +156,16 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
   // the stack keeps its height.
   const modeChanged = data !== undefined && seenMode !== null && data.mode_label !== seenMode;
   if (data && data.mode_label !== seenMode) setSeenMode(data.mode_label);
-  const waiting = repinAfter !== null && deck.dataUpdatedAt <= repinAfter;
+  const waiting =
+    repinAfter !== null &&
+    (deck.dataUpdatedAt <= repinAfter.at || (data?.cards ?? []).some((c) => c.listing_id === repinAfter.id));
   if (repinAfter !== null && !waiting) setRepinAfter(null);
   const kept = modeChanged ? undefined : cards.find((c) => c.listing_id === held);
   const top: ListingCard | null = waiting ? null : (kept ?? cards[0] ?? null);
-  if (!waiting && (top?.listing_id ?? null) !== held) setHeld(top?.listing_id ?? null);
+  if (!waiting && (top?.listing_id ?? null) !== held) {
+    setHeld(top?.listing_id ?? null);
+    setDetail(null); // a liked detail belongs to the card it was liked on (F11 can swap the card)
+  }
   if (!waiting && stackHeight !== null) setStackHeight(null);
   if (data && order?.at !== deck.dataUpdatedAt) {
     const ids = data.cards.map((c) => c.listing_id);
@@ -199,7 +207,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
     setLastPhoto(card.photos[start]?.src ?? null);
     setGone((g) => new Set(g).add(card.listing_id));
     setHeld(null);
-    setRepinAfter(deck.dataUpdatedAt);
+    setRepinAfter({ at: deck.dataUpdatedAt, id: card.listing_id });
     setStackHeight(stack.current?.offsetHeight ?? null);
     if (liked) holdBack(MATCH_KIND);
     const restore = (why: { message: string; next_step: string }) => {
@@ -249,12 +257,14 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
 
   // ← / → swipe too (web 5.3), unless the focus is in a field, the tabs or a dialog.
   const latest = useRef(commit);
+  const pausedRef = useRef(paused);
   useEffect(() => {
     latest.current = commit;
+    pausedRef.current = paused;
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (pausedRef.current || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [role="tablist"], [role="radiogroup"], [role="dialog"]'))
@@ -303,22 +313,22 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, empt
                 )}
               </AnimatePresence>
             </div>
+            <label className="deck__note">
+              <span>
+                Note with your like (optional){detail ? ` · liking: ${detail}` : ""}
+              </span>
+              <input
+                type="text"
+                value={note}
+                maxLength={noteMax}
+                placeholder="Say why it fits you"
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <span className="deck__counter" aria-hidden="true">
+                {note.length}/{noteMax}
+              </span>
+            </label>
             <div className="deck__actions">
-              <label className="deck__note">
-                <span>
-                  Note with your like (optional){detail ? ` · liking: ${detail}` : ""}
-                </span>
-                <input
-                  type="text"
-                  value={note}
-                  maxLength={noteMax}
-                  placeholder="Say why it fits you"
-                  onChange={(event) => setNote(event.target.value)}
-                />
-                <span className="deck__counter" aria-hidden="true">
-                  {note.length}/{noteMax}
-                </span>
-              </label>
               <SwipeButtons
                 reasons={reasons}
                 busy={busy}

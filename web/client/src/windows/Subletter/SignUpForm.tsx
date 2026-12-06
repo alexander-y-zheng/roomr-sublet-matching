@@ -5,6 +5,7 @@ import { api, ApiError, keys, type ApiResult } from "../../api/client";
 import { Button } from "../../design/Button";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
+import { useToast } from "../../design/Toast";
 import { Field } from "./fields";
 import { demoRequest, requestDefaults, RequestFields, saveRequest, type RequestDraft } from "./RequestForm";
 
@@ -23,6 +24,7 @@ interface Props {
  * Streamlit form does).
  */
 export function SignUpForm({ personaKey, label, onSignedUp }: Props) {
+  const { push } = useToast();
   const options = useQuery({ queryKey: keys.formOptions, queryFn: api.formOptions });
   const demo = useQuery({ queryKey: keys.demoValues, queryFn: api.demoValues });
   const [name, setName] = useState("");
@@ -58,9 +60,11 @@ export function SignUpForm({ personaKey, label, onSignedUp }: Props) {
         setRefusal(made);
         return;
       }
+      // The account exists now, so the school check runs either way. A refused request (say, an end
+      // date before the start) is said here; the window then asks for the request again.
       const saved = await saveRequest(userId, draft);
-      const check = saved.ok ? await api.verify(userId, null) : saved;
-      onSignedUp(userId, check);
+      if (!saved.ok) push({ title: saved.message, body: saved.next_step || undefined, tone: "brick", kind: "result" });
+      onSignedUp(userId, await api.verify(userId, null));
     } catch (error) {
       setRefusal({
         ok: false,

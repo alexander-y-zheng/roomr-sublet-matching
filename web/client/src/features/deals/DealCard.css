@@ -42,6 +42,12 @@
   font-weight: 600;
 }
 
+.deal__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .deal__label {
   margin: 0 0 0.3rem;
   font-weight: 650;

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Heart } from "lucide-react";
 import { useState } from "react";
-import { api, ApiError, keys, type ApiResult } from "../../api/client";
+import { api, ApiError, keys, type ApiResult, type ListingCard } from "../../api/client";
 import { Button } from "../../design/Button";
 import { EmptyState } from "../../design/EmptyState";
 import { Refusal } from "../../design/Refusal";
@@ -27,11 +27,12 @@ export function LikesYou({ userId, reasons, onMatch }: Props) {
   const queryClient = useQueryClient();
   const { push } = useToast();
   const likes = useQuery({ queryKey: keys.likesYou(userId), queryFn: () => api.likesYou(userId) });
-  const [reviewing, setReviewing] = useState<number | null>(null);
+  // A copy of the card picked for review: the live refresh never swaps it out under the driver.
+  const [reviewing, setReviewing] = useState<ListingCard | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ApiResult | null>(null);
   const cards = likes.data ?? [];
-  const card = cards.find((c) => c.listing_id === reviewing) ?? null;
+  const card = reviewing;
 
   const swipe = async (liked: boolean, reason: string | null) => {
     if (!card || busy) return;
@@ -96,7 +97,7 @@ export function LikesYou({ userId, reasons, onMatch }: Props) {
               <span className="likes__what">
                 <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name}
               </span>
-              <Button size="sm" onClick={() => setReviewing(c.listing_id)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
+              <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
                 Review
               </Button>
             </li>

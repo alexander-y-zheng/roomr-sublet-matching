@@ -23,6 +23,7 @@ export type ListingDeck = Schemas["ListingDeckOut"];
 export type Reason = Schemas["ReasonOut"];
 export type SubletterRequest = Schemas["RequestOut"];
 export type Match = Schemas["MatchOut"];
+export type Listing = Schemas["ListingOut"];
 export type Message = Schemas["MessageOut"];
 export type AroundBoston = Schemas["AroundBostonOut"];
 export type ExternalMatch = Schemas["ExternalMatchOut"];
@@ -111,6 +112,7 @@ export const api = {
     postJson(`/api/subletters/${userId}/external-invites`, { external_key: externalKey }),
 
   // Matches and the deal steps both student windows share.
+  listing: (id: number) => getJson<Listing>(`/api/listings/${id}`),
   matches: (userId: number) => getJson<Match[]>(`/api/users/${userId}/matches`),
   messages: (matchId: number, viewerId: number) => getJson<Message[]>(`/api/matches/${matchId}/messages?viewer_id=${viewerId}`),
   sendMessage: (matchId: number, senderId: number, text: string) =>
@@ -136,5 +138,6 @@ export const keys = {
   likesYou: (id: number) => ["likes-you", id] as const,
   aroundBoston: (id: number) => ["around-boston", id] as const,
   matches: (id: number) => ["matches", id] as const,
+  listing: (id: number) => ["listing", id] as const,
   messages: (matchId: number, viewerId: number) => ["messages", matchId, viewerId] as const,
 };

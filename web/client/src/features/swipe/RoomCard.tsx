@@ -42,35 +42,43 @@ export function MatchPct({ pct }: { pct: number }) {
 export function ReasonChips({ reasons, watchouts, cfFresh = false }: { reasons: Reason[]; watchouts: Reason[]; cfFresh?: boolean }) {
   const reduce = useReduceMotion();
   return (
-    <ul className="room__reasons" aria-label="Why it fits, and what to watch">
-      {reasons.map((r) => (
-        <li key={`r-${r.feature}-${r.text}`}>
-          {r.feature === "cf" ? (
-            <motion.span
-              className="room__cf"
-              initial={cfFresh ? { opacity: 0, y: reduce ? 0 : 6 } : false}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
-            >
-              <Chip kind="cf" size="lg">
-                {r.text}
+    <div className="room__why">
+      {reasons.length > 0 && (
+        <ul className="room__reasons" aria-label="Why it fits">
+          {reasons.map((r) => (
+            <li key={`r-${r.feature}-${r.text}`}>
+              {r.feature === "cf" ? (
+                <motion.span
+                  className="room__cf"
+                  initial={cfFresh ? { opacity: 0, y: reduce ? 0 : 6 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45 }}
+                >
+                  <Chip kind="cf" size="lg">
+                    {r.text}
+                  </Chip>
+                </motion.span>
+              ) : (
+                <Chip kind="reason" size="lg">
+                  {r.text}
+                </Chip>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {watchouts.length > 0 && (
+        <ul className="room__reasons" aria-label="Watch out">
+          {watchouts.map((w) => (
+            <li key={`w-${w.feature}-${w.text}`}>
+              <Chip kind="watchout" size="lg">
+                {w.text}
               </Chip>
-            </motion.span>
-          ) : (
-            <Chip kind="reason" size="lg">
-              {r.text}
-            </Chip>
-          )}
-        </li>
-      ))}
-      {watchouts.map((w) => (
-        <li key={`w-${w.feature}-${w.text}`}>
-          <Chip kind="watchout" size="lg">
-            {w.text}
-          </Chip>
-        </li>
-      ))}
-    </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

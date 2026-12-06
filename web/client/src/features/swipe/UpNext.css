@@ -36,7 +36,8 @@
 }
 
 .upnext__place {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  min-width: 0;
   font-weight: 650;
 }
 
@@ -47,7 +48,7 @@
 .upnext__pct {
   font-family: var(--font-display);
   font-weight: 700;
-  color: var(--terracotta);
+  color: var(--link); /* terracotta is for large text only (tokens.css) */
 }
 
 .upnext__move {

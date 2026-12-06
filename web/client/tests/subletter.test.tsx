@@ -118,9 +118,17 @@ const REASONS = [
   { value: "too_expensive", label: "Too expensive" },
 ];
 
-function renderDeck(onMatch = vi.fn(), noteDefault = "") {
+function renderDeck(onMatch = vi.fn(), noteDefault = "", paused = false) {
   return wrap(
-    <SwipeDeck userId={7} reasons={REASONS} noteMax={140} noteDefault={noteDefault} onMatch={onMatch} empty={(d) => <p>EMPTY: {d.empty_message}</p>} />,
+    <SwipeDeck
+      userId={7}
+      reasons={REASONS}
+      noteMax={140}
+      noteDefault={noteDefault}
+      onMatch={onMatch}
+      paused={paused}
+      empty={(d) => <p>EMPTY: {d.empty_message}</p>}
+    />,
   );
 }
 
@@ -337,6 +345,72 @@ describe("S5 swipe deck", () => {
     renderDeck();
     await screen.findByTestId("swipe-card");
     await waitFor(() => expect(posts).toEqual([{ kind: "subletter", owner_id: 7, target_id: 1 }]));
+  });
+
+  it("the keys leave the deck alone while the match overlay is open", async () => {
+    const posts: unknown[] = [];
+    fakeApi({
+      "/api/subletters/7/deck": deck([room(1), room(2)]),
+      "/api/subletters/7/swipes": () => {
+        posts.push(1);
+        return { ok: true, message: "ok", next_step: "", data: {} };
+      },
+    });
+    renderDeck(vi.fn(), "", true);
+    await screen.findByTestId("swipe-card");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(posts).toHaveLength(0);
+  });
+
+  it("a deck read that still holds the swiped room never pins the next card (review round 1)", async () => {
+    let current = deck([room(1), room(2), room(3)]);
+    let release: () => void = () => undefined;
+    fakeApi({
+      "/api/subletters/7/deck": () => current,
+      "/api/subletters/7/swipes": () =>
+        new Promise((done) => {
+          release = () => done({ ok: true, message: "Liked.", next_step: "", data: {} });
+        }),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MotionConfig reducedMotion="always">
+          <SwipeDeck userId={7} reasons={REASONS} noteMax={140} noteDefault="" onMatch={vi.fn()} empty={() => null} />
+        </MotionConfig>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("swipe-card");
+    await userEvent.click(screen.getByRole("button", { name: "♥ Like" }));
+    // A refresh from another window lands before the swipe is recorded: the old order, room 1 in it.
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByTestId("swipe-card")).toBeNull();
+    current = deck([room(3), room(2)]);
+    await act(async () => release());
+    await waitFor(() => expect(cardName()).toBe("Swipe card: Place 3"));
+  });
+
+  it("a liked detail is dropped when the card on top changes without a swipe (F11)", async () => {
+    let current = deck([room(1), room(2)]);
+    fakeApi({ "/api/subletters/7/deck": () => current });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MotionConfig reducedMotion="always">
+          <SwipeDeck userId={7} reasons={REASONS} noteMax={140} noteDefault="" onMatch={vi.fn()} empty={() => null} />
+        </MotionConfig>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("swipe-card");
+    await userEvent.click(screen.getByRole("button", { name: "Furnished" }));
+    expect(screen.getByText(/liking: Furnished/)).toBeInTheDocument();
+    current = deck([room(2), room(1)], { mode: "rules", mode_label: "Ranked by: rules (model unavailable)" });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(cardName()).toBe("Swipe card: Place 2"));
+    expect(screen.queryByText(/liking: Furnished/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Furnished" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("prefills a cast persona's like note (Fill demo values)", async () => {

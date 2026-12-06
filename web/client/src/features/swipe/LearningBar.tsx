@@ -18,12 +18,15 @@ export function LearningBar({ nSwipes, cfWeight, modeLabel }: Props) {
   const pct = Math.round(Math.max(0, Math.min(1, cfWeight)) * 100);
   return (
     <section className="learning" aria-label="Learning from your swipes">
-      <p className="learning__count">
-        <Sparkles aria-hidden="true" />
-        <span>
-          Learning from your swipes: <strong>{nSwipes}</strong>
-        </span>
-      </p>
+      <div className="learning__row">
+        <p className="learning__count">
+          <Sparkles aria-hidden="true" />
+          <span>
+            Learning from your swipes: <strong>{nSwipes}</strong>
+          </span>
+        </p>
+        <p className="learning__mode">{modeLabel}</p>
+      </div>
       <div
         className="learning__track"
         role="progressbar"
@@ -40,7 +43,6 @@ export function LearningBar({ nSwipes, cfWeight, modeLabel }: Props) {
         />
       </div>
       <p className="learning__weight">Weight of your swipe history: {pct}%</p>
-      <p className="learning__mode">{modeLabel}</p>
     </section>
   );
 }

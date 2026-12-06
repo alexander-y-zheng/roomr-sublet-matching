@@ -3,8 +3,8 @@ import { loadPreset } from "./helpers";
 
 // S5 (web/CLAUDE.md sections 6.2 and 11): the subletter window through real clicks. L2, L3, L4,
 // L5 (8 swipes), L5b, F1, F10 (the subletter half), the mouse-drag swipe, a match made here showing
-// the overlay, chat across windows within 2 s, the deal steps of M1 on the subletter's side, and
-// F3's "available again". Screenshots of every state go to test-results/screens/S5 for the visual
+// the overlay, a match made in the other window showing the banner (L10), chat across windows within
+// 2 s, the deal steps of M1 on the subletter's side, and F3's "available again". Screenshots of every state go to test-results/screens/S5 for the visual
 // review.
 const SHOTS = "test-results/screens/S5";
 const LIVE_BACKUP_SWIPES = "LLPLPLLP"; // cast.LIVE_BACKUP_SWIPES, the root L5 sequence
@@ -73,6 +73,14 @@ test("L2 a non-school email fails with 2 tries left; the school email passes", a
   await page.screenshot({ path: `${SHOTS}/l2-failed-check-640.png`, fullPage: true });
   await page.getByRole("button", { name: "Check my school email" }).click();
   await expect(page.getByText("School email verified")).toBeVisible();
+  // At first view in a 640 x 1000 window, the card's match % is on screen, above the sticky
+  // ✕ Pass / ♥ Like bar (readable from the back row, web 5.2).
+  const pct = card(page).getByLabel(/^\d{1,3}% match$/);
+  await expect(pct).toBeVisible();
+  const bar = await page.getByRole("button", { name: "♥ Like" }).boundingBox();
+  const pctBox = await pct.boundingBox();
+  expect(pctBox && bar && pctBox.y + pctBox.height <= bar.y).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/l2-first-view-640.png` });
   await expect(page.getByText("Synthetic", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("tab", { name: /Swipe/ })).toBeVisible();
   await page.context().close();
@@ -123,11 +131,11 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
   await createAudience(page);
   // L4: match %, 2-3 true reasons, 1-2 watch-outs, "Ranked by: hybrid model".
   await expect(card(page)).toBeVisible();
-  const pct = card(page).locator(".room__pct-num");
-  await expect(pct).toHaveText(/^\d{1,3}%$/);
+  const pct = card(page).getByLabel(/^\d{1,3}% match$/).getByText(/^\d{1,3}%$/);
+  await expect(pct).toBeVisible();
   expect(Number.parseFloat(await pct.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(64);
-  const reasons = card(page).locator(".room__reasons .chip--reason, .room__reasons .chip--cf");
-  const watchouts = card(page).locator(".room__reasons .chip--watchout");
+  const reasons = card(page).getByRole("list", { name: "Why it fits" }).getByRole("listitem");
+  const watchouts = card(page).getByRole("list", { name: "Watch out" }).getByRole("listitem");
   expect(await reasons.count()).toBeGreaterThanOrEqual(2);
   expect(await reasons.count()).toBeLessThanOrEqual(3);
   expect(await watchouts.count()).toBeGreaterThanOrEqual(1);
@@ -162,9 +170,7 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
     if (JSON.stringify(before.filter((id) => id !== swiped)) !== JSON.stringify(after)) {
       reordered += 1;
       // The Up next rows show the move (▲ / ▼), as the narrator points at "watch the order change".
-      const moved = page.getByRole("list", { name: "Up next" }).getByRole("listitem").filter({ hasText: /\d/ });
-      if ((await page.getByRole("listitem", { name: /moved (up|down)/ }).count()) > 0) arrows += 1;
-      expect(await moved.count()).toBeGreaterThan(0);
+      if ((await page.getByRole("list", { name: "Up next" }).getByRole("listitem", { name: /moved (up|down)/ }).count()) > 0) arrows += 1;
     }
     expect(shown).toBeTruthy();
     if (i === 3) await page.screenshot({ path: `${SHOTS}/l5-after-4-swipes-1280.png`, fullPage: true });
@@ -177,13 +183,14 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
   const cf = deck.cards.findIndex((c) => c.reasons.some((r) => r.feature === "cf" && r.text.startsWith("Because you liked the room in")));
   expect(cf).toBeGreaterThanOrEqual(0);
   // Swipe on until a card with it is on top (passes re-rank the deck too): the sky CF reason shows.
-  for (let i = 0; i < 12 && (await card(page).locator(".chip--cf").count()) === 0; i += 1) {
+  const cfReason = card(page).getByText(/^Because you liked the room in /);
+  for (let i = 0; i < 12 && (await cfReason.count()) === 0; i += 1) {
     await page.getByRole("button", { name: "✕ Pass" }).click();
     await page.getByRole("button", { name: "✕ Pass" }).click();
     await expect(learning(page).getByText(`Learning from your swipes: ${9 + i}`)).toBeVisible();
     await expect(card(page)).toHaveCount(1);
   }
-  await expect(card(page).locator(".chip--cf")).toContainText("Because you liked the room in");
+  await expect(cfReason).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/l5-cf-reason-1280.png`, fullPage: true });
   await page.setViewportSize({ width: 640, height: 1000 });
   await noHorizontalScroll(page);
@@ -273,7 +280,7 @@ test("S5 a mouse drag past the threshold swipes; a short drag springs back", asy
   await expect(card(page)).toHaveAccessibleName(`Swipe card: ${first.neighborhood}`);
   // Grab the card by its photo (a drag works anywhere on the card; a tap there changes the photo).
   // Centered in the window, clear of the sticky top bar and the sticky ✕ Pass / ♥ Like bar.
-  const photo = card(page).locator(".gallery");
+  const photo = card(page).getByRole("img", { name: "Illustrative photo · not this room" });
   await photo.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = await photo.boundingBox();
   if (!box) throw new Error("no card");
@@ -291,7 +298,8 @@ test("S5 a mouse drag past the threshold swipes; a short drag springs back", asy
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let dx = 20; dx <= 300; dx += 20) await page.mouse.move(x + dx, y);
-  await expect.poll(() => card(page).locator(".swipecard__stamp--like").evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
+  const stamp = card(page).getByText("LIKE", { exact: true });
+  await expect.poll(() => stamp.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
   await page.screenshot({ path: `${SHOTS}/drag-like-stamp-1280.png` });
   await page.mouse.up();
   await expect(learning(page).getByText("Learning from your swipes: 1")).toBeVisible();
@@ -353,6 +361,38 @@ test("S5 a like from Likes you makes the match: the overlay here, chat both ways
   await expect(page.getByRole("list", { name: "Messages" }).getByText(demo.chat.maya ?? "")).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - sentAt).toBeLessThanOrEqual(2_000);
   await page.screenshot({ path: `${SHOTS}/chat-640.png`, fullPage: true });
+  await page.context().close();
+});
+
+test("L10 a match made in the other window shows a banner and a toast here within 2 s", async ({ browser, request }) => {
+  await loadPreset(request, "F11_MODEL_OFF");
+  const leo = await personaId(request, "subletter");
+  const maya = await personaId(request, "sublessor");
+  const listing = (await json<{ id: number; neighborhood: string }[]>(request, `/api/sublessors/${maya}/listings`))[0];
+  if (!listing) throw new Error("no listing for Maya");
+  const page = await open(browser);
+  // Leo likes Maya's room (his top pick) by the button; nothing shows yet (R-MATCH-01).
+  await expect(card(page)).toHaveAccessibleName(`Swipe card: ${listing.neighborhood}`);
+  expect((await deckOf(request, leo)).cards[0]?.listing_id).toBe(listing.id);
+  await page.getByRole("button", { name: "♥ Like" }).click();
+  await expect(learning(page).getByText("Learning from your swipes: 1")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "It's a match!" })).toHaveCount(0);
+  // Maya likes Leo back in her window: the match is made there, so here it's a banner and a toast.
+  const liked = await post(request, `/api/listings/${listing.id}/swipes`, { sublessor_id: maya, subletter_id: leo, liked: true });
+  expect(liked.ok && liked.data.matched, liked.message).toBe(true);
+  const at = Date.now();
+  const banner = page.getByRole("status").filter({ hasText: "It's a match! Maya liked you back for the room in Mission Hill." });
+  await expect(banner).toBeVisible({ timeout: 2_000 });
+  await expect(toasts(page).getByText("It's a match! Chat is open.")).toBeVisible({ timeout: 2_000 });
+  expect(Date.now() - at).toBeLessThanOrEqual(2_000);
+  await expect(page.getByRole("dialog", { name: "It's a match!" })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/l10-banner-640.png` });
+  await banner.getByRole("button", { name: "Open chat" }).click();
+  await expect(page.getByRole("tab", { name: /Matches/, selected: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chat with Maya" })).toBeVisible();
+  const deal = page.getByRole("article", { name: /^Deal with Maya/ });
+  await expect(deal.getByText("Synthetic", { exact: true })).toHaveCount(2); // Maya and her room (R-DATA-02)
+  await expect(deal.getByRole("button", { name: /Chain of trust/ })).toBeVisible();
   await page.context().close();
 });
 
