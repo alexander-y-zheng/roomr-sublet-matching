@@ -119,6 +119,11 @@ def personas(window: WindowRole) -> PersonasOut:
     suggested = top.suggestions.get(role.value)
     default = suggested if suggested in values else next((o.value for o in options if o.group != "new"),
                                                          values[0] if values else None)
+    if top.scenario is None and role != Role.STAFF:
+        # No scenario recorded: a load is running (it records the scenario last) or none ran yet.
+        # The role windows wait for it, so offer no one: a read made mid-load would otherwise send a
+        # window to whoever exists first and act as them after the load (S10 review round 2).
+        default = None
     pick = top.contrast_pick if role in (Role.SUBLESSOR, Role.LANDLORD) else None
     return PersonasOut(role=role.value, options=[PersonaOptionOut.model_validate(o) for o in options],
                        suggested=suggested, default=default, marker=[top.generation, suggested, pick])

@@ -31,6 +31,21 @@ export function setParams(updates: Record<string, string | null>): void {
   window.dispatchEvent(new Event(URL_EVENT));
 }
 
+/**
+ * Parameters that belong to one scenario load: the open tab, the open match (`match`) and the
+ * sublessor's open room (`listing`). A load starts a new story and reuses ids (S10), so the window
+ * opens on its first tab with nothing picked, as the persona pin is dropped too (S4); a reload
+ * within a load keeps them. `as`/`asg`, `zoom`, `page` and `role` are not the load's.
+ */
+export const LOAD_SCOPED_PARAMS = ["tab", "match", "listing"] as const;
+
+/** Drop the load-scoped parameters (a scenario load just happened). */
+export function dropLoadScopedParams(): void {
+  if (LOAD_SCOPED_PARAMS.some((name) => getParam(name) !== null)) {
+    setParams(Object.fromEntries(LOAD_SCOPED_PARAMS.map((name) => [name, null])));
+  }
+}
+
 /** A link to this window with some parameters changed (for real `<a href>`s, such as the Photo
  * credits link, so a middle click still opens a new tab). */
 export function hrefWith(updates: Record<string, string | null>, hash = ""): string {

@@ -1047,3 +1047,157 @@ section 11. Each entry is written by the unattended session that built the secti
   "none signed yet" at the big-number size; rent on the ranking rows (S8).
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 21:00 · S10: Full checklist, demo script, handoff
+- Prompt (summary): unattended run of section S10 (Full checklist, demo script, handoff), start mode.
+  Follow `web/CLAUDE.md` section 10 for S10 only; decide without asking and log decisions in
+  section 14.
+- Plan:
+  - `web/client/e2e/checklist.spec.ts`: every checklist line in order (L1, L1b, L2-L5, L5b, L6-L14,
+    M1, F1-F12) as one test each, the list run twice (round 1, then round 2) against the one e2e
+    server, mirroring `demo/tests/test_checklist.py`. Four windows (admin at 1280 px, the three role
+    windows at 640 px) stay open for both rounds, as on demo day; each item loads its preset from Demo
+    Control's loader with clicks and waits until every window has drawn the new load (a top bar read
+    with the new reset generation), with no reload. The API sets up only what an earlier line covers
+    through the windows (the Streamlit checklist's rule). Round 1 saves screenshots to
+    `test-results/screens/S10`.
+  - `web/scripts/start-demo.ps1`: checks the venv, npm and `node_modules` (no installs: offline),
+    refuses a busy port with the owning process, builds the client when `dist/index.html` is missing
+    or older than any client source, resets to `LIVE` (or `-Scenario`) and starts `web/api/run.py` on
+    port 8000; `-Check` starts the server, checks `/api/health` and `/?role=admin`, and stops it, so
+    the script can be tested in the foreground.
+  - `web/DEMO_SCRIPT.md`: the runbook's tables with the React labels and port 8000, L1b, L5b and F12,
+    "say" lines for verification and aggregation, a short Q&A, and the Streamlit fallback.
+  - Root `CLAUDE.md`: section 4 (the `web/` layout), 16.1 (L1b as a line), 17 (the checklist spec),
+    21 (the React commands); "Docs that need the same change" below.
+- What was built or changed (files): `web/client/e2e/checklist.spec.ts` (new);
+  `web/client/src/session/url.ts` (`LOAD_SCOPED_PARAMS`, `dropLoadScopedParams`) and
+  `web/client/src/api/LiveProvider.tsx` (a load drops them); `web/client/tests/loadScoped.test.tsx`
+  (new); `web/scripts/start-demo.ps1` (new); `web/DEMO_SCRIPT.md` (new); root `CLAUDE.md`;
+  `web/CLAUDE.md` section 14; `web/PROGRESS.md`; this entry.
+- Rule or threshold changes: none. Checklist line L1b is now in root section 16.1 (it was only in
+  `web/CLAUDE.md` 3.3).
+- Tests run and results (layer: passed/failed counts), the final gate after the last change:
+  - Python core + Streamlit (`demo`, `pytest -q`): 623 passed, 3 xfailed (the accepted coverage
+    cells), 0 failed.
+  - API (`pytest -q ..\web\api\tests`): 248 passed, 1 skipped (the stream route, covered by
+    `test_stream.py`), 0 failed.
+  - Client static: `npm run typecheck` clean; `npm run lint` 0 warnings.
+  - Client unit (`npm test -- --run`): 216 passed in 15 files.
+  - End to end: the whole suite in one run (`npx playwright test`), 114 passed in 6.2 min, the
+    checklist spec's 59 (both rounds, one server) included. `checklist.spec.ts` alone passed 59 of 59
+    in six of its eight full runs on this branch; the other two failed on L12's tab race (under "What
+    broke") and on two wrong checks of my own in L6 and F5 (review round 2 log).
+  - `start-demo.ps1 -Check` from a fresh `powershell -NoProfile`: passed on a temporary database
+    (demo\demo.db untouched), again after touching `src/main.tsx` (rebuilt) and with
+    `-Scenario F3_LANDLORD_TIMEOUT`; with a Roomr server already running on demo\demo.db, a normal
+    start is refused with the process id. No port was left held.
+- Review rounds:
+  - Round 1: code 0 blocker / 2 major / 8 minor; visual 0 / 1 / 9. Fixed: `start-demo.ps1 -Check`
+    reset the real `demo\demo.db`, and the "port in use" advice (`-Port 8001`) would have started a
+    second server that erases the running demo (major; `-Check` runs on a temporary database and
+    uploads folder, and a second server is refused); the "Docs that need the same change" list put
+    the trust chain in Demo_Brief stage 7, which is the failure presets (major; stage 6 now, F12 added
+    to stage 7 and to "Backup presets for Q&A", and the brief's Q&A, setup and troubleshooting lines
+    listed); the previous preset's result toasts showed over the next preset for up to 5 s (visual
+    major; a load clears the stack except Demo Control's own "Loaded ...", with a unit test and an e2e
+    check after every load). Minors fixed: L7 checks A's actual landlord, L5's loop waits for the next
+    card, F10 checks the options line, screenshots wait for animations, the spec comment says four
+    contexts, a stray space, the Streamlit fallback without `activate`, npm's update check off, a
+    failed build serves the previous `dist/`, npm needed only to build. Deferred: the toast stack
+    covering content at 640 px, the sticky match banner after the deal moves on, notification toast
+    tones by event kind, texts on completed or rejected rooms ("Keep swiping!"), the compact card's
+    two-line photo label, sticky bars over the card at 640 x 1000.
+  - Round 2: code 2 blocker / 1 major / 6 minor; visual 0 / 0 / 8. The code reviewer's two full runs
+    each failed 2 of 59 (mine had passed). Fixed: F5's banner locator also matched Leo's notification
+    toast (blocker; scoped to the Matches tab); `load()` didn't wait for each window to act as its new
+    persona, and a personas read made mid-load fell back to the first existing person, so in round 2
+    L10 the sublessor window liked Quinn as Ava, an opener (blocker, and the major behind it:
+    `/api/personas` offers the role windows no default while no scenario is recorded, with an API test
+    that fails without it, and `load()` waits for every window's suggested persona). Minors fixed:
+    start-demo finds running Roomr and Streamlit servers by command line (any port, even busy) and
+    restores `ROOMR_UPLOADS_DIR`; screenshots scroll to the top first; the board notes the known
+    mid-load read limit. Two of my own new checks were wrong and were corrected after a failed run:
+    L6's columns are each ranking's own top 5 (not one set), and F5's banner sits in the chat, outside
+    the deal card. Deferred: an old "Loaded ..." surviving a load started elsewhere; the matching
+    `next(...)` mid-load (logged as a known limit); visual minors as in round 1 plus the duplicate
+    agreement address across presets (core) and the F6 singular/plural line.
+  - Round 3: code 0 / 0 / 9; visual 0 / 0 / 6. Clean round. Fixed anyway: the admin's "Loaded ..."
+    checked right after the POST, L3 checks the name list, F12's capture after Approve (the units list
+    had not refetched), "**Review** (Leo)" in the script, `npx playwright install chromium` in root
+    section 21, `-LiteralPath` in the staleness scan, a Roomr server started with
+    `--db demo\demo.db` counts as running. Deferred: an "Acting as" placeholder while no scenario is
+    recorded, CSS locators kept from S6/S8 (`:not([inert])`, `.recharts-line`), the same photo on
+    neighbouring Around Boston cards, L13's own dashboard capture shows only its item.
+  - Rejected: none.
+- What broke and how it was fixed: round 1 of the new checklist failed 3 of 29 items for one cause: a
+  window kept the previous preset's `tab` (and `match`, `listing`) in its URL after a scenario load,
+  so Taylor's window opened F10 on Matches (no "No rooms match yet"), Quinn's opened L14 on another
+  tab, and F8's step waited for a tab that a room on hold doesn't have (the spec's own mistake). A
+  load now drops those parameters once per load (a reload inside a load keeps them), which also
+  settles S6's deferred finding that `listing` and `match` weren't tied to the reset generation. The
+  new unit test failed at first only inside `refresh.test.tsx`: S9's never-settled `act()` scope there
+  stalls the next test's effects, so it lives in its own file. Later: a checklist run failed L12 once
+  (the sublessor's room goes on hold and its window drops its tabs, so the spec now waits for "On
+  hold"), and the round 2 reviewer's runs failed F5 and L10 (both fixed in round 2). After round 2,
+  the whole e2e suite in one run failed S7's own F12 three times in a row, while S7 alone passed 21 of
+  21: Hana's room arrived as the card on top (the full run's timing), and S7's locator for that case
+  looked for an `article` named "Swipe card: ...", but the swipe card is a labeled `div`, so only the
+  Up next case could ever pass. Fixed in S7's spec and in the checklist (`getByLabel`), recorded in the
+  decisions log; then the full suite passed. Two single timing failures in runs of the S0-S9 specs (S9's
+  quiet-window wait, S8 L13's 2 s dashboard check) passed on rerun, as S9 recorded before.
+- Open questions for the team: none blocking. The scripted rehearsal (M1) and the failure presets work
+  from either client; the Streamlit backup has no F12 upload, Around Boston tab or photos.
+- Steering (team writes this):
+- Verification (team writes this):
+
+#### Docs that need the same change (the team edits these; S10 does not touch the PDFs or the .docx)
+- `docs/Demo_Brief.pdf` (stage numbers as in its "Flow at a glance"):
+  - The setup boxes and "30 minutes before": the windows are on port 8000
+    (`localhost:8000/?role=...`), started with `web\scripts\start-demo.ps1`; the Streamlit app on
+    8501 is the fallback. "If something goes wrong": "Acting as" and the A/B buttons are in the top
+    bar, not a sidebar; "The app crashes": restart with `start-demo.ps1 -Scenario LIVE_BACKUP`.
+  - Stage 1 (landlord opener): add a row after 1c for L1b, about 10 s: open Northline's verification
+    panel ("How this account was verified"). Say: "The landlord itself is verified: deed on file,
+    matched to city property records" (R-TRUST-04). Add to 1b's line that approving a listing also
+    confirms the sublessor is the current tenant (R-TRUST-05).
+  - Stage 3 (swiping): add a row after 3c for L5b, about 15 s: the **Around Boston** tab. Say: "Most
+    sublets today are scattered over Craigslist, six university portals, Facebook, Instagram and
+    Reddit. We pull them into one place, merge duplicates and run the same scam check, but they're
+    unverified, so you can't match with them. We invite them in."
+  - Stage 6 (the landlord approves the person), optional: point at the chain of trust on the queue
+    item (owner verified, tenant confirmed by owner, student verified).
+  - Stage 7 (failure presets): add 7c, `F12_LANDLORD_OWNERSHIP`: Beacon Row's old deed fails (the
+    city record lists another owner), the owner's management agreement passes, the badge turns green
+    and the blocked listing goes to the queue; **Approve** puts it live. Say: "How do we know the
+    landlord owns the apartment? A deed, or the owner's management agreement, matched to city
+    property records. A mismatch says exactly why." Also add F12 to "Backup presets for Q&A".
+  - "Backup presets for Q&A", F8 row: now "a held room can't be proposed on; the landlord can't
+    approve a subletter who already has an approved sublet" (root step 6 decision 1).
+  - Stage 8 and the learning-curve line: already listed in root section 22 (the hybrid stays within
+    noise of the content model; never "pulls ahead").
+  - Q&A, "How would you verify landlords for real?": replace "In the demo it's a verified flag" with
+    the two-part check (a deed, or a management agreement signed by the record owner, matched by
+    owner name and parcel to city assessing and registry records; simulated offline against a
+    fictional table) plus the tenant check (the landlord's listing approval confirms the current
+    tenant; a sublet can't run past the lease).
+  - Q&A, add the competition question ("The market is crowded; why would anyone list here?"): supply
+    is fragmented over Craigslist, university portals, Facebook, Instagram, Reddit and student
+    sites; Roomr aggregates its snapshot (983 posts: Craigslist, six portals, the Internet Archive),
+    merges cross-posts, flags scam prices, keeps them unverified and invites the posters; Meta
+    sources only through partnerships and users pasting a link to their own post, Reddit through its
+    official API. Verified two-sided matching stays the product.
+  - Room photos are illustrative and labeled "Illustrative photo · not this room" (R-IMG-01), in case
+    someone asks whether they are the real rooms.
+- `docs/Business_Model_Team_Brief.pdf`: aggregation as a cold-start lever (supply from scattered
+  sources shown as unverified listings, with an invite to join and verify); verified two-sided
+  matching stays the product and the landlord side stays the moat; the ownership check strengthens
+  the trust story.
+- Spec sheet (`VGP_Spec_Sheet_Template_v2.docx`):
+  - B5: add R-TRUST-04 (ownership verification), R-TRUST-05 (current tenant, lease end) and R-AGG-01
+    (Around Boston, display-only and unverified); R-IMG-01 optional (illustrative photos).
+  - B8: the React client is the demo (four windows on port 8000, the Streamlit app as the backup); the
+    checklist adds L1b, L5b and F12; the property records are a fictional stand-in; the market
+    snapshot is frozen (nothing is scraped at runtime).
+  - Part C: the checklist test cites `web/client/e2e/checklist.spec.ts` (every line, twice) next to
+    `demo/tests/test_checklist.py`; F12 and the RT_OWN / RT_TEN / RT_AGG tests (root section 17).

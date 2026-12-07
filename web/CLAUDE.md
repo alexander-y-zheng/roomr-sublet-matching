@@ -1616,3 +1616,53 @@ reads this after the run.
   (review round 3). The subletter's Likes you rows carry the room's own badge ("Synthetic · real room
   facts" on a scraped room), which covers its fictional sublessor; tabs in a narrow, scrolling tab row
   draw their focus ring just inside the tab, so the row doesn't clip it.
+- 2026-12-06 · S10 · The checklist spec keeps four windows open for both rounds (admin 1280 px, the
+  role windows 640 px) and loads each item's preset from Demo Control with clicks, then waits for each
+  window's top bar read with the new reset generation (a scenario name alone can't tell two LIVE loads
+  apart); the windows follow without a reload, as on stage. The API sets up only what an earlier line
+  covers through the windows, as `demo/tests/test_checklist.py` does. Round 1 saves screenshots.
+- 2026-12-06 · S10 · A scenario load drops the window's `tab`, `match` and `listing` URL parameters once
+  per load (`LOAD_SCOPED_PARAMS`; a reload inside a load keeps them): the checklist found Taylor's
+  window opening F10 on the last preset's Matches tab, which hid "No rooms match yet". This also
+  settles S6's deferred `listing` / `match` parameters across loads (ids are reused). The persona pin
+  was already dropped on a load (S4); `zoom` and `page` stay.
+- 2026-12-06 · S10 · L1b is now a line of root section 16.1, and root section 17 lists the React
+  checklist spec next to `test_checklist`.
+- 2026-12-06 · S10 · `start-demo.ps1` never installs anything (offline on demo day): a missing venv,
+  npm or `node_modules` stops it with the command to run. It refuses a busy port and names the process.
+  `-Check` (start, check `/api/health` and `/?role=admin`, stop) exists so the script can be tested in
+  a foreground session; `-NoReset` restarts after a crash without erasing the database. The client is
+  rebuilt when `dist/index.html` is older than any file in `src/`, `public/` or the build configs.
+- 2026-12-06 · S10 · No section is SKIPPED: the only Tier 2 section (S9) was DONE before S10 started.
+- 2026-12-06 · S10 · A scenario load clears every window's toast stack (review round 1): the previous
+  preset's results ("Thanks for telling us.", "Priya declined.", a clock jump) showed over the new
+  preset for up to 5 s. This replaces S4's round 3 choice to let result toasts run their 5 s; only
+  Demo Control's own "Loaded ..." stays (`keepOnLoad`), and a new one replaces the last (`group`).
+- 2026-12-06 · S10 · `start-demo.ps1` refuses to start while another Roomr server answers on 8000 or
+  the chosen port, or the Streamlit backup answers on 8501, since all of them use `demo\demo.db` and a
+  second start would reset it under the running demo (review round 1). `-Check` runs on its own
+  temporary database and uploads folder. A failed build serves the previous `dist/` with a warning
+  (the type check runs first, so a failed build leaves it intact); npm and `node_modules` are needed
+  only when a build is.
+- 2026-12-06 · S10 · Known limit, not changed (outside S10, core code): a read that lands while a
+  scenario load erases the tables can fail with a 500 (`queries.matches_for` found a match whose user
+  was already gone; SQLite reads aren't one transaction). The client refetches on the load's next
+  live message, so it heals within about half a second (a panel may flash its error state). Noted on the board.
+- 2026-12-06 · S10 · `/api/personas/{window}` offers the role windows no default while no scenario is
+  recorded (review round 2): a personas read made mid-load fell back to the first existing person, and
+  that answer could outlive the load, so a window acted as an opener's sublessor for about 1.5 s (the
+  checklist caught a like sent as Ava instead of A, and a top-pick write for Ava's deck). Role windows
+  already wait for the scenario through the top bar; now their persona waits too. Demo Control keeps
+  its staff persona, so a load can always be started. The checklist's `load()` also waits until each
+  role window acts as the server's suggestion before an item clicks anything.
+- 2026-12-06 · S10 · `start-demo.ps1` finds a running Roomr server (`web\api\run.py` without `--db`) or
+  Streamlit backup by its process command line, on any port and even while busy, instead of probing
+  ports (review round 2); `-Check` restores `ROOMR_UPLOADS_DIR` when it ends.
+- 2026-12-06 · S10 · Known limit, same class as the mid-load 500 above: matching's household rank
+  (`next(...)` with no default) can raise during a read that races a load's erase ("coroutine raised
+  StopIteration" in the server log); it heals on the next refetch. Not changed (core, outside S10).
+- 2026-12-06 · S10 · Fixed an existing test (section 7: a test that is truly wrong): S7's F12 test found
+  Hana's room as the card on top with `getByRole("article", { name: "Swipe card: ..." })`, but the swipe
+  card is a `div` with that `aria-label` (the article inside is "Room in ..."), so the test could pass
+  only when the room arrived in Up next. In a full e2e run it arrives on top and the test failed 3 of 3;
+  it now uses `getByLabel`. Nothing is weakened: both arrival cases are checked as before.

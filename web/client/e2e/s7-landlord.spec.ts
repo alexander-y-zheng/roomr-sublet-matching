@@ -354,7 +354,7 @@ test("F12 Beacon Row: the sample deed fails with the mismatch; the management ag
     .getByRole("listitem")
     .first()
     .and(subletter.getByRole("listitem", { name: new RegExp(`^${room.neighborhood}, \\$${room.rent.toLocaleString("en-US")} a month`) }))
-    .or(subletter.getByTestId("swipe-card").and(subletter.getByRole("article", { name: `Swipe card: ${room.neighborhood}` })));
+    .or(subletter.getByTestId("swipe-card").and(subletter.getByLabel(`Swipe card: ${room.neighborhood}`, { exact: true })));
   await expect(arrived).toHaveCount(0);
   await item.getByRole("button", { name: "Approve" }).click();
   const at = Date.now();
