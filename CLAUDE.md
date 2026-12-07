@@ -139,6 +139,18 @@ roomr-sublet-matching/
       test_checklist.py         one AppTest item per section 16 line (L1-L14, M1, F1-F11),
                                 run as two passes over one database (step 9)
       windows.py                AppTest helpers shared by the two: Window, the write guard
+  web/                          the React demo client and its API (React refactor; web/CLAUDE.md)
+    CLAUDE.md  PROGRESS.md  TRACE.md   build spec, section board, trace for the React work
+    DEMO_SCRIPT.md              the drivers' page for the React demo (the React demo/RUNBOOK.md)
+    scripts/
+      start-demo.ps1            one command: build the client if stale, reset to LIVE, serve on :8000
+      run-refactor.ps1          the unattended section loop (team only)
+      fetch_photos.py           build-time photo fetcher (R-IMG-01); never run by the app
+    api/                        FastAPI over demo/core: run.py, server.py, routes/, schemas.py,
+                                live.py (SSE), photos.py, uploads.py, static/photos/, tests/
+    client/                     Vite + React + TypeScript: src/ (windows/, features/, design/),
+                                tests/ (vitest), e2e/ (Playwright; checklist.spec.ts runs section 16
+                                twice through four windows)
 ```
 
 ## 5. Stack
@@ -987,6 +999,7 @@ The build is done when every item below works, run through the four windows with
 
 ### 16.1 Live run (`LIVE`), the headline demo
 - [ ] L1. Landlord: four pending listings appear; approve three, reject the fourth with "Lease doesn't allow subletting"; the approved ones go live, the rejected one never appears in any deck.
+- [ ] L1b. Landlord (React window): open Northline's verification panel (**How this account was verified**): "Ownership verified · deed + city record (simulated)", the deed's file name, the parcel and the record owner (R-TRUST-04).
 - [ ] L2. Subletter: **New audience profile**. A non-school email fails with "2 tries left"; the school email passes.
 - [ ] L3. Subletter: the form only offers allowed values (name list, period dropdown, budget slider, work-area list, fixed answers); submitting creates the profile with `is_audience=True`.
 - [ ] L4. Subletter: the deck shows cards with match %, 2–3 true reasons, 1–2 watch-outs, and "Ranked by: hybrid model".
@@ -1074,6 +1087,7 @@ Test names carry the Part C IDs so the spec sheet can point to them.
 | `test_scenarios_load` | every preset in section 15.4 (F12 included) loads twice with identical tables, the second load in under 2 s, with its scenario setting, suggested personas, and one check that follows its section 16 line |
 | `test_M1_main_end_to_end` | `MAIN` through services to `completed`, with the dashboard's events present |
 | `test_checklist` | every section 16 line (L1-L14, M1, F1-F11) through the windows in AppTest, two passes in one session over one database, each item loading its preset (step 9 checkpoint) |
+| `web/client/e2e/checklist.spec.ts` | the React checklist: every section 16 line in order (L1, L1b, L2-L5, L5b, L6-L14, M1, F1-F12) through four browser windows that stay open, each item loading its preset from Demo Control, run twice in a row against one server (React S10) |
 
 ## 18. Build order and checkpoints
 
@@ -1148,6 +1162,25 @@ Demo windows (tile the first three side by side, keep admin in a tab):
 - http://localhost:8501/?role=subletter
 - http://localhost:8501/?role=landlord
 - http://localhost:8501/?role=admin
+
+**The React demo (the main demo since December 2026; `web/CLAUDE.md`, `web/DEMO_SCRIPT.md`),** from
+`roomr-sublet-matching`:
+
+```
+demo\.venv\Scripts\python -m pip install -r web\api\requirements.txt   # once, into the same venv
+cd web\client; npm ci; cd ..\..                                       # once (needs the network)
+
+powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1   # build if stale, reset to LIVE, serve
+powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1 -Check   # start, check, stop
+
+cd demo; .venv\Scripts\python -m pytest -q ..\web\api\tests        # API tests
+cd web\client; npm run typecheck; npm run lint; npm test -- --run    # client static + unit tests
+cd web\client; npx playwright test                                    # end to end (its own port and database)
+cd web\client; npx playwright test e2e/checklist.spec.ts              # the whole checklist, twice
+```
+
+React windows: http://localhost:8000/?role=sublessor, `?role=subletter`, `?role=landlord`,
+`?role=admin`. The Streamlit commands above stay the demo-day backup.
 
 ## 22. Open items and assumptions (confirm with the team)
 
