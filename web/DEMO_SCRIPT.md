@@ -78,7 +78,7 @@ Quinn, 8 swipes and the pair already picked. Continue from L8.
 
 | Preset | Clicks | Say |
 |---|---|---|
-| `MAIN` (M1) | Sublessor: **Fill demo values** → **Sign up** (Maya), **Fill demo values** → **Submit listing**. Landlord: **Approve**. Subletter: **Fill demo values** → **Sign up** (Leo); **♥ Like** his top pick. Sublessor: **Likes you** → **Review Leo** → **♥ Like** → **Open chat**. Then chat, **Propose sublet**, **Approve** Priya and Sam, landlord **Approve**, both **Sign**, Leo **Pay first month + deposit (simulated)**. Admin **Jump to move-in** → Leo **Confirm move-in**. Admin **Jump to move-out** → Maya **Room checked**. Both answer **Yes**. | |
+| `MAIN` (M1) | Sublessor: **Fill demo values** → **Sign up** (Maya), **Fill demo values** → **Submit listing**. Landlord: **Approve**. Subletter: **Fill demo values** → **Sign up** (Leo); **♥ Like** his top pick. Sublessor: **Likes you** → **Review** (Leo) → **♥ Like** → **Open chat**. Then chat, **Propose sublet**, **Approve** Priya and Sam, landlord **Approve**, both **Sign**, Leo **Pay first month + deposit (simulated)**. Admin **Jump to move-in** → Leo **Confirm move-in**. Admin **Jump to move-out** → Maya **Room checked**. Both answer **Yes**. | |
 | `F1_STUDENT_FAIL` | Alex: **Fill demo values** → **Sign up** ("2 tries left") → **Check my school email** twice (the box keeps his example.com address) → locked | "Three tries, then the account locks." |
 | `F2_LANDLORD_REJECTS_LISTING` | Landlord: pick a reason → **Reject**. Maya sees the reason. | |
 | `F3_LANDLORD_TIMEOUT` | Admin **+72 hours**: a reminder at 48 h, then expiry. Maya is told; Leo sees "This room is available again" under **Matches**. | |
@@ -87,7 +87,7 @@ Quinn, 8 swipes and the pair already picked. Continue from L8.
 | `F6_UNVERIFIED_LANDLORD` | Chris sees "Can't go live: landlord account not verified". Landlord (Quick Keys) shows why: its deed names another owner than the city record. | "No verified owner, no live listing." |
 | `F7_ROOMMATE_REJECTS` | Maya: **Matches** → **Reject** for Priya. Leo is back in his deck. | |
 | `F8_DOUBLE_BOOKING` | Maya: **Jordan · Mission Hill** → **Propose sublet** → "This room is on hold". Landlord: **Approve** Leo for Noor's room → "already has an active sublet". | |
-| `F9_ONE_SIDED` | Maya: **Likes you** → **Review Jordan** → **✕ Pass** (twice: the reason is optional). Jordan's window shows nothing. | "A one-sided like never shows a rejection." |
+| `F9_ONE_SIDED` | Maya: **Likes you** → **Review** (Jordan) → **✕ Pass** (twice: the reason is optional). Jordan's window shows nothing. | "A one-sided like never shows a rejection." |
 | `F10_NO_MATCHES` | Taylor: "No rooms match yet" → **Join waitlist**. Admin **Add listing** → Taylor gets the alert. | |
 | `F11_MODEL_OFF` | Admin → Switches → **rules (model unavailable)**. Leo's deck re-ranks under that label. | "That's the fallback: hybrid, then content, then rules." |
 | `F12_LANDLORD_OWNERSHIP` | Landlord (Beacon Row): **Fill demo values** → **Submit for verification** (the old deed fails: the city record lists another owner). **Fill demo values** again → **Submit for verification** (the owner's management agreement passes; the badge turns green and Hana's listing moves to the queue). **Approve**: it's live, in Leo's deck. | "How do we know the landlord owns the apartment? A deed or the owner's management agreement, matched to city property records. A mismatch says exactly why." |

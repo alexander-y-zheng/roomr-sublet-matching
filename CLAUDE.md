@@ -1168,7 +1168,7 @@ Demo windows (tile the first three side by side, keep admin in a tab):
 
 ```
 demo\.venv\Scripts\python -m pip install -r web\api\requirements.txt   # once, into the same venv
-cd web\client; npm ci; cd ..\..                                       # once (needs the network)
+cd web\client; npm ci; npx playwright install chromium; cd ..\..      # once (needs the network)
 
 powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1   # build if stale, reset to LIVE, serve
 powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1 -Check   # start, check, stop

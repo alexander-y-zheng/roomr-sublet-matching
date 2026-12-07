@@ -1090,7 +1090,43 @@ section 11. Each entry is written by the unattended session that built the secti
     after touching `src/main.tsx`: rebuilt, `F3_LANDLORD_TIMEOUT` on port 8124); the port was free
     after each.
 - Review rounds:
-REVIEW_ROUNDS_PLACEHOLDER
+  - Round 1: code 0 blocker / 2 major / 8 minor; visual 0 / 1 / 9. Fixed: `start-demo.ps1 -Check`
+    reset the real `demo\demo.db`, and the "port in use" advice (`-Port 8001`) would have started a
+    second server that erases the running demo (major; `-Check` runs on a temporary database and
+    uploads folder, and a second server is refused); the "Docs that need the same change" list put
+    the trust chain in Demo_Brief stage 7, which is the failure presets (major; stage 6 now, F12 added
+    to stage 7 and to "Backup presets for Q&A", and the brief's Q&A, setup and troubleshooting lines
+    listed); the previous preset's result toasts showed over the next preset for up to 5 s (visual
+    major; a load clears the stack except Demo Control's own "Loaded ...", with a unit test and an e2e
+    check after every load). Minors fixed: L7 checks A's actual landlord, L5's loop waits for the next
+    card, F10 checks the options line, screenshots wait for animations, the spec comment says four
+    contexts, a stray space, the Streamlit fallback without `activate`, npm's update check off, a
+    failed build serves the previous `dist/`, npm needed only to build. Deferred: the toast stack
+    covering content at 640 px, the sticky match banner after the deal moves on, notification toast
+    tones by event kind, texts on completed or rejected rooms ("Keep swiping!"), the compact card's
+    two-line photo label, sticky bars over the card at 640 x 1000.
+  - Round 2: code 2 blocker / 1 major / 6 minor; visual 0 / 0 / 8. The code reviewer's two full runs
+    each failed 2 of 59 (mine had passed). Fixed: F5's banner locator also matched Leo's notification
+    toast (blocker; scoped to the Matches tab); `load()` didn't wait for each window to act as its new
+    persona, and a personas read made mid-load fell back to the first existing person, so in round 2
+    L10 the sublessor window liked Quinn as Ava, an opener (blocker, and the major behind it:
+    `/api/personas` offers the role windows no default while no scenario is recorded, with an API test
+    that fails without it, and `load()` waits for every window's suggested persona). Minors fixed:
+    start-demo finds running Roomr and Streamlit servers by command line (any port, even busy) and
+    restores `ROOMR_UPLOADS_DIR`; screenshots scroll to the top first; the board notes the known
+    mid-load read limit. Two of my own new checks were wrong and were corrected after a failed run:
+    L6's columns are each ranking's own top 5 (not one set), and F5's banner sits in the chat, outside
+    the deal card. Deferred: an old "Loaded ..." surviving a load started elsewhere; the matching
+    `next(...)` mid-load (logged as a known limit); visual minors as in round 1 plus the duplicate
+    agreement address across presets (core) and the F6 singular/plural line.
+  - Round 3: code 0 / 0 / 9; visual 0 / 0 / 6. Clean round. Fixed anyway: the admin's "Loaded ..."
+    checked right after the POST, L3 checks the name list, F12's capture after Approve (the units list
+    had not refetched), "**Review** (Leo)" in the script, `npx playwright install chromium` in root
+    section 21, `-LiteralPath` in the staleness scan, a Roomr server started with
+    `--db demo\demo.db` counts as running. Deferred: an "Acting as" placeholder while no scenario is
+    recorded, CSS locators kept from S6/S8 (`:not([inert])`, `.recharts-line`), the same photo on
+    neighbouring Around Boston cards, L13's own dashboard capture shows only its item.
+  - Rejected: none.
 - What broke and how it was fixed: round 1 of the new checklist failed 3 of 29 items for one cause: a
   window kept the previous preset's `tab` (and `match`, `listing`) in its URL after a scenario load,
   so Taylor's window opened F10 on Matches (no "No rooms match yet"), Quinn's opened L14 on another

@@ -66,7 +66,7 @@ if (-not (Test-Path $Python)) {
 # and even while busy; a server started with its own --db (the e2e server, -Check) doesn't count.
 if (-not $Check) {
     $running = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -and $_.CommandLine -notmatch '--db' }
+        Where-Object { $_.CommandLine -and ($_.CommandLine -notmatch '--db' -or $_.CommandLine -match 'demo[\\/]demo\.db') }
     $roomr = $running | Where-Object { $_.CommandLine -match 'web[\\/]api[\\/]run\.py' } | Select-Object -First 1
     if ($roomr) {
         Stop-WithError "Roomr is already running on demo\demo.db (process $($roomr.ProcessId))." "Use the windows that are open, or stop it first (Ctrl+C in its shell, or Stop-Process -Id $($roomr.ProcessId))."
@@ -82,9 +82,9 @@ if ($busy) {
 }
 
 # 3. Build the client when dist\ is missing or older than any of its sources.
-$sources = @("src", "public") | ForEach-Object { Get-ChildItem -Path (Join-Path $ClientDir $_) -Recurse -File -ErrorAction SilentlyContinue }
+$sources = @("src", "public") | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $ClientDir $_) -Recurse -File -ErrorAction SilentlyContinue }
 $sources += @("index.html", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json") |
-    ForEach-Object { Get-Item -Path (Join-Path $ClientDir $_) -ErrorAction SilentlyContinue }
+    ForEach-Object { Get-Item -LiteralPath (Join-Path $ClientDir $_) -ErrorAction SilentlyContinue }
 $newest = ($sources | Measure-Object -Property LastWriteTime -Maximum).Maximum
 $stale = $Rebuild -or -not (Test-Path $DistIndex) -or ((Get-Item $DistIndex).LastWriteTime -lt $newest)
 if ($stale) {

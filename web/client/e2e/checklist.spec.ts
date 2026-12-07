@@ -122,6 +122,8 @@ async function load(w: Windows, request: APIRequestContext, name: string) {
   await admin.getByRole("button", { name: "Yes, erase and load" }).click();
   const result = (await (await answered).json()) as Result;
   expect(result.ok, result.message).toBe(true);
+  // Demo Control shows this load's "Loaded ..." (5 s), replacing the last one; checked right away.
+  await expect(toasts(admin).getByText(/^Loaded /)).toHaveText([new RegExp(`^Loaded ${name} `)]);
   await Promise.all(followed);
   for (const role of ROLES) {
     const page = w[role];
@@ -129,9 +131,8 @@ async function load(w: Windows, request: APIRequestContext, name: string) {
     await expect.poll(() => [...new URL(page.url()).searchParams.keys()].filter((k) => ["tab", "match", "listing"].includes(k))).toEqual([]);
     await expect(status(page).getByText(name, { exact: true })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);
-    // The previous preset's toasts are gone (S10 review round 1); Demo Control keeps only this load's.
-    if (role === "admin") await expect(toasts(page).getByText(/^Loaded /)).toHaveText([new RegExp(`^Loaded ${name} `)]);
-    else await expect(toasts(page)).toHaveText("");
+    // The previous preset's toasts are gone from the role windows (S10 review round 1).
+    if (role !== "admin") await expect(toasts(page)).toHaveText("");
   }
   // Each role window acts as the preset's suggested persona before the item clicks anything (a
   // scenario name alone can't tell two loads of one preset apart).
@@ -265,6 +266,7 @@ const L3: Item = {
       "/api/form-options",
     );
     await expect(page.getByRole("group", { name: "First name" }).getByRole("radio")).toHaveCount(options.audience_names.length);
+    for (const name of options.audience_names) await expect(page.getByRole("radio", { name, exact: true })).toBeAttached();
     await expect(page.getByRole("group", { name: "Co-op period" }).getByRole("radio")).toHaveCount(3);
     const slider = page.getByRole("slider", { name: "Max monthly budget" });
     await expect(slider).toHaveAttribute("min", String(options.budget.min));
@@ -928,9 +930,9 @@ const F12: Item = {
     await expect(panel.getByText("Ownership verified · management agreement + city record (simulated)")).toBeVisible();
     const item = listingItem(page, "Jamaica Plain");
     await expect(item).toBeVisible();
-    await shot(page, round, "f12-verified-640");
     await item.getByRole("button", { name: "Approve" }).click();
     await expect(unitRow(page, "Jamaica Plain").getByText("Live", { exact: true })).toBeVisible();
+    await shot(page, round, "f12-approved-640");
     await expect(statusCard(w.sublessor).getByText("Live", { exact: true })).toBeVisible({ timeout: 2_000 });
     await expect
       .poll(async () => (await json<{ cards: DeckCard[] }>(request, `/api/subletters/${leo}/deck`)).cards.some((c) => c.listing_id === room.id))
