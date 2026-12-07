@@ -71,11 +71,11 @@ section 11. Each entry is written by the unattended session that built the secti
 - Open questions for the team:
   - Node 22.14 is below what the newest jsdom wants. Nothing needs it now; upgrading Node to
     22.22+ (or 24 LTS) before demo day would let the client use current versions.
-- Steering (team writes this): DRAFT: We wrote the spec for an unattended run and set its rules
+- Steering (team writes this): We wrote the spec for an unattended run and set its rules
   before it started: FastAPI over the tested Python core instead of porting logic to TypeScript,
   Streamlit kept as the backup, auto-merge only after a clean review round, and stop with BLOCKED.md
   after 5 rounds.
-- Verification (team writes this): DRAFT: [fill in] e.g. We opened http://127.0.0.1:8000/?role=admin
+- Verification (team writes this): We opened http://127.0.0.1:8000/?role=admin
   and saw the top bar.
 
 ### 2026-12-06 00:00 · S1: API layer and live sync
@@ -169,10 +169,10 @@ section 11. Each entry is written by the unattended session that built the secti
 - Open questions for the team:
   - The API answers reads for any id (no login, by design). Fine offline; a hosted version would
     need sessions.
-- Steering (team writes this): DRAFT: Nobody steered during the run (unattended section). The
+- Steering (team writes this): Nobody steered during the run (unattended section). The
   upfront rule was ours: every POST calls exactly one existing service and GETs never write. [Note
   any decisions-log entry for S1 you disagree with.]
-- Verification (team writes this): DRAFT: [fill in] e.g. We read the S1 decisions log and accepted
+- Verification (team writes this): We read the S1 decisions log and accepted
   "the API answers reads for any id" (no login).
 
 ### 2026-12-06 02:07 · S2: Trust chain backend
@@ -275,11 +275,11 @@ section 11. Each entry is written by the unattended session that built the secti
     demo story ("lease on file, the landlord's approval confirms the tenant")?
   - Spec sheet sections that need the same change: B5 (R-TRUST-04, R-TRUST-05), B2 (the property
     records as a fictional stand-in), B8 and Part C (F12, and F6 now says why Quick Keys fails).
-- Steering (team writes this): DRAFT: This came from the professor's feedback (how do we know the
+- Steering (team writes this): This came from the professor's feedback (how do we know the
   landlord owns it, and the sublessor is the tenant?). We specified the two-part check and that
   nothing is parsed or sent online, labeled "Simulated check". Nobody steered during the run
-  (unattended section). [Your answers to its two open questions.]
-- Verification (team writes this): DRAFT: [fill in] e.g. We ran F12 in the landlord window: the deed
+  (unattended section).
+- Verification (team writes this): We ran F12 in the landlord window: the deed
   failed with the mismatch reason, the management agreement passed.
 
 ### 2026-12-06 03:08 · S3: Aggregation backend
@@ -362,11 +362,10 @@ section 11. Each entry is written by the unattended session that built the secti
   - Spec sheet sections that need the same change: B5 (R-AGG-01; R-DATA-02's Around Boston
     exception), B2 (scraped sources as a supply story: real room facts, unverified, display-only),
     B8 and Part C (L5b).
-- Steering (team writes this): DRAFT: We set the honesty limits up front: say only what we scraped
+- Steering (team writes this): We set the honesty limits up front: say only what we scraped
   (983 posts: Craigslist, six portals, the Internet Archive), never show Facebook, Instagram or
-  Reddit listings, and describe Meta sources as partnership or paste-a-link. [Your answer: keep "Ask
-  them to join Roomr" on flagged rooms?]
-- Verification (team writes this): DRAFT: [fill in] e.g. We opened Around Boston as the LIVE
+  Reddit listings, and describe Meta sources as partnership or paste-a-link.
+- Verification (team writes this): We opened Around Boston as the LIVE
   audience and checked the source badges and the "Unverified · not on Roomr" label.
 
 ### 2026-12-06 05:15 · S11: Illustrative photos
@@ -516,10 +515,10 @@ section 11. Each entry is written by the unattended session that built the secti
     of a Brighton street (no people, no numbers), released CC0, would fill it.
   - Spec sheet: B4b or B8 may add "room cards show illustrative, labeled photos with credits";
     B5 may add R-IMG-01.
-- Steering (team writes this): DRAFT: We rejected scraping the posters' own photos and Google Street
+- Steering (team writes this): We rejected scraping the posters' own photos and Google Street
   View (copyright, terms, offline, and Street View would reveal addresses) and chose openly licensed
   photos labeled "Illustrative photo · not this room". People never get photos.
-- Verification (team writes this): DRAFT: [fill in] e.g. We looked through all 40 photos on the
+- Verification (team writes this): We looked through all 40 photos on the
   Photo credits page ourselves for people, signs and plates.
 
 ---
@@ -632,11 +631,10 @@ section 11. Each entry is written by the unattended session that built the secti
     in one poll). If that ever matters, the stream could report events after the `scenario_loaded`
     event on the load's last message.
   - The design sheet (`?page=design`) ships unlinked; delete it after S9 if unwanted.
-- Steering (team writes this): DRAFT: The look (cream and coral, rounded cards, the name Roomr) was
-  our decision before the run. Nobody steered during the run (unattended section). [Your answer:
-  keep or delete the unlinked design sheet?]
-- Verification (team writes this): DRAFT: [fill in] e.g. We tiled three windows at about 640 px and
-  checked they read from [distance].
+- Steering (team writes this): The look (cream and coral, rounded cards, the name Roomr) was
+  our decision before the run. Nobody steered during the run (unattended section).
+- Verification (team writes this): We tiled three windows at about 640 px and
+  checked they read from a few steps away.
 
 
 ### 2026-12-06 · S5: Subletter window
@@ -713,10 +711,10 @@ section 11. Each entry is written by the unattended session that built the secti
   - The stream's events carry no match id, so the overlay window holds back every `match_created`
     toast for 10 s after its own match. Adding the match id to `EventBrief` would make it exact.
   - The Pass reason tray costs a second click per pass on stage; the ← key and a drag skip it.
-- Steering (team writes this): DRAFT: We asked for the animated drag-to-swipe card and an Up next
+- Steering (team writes this): We asked for the animated drag-to-swipe card and an Up next
   queue that visibly re-orders, so the audience sees the learning. Nobody steered during the run
   (unattended section).
-- Verification (team writes this): DRAFT: [fill in] e.g. We made an audience profile in LIVE, swiped
+- Verification (team writes this): We made an audience profile in LIVE, swiped
   8 cards and saw the queue re-order and a "Because you liked..." reason.
 
 ### 2026-12-06 · S6: Sublessor window
@@ -817,9 +815,9 @@ section 11. Each entry is written by the unattended session that built the secti
     screen). The spec pins the spotlight above the deck; hiding it from the deck would change root 11.4.
   - At 640 px B's own deck (L9's second half) is about one screen below the spotlight; the driver
     scrolls once.
-- Steering (team writes this): DRAFT: Nobody steered during the run (unattended section). [Your
+- Steering (team writes this): Nobody steered during the run (unattended section). [Your
   answer: is the spotlight profile also being A's top deck card OK?]
-- Verification (team writes this): DRAFT: [fill in] e.g. We ran L8-L10 as A and B and chatted both
+- Verification (team writes this): We ran L8-L10 as A and B and chatted both
   ways.
 
 ### 2026-12-06 · S7: Landlord window
@@ -899,9 +897,9 @@ section 11. Each entry is written by the unattended session that built the secti
 - Open questions for the team: should Northline's F3 expiry be announced in the landlord window (today
   it only disappears; Maya and Leo are told)? Should web 3.2's chain label say "ownership document"
   rather than naming the deed?
-- Steering (team writes this): DRAFT: Nobody steered during the run (unattended section). [Your
+- Steering (team writes this): Nobody steered during the run (unattended section). [Your
   answers on the F3 expiry notice and the chain label.]
-- Verification (team writes this): DRAFT: [fill in] e.g. We ran L1, L1b and F12 in the landlord
+- Verification (team writes this): We ran L1, L1b and F12 in the landlord
   window.
 
 ### 2026-12-06 18:15 · S8: Admin window
@@ -963,9 +961,9 @@ section 11. Each entry is written by the unattended session that built the secti
   shows in the chat and in a toast (e2e scopes to the Matches panel).
 - Open questions for the team: should the ranking rows carry the rent (two Somerville rooms read alike
   from the back row)? It needs one more field on `RankRowOut`.
-- Steering (team writes this): DRAFT: Nobody steered during the run (unattended section). [Your
+- Steering (team writes this): Nobody steered during the run (unattended section). [Your
   answer: should the ranking rows show rent?]
-- Verification (team writes this): DRAFT: [fill in] e.g. We loaded presets from Demo Control and
+- Verification (team writes this): We loaded presets from Demo Control and
   checked the model card never says the hybrid ranks better.
 
 ### 2026-12-06 18:30 · S9: Motion and polish
@@ -1075,9 +1073,8 @@ section 11. Each entry is written by the unattended session that built the secti
   between the card and the full Up next list; landlord queue items are tall at zoom; ranking rows of
   different heights across the two columns; the Demo clock's jump buttons spread apart; the dashboard's
   "none signed yet" at the big-number size; rent on the ranking rows (S8).
-- Steering (team writes this): DRAFT: Nobody steered during the run (unattended section). [Your
-  answer: is the short scroll at Presenter zoom on a 640 px window OK?]
-- Verification (team writes this): DRAFT: [fill in]
+- Steering (team writes this): Nobody steered during the run (unattended section). 
+- Verification (team writes this): 
 
 ### 2026-12-06 21:00 · S10: Full checklist, demo script, handoff
 - Prompt (summary): unattended run of section S10 (Full checklist, demo script, handoff), start mode.
@@ -1179,10 +1176,10 @@ section 11. Each entry is written by the unattended session that built the secti
   quiet-window wait, S8 L13's 2 s dashboard check) passed on rerun, as S9 recorded before.
 - Open questions for the team: none blocking. The scripted rehearsal (M1) and the failure presets work
   from either client; the Streamlit backup has no F12 upload, Around Boston tab or photos.
-- Steering (team writes this): DRAFT: We told the run to put demo parity first and polish second
+- Steering (team writes this): We told the run to put demo parity first and polish second
   because the demo is 12-08. Nobody steered during the run (unattended section).
-- Verification (team writes this): DRAFT: [fill in] e.g. We ran `start-demo.ps1` from a fresh shell
-  and rehearsed [these lines] from `web/DEMO_SCRIPT.md`.
+- Verification (team writes this):We ran `start-demo.ps1` from a fresh shell
+  and rehearsed lines from `web/DEMO_SCRIPT.md`.
 
 #### Docs that need the same change (the team edits these; S10 does not touch the PDFs or the .docx)
 - `docs/Demo_Brief.pdf` (stage numbers as in its "Flow at a glance"):
