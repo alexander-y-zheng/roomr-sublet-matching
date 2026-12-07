@@ -1634,3 +1634,17 @@ reads this after the run.
   a foreground session; `-NoReset` restarts after a crash without erasing the database. The client is
   rebuilt when `dist/index.html` is older than any file in `src/`, `public/` or the build configs.
 - 2026-12-06 · S10 · No section is SKIPPED: the only Tier 2 section (S9) was DONE before S10 started.
+- 2026-12-06 · S10 · A scenario load clears every window's toast stack (review round 1): the previous
+  preset's results ("Thanks for telling us.", "Priya declined.", a clock jump) showed over the new
+  preset for up to 5 s. This replaces S4's round 3 choice to let result toasts run their 5 s; only
+  Demo Control's own "Loaded ..." stays (`keepOnLoad`), and a new one replaces the last (`group`).
+- 2026-12-06 · S10 · `start-demo.ps1` refuses to start while another Roomr server answers on 8000 or
+  the chosen port, or the Streamlit backup answers on 8501, since all of them use `demo\demo.db` and a
+  second start would reset it under the running demo (review round 1). `-Check` runs on its own
+  temporary database and uploads folder. A failed build serves the previous `dist/` with a warning
+  (the type check runs first, so a failed build leaves it intact); npm and `node_modules` are needed
+  only when a build is.
+- 2026-12-06 · S10 · Known limit, not changed (outside S10, core code): a read that lands while a
+  scenario load erases the tables can fail with a 500 (`queries.matches_for` found a match whose user
+  was already gone; SQLite reads aren't one transaction). The client refetches on the load's next
+  live message, so it heals within about half a second (a panel may flash its error state). Noted on the board.
