@@ -941,7 +941,7 @@ const F12: Item = {
     const arrived = w.subletter
       .getByRole("list", { name: "Up next" })
       .getByRole("listitem", { name: new RegExp(`^${room.neighborhood}, \\$${room.rent.toLocaleString("en-US")} a month`) })
-      .or(deckCard(w.subletter).and(w.subletter.getByRole("article", { name: `Swipe card: ${room.neighborhood}` })));
+      .or(deckCard(w.subletter).and(w.subletter.getByLabel(`Swipe card: ${room.neighborhood}`, { exact: true })));
     await expect(arrived.first()).toBeVisible({ timeout: 2_000 });
   },
 };
