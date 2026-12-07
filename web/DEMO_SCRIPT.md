@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1
 It builds the client if it changed, resets the database to `LIVE` and starts the server on port
 8000 (Ctrl+C stops it). The models load once when the server starts (a few seconds), so every
 window opens quickly. `-Scenario LIVE_BACKUP` starts from the backup instead; `-Check` only tests
-that the server starts and stops again.
+that the server starts and stops again, on a temporary database (the demo's is not touched).
 
 Open four browser windows:
 
@@ -110,7 +110,8 @@ Quinn, 8 swipes and the pair already picked. Continue from L8.
 | The live profile has no good contrast pair (a warning under the pair) | Use it anyway; the warning gives the gap. Or load `LIVE_BACKUP`. | "A few answer sets have no 30-point gap; the picker says so." |
 | The top bar says "rules (model unavailable)" | Carry on. Ranking falls back to rules and says so on every deck. | "That's the fallback: hybrid, then content, then rules." |
 | A red box | Read it out: every refusal says what happened and what to do next. | |
-| start-demo says the port is in use | The demo is already running in another shell, or a server was left over: stop it (`Stop-Process -Id <id>`, the script prints the id), or add `-Port 8001` and use that port in the URLs. | |
+| start-demo says "Roomr is already running" | Use the windows that are open, or stop the old server first (Ctrl+C in its shell, or `Stop-Process -Id <id>`: the script prints the id). Never start a second one: both would share `demo\demo.db`. The script refuses for the same reason while the Streamlit backup runs. | |
+| start-demo says the port is in use by another program | Stop that program, or add `-Port 8001` and use that port in the window URLs. | |
 | The server or browser crashed | Restart with `-Scenario LIVE_BACKUP` (or `-NoReset` to keep where you were) and reopen the windows. | |
 
 ## If React fails: the Streamlit backup
@@ -120,9 +121,8 @@ Boston tab, no photos). Stop the React server first if it is running (both use `
 
 ```
 cd demo
-.venv\Scripts\activate
-python -m seed.reset --scenario LIVE
-streamlit run app.py
+.venv\Scripts\python -m seed.reset --scenario LIVE
+.venv\Scripts\python -m streamlit run app.py
 ```
 
 Open the admin window first and wait until it has drawn (about 20 seconds: it loads the models),

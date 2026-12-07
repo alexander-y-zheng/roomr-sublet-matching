@@ -4,8 +4,8 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 // 16 plus L1b, L5b and F12: L1, L1b, L2-L5, L5b, L6-L14, M1, F1-F12), run twice in a row against one
 // server. It mirrors demo/tests/test_checklist.py, the Streamlit backup's checklist.
 //
-// Demo day in one browser: four windows (admin 1280 px wide, the three role windows 640 px) stay open
-// for both rounds, and every item loads its preset from Demo Control's loader with real clicks
+// Demo day's four windows, each in its own browser context (admin 1280 px wide, the three role windows
+// 640 px; one browser's shared stream relay is S1's test), stay open for both rounds, and every item loads its preset from Demo Control's loader with real clicks
 // (**Load scenario** -> **Yes, erase and load**). The role windows follow the load without a reload,
 // as they do on stage, so round 2 also checks that nothing from round 1 lingers, and each window
 // starts the new preset on its first tab with no deal or room picked (S10). The API is
@@ -88,7 +88,10 @@ async function open(browser: Browser, role: Role): Promise<Page> {
 const within2s = (at: number) => ({ timeout: Math.max(1, 2_000 - (Date.now() - at)) });
 
 async function shot(page: Page, round: number, name: string) {
-  if (round === 1) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  if (round !== 1) return;
+  // Let fades and slides settle first, so the capture shows the steady state (no fixed sleep).
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
 /** Load a preset from Demo Control with real clicks, then wait until every window has drawn the new
@@ -124,6 +127,9 @@ async function load(w: Windows, request: APIRequestContext, name: string) {
     await expect.poll(() => [...new URL(page.url()).searchParams.keys()].filter((k) => ["tab", "match", "listing"].includes(k))).toEqual([]);
     await expect(status(page).getByText(name, { exact: true })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);
+    // The previous preset's toasts are gone (S10 review round 1); Demo Control keeps only this load's.
+    if (role === "admin") await expect(toasts(page).getByText(/^Loaded /)).toHaveText([new RegExp(`^Loaded ${name} `)]);
+    else await expect(toasts(page)).toHaveText("");
   }
 }
 
@@ -321,9 +327,11 @@ const L5: Item = {
     // Keep swiping until a card with the reason is on top (the runbook says the same).
     const cf = deckCard(page).getByText(/^Because you liked the room in /);
     for (let i = 0; i < 12 && (await cf.count()) === 0; i += 1) {
+      const passed = await deckCard(page).getAttribute("data-listing-id");
       await page.getByRole("button", { name: "✕ Pass" }).click();
       await page.getByRole("button", { name: "✕ Pass" }).click();
       await expect(learning(page).getByText(`Learning from your swipes: ${9 + i}`)).toBeVisible();
+      await expect(deckCard(page)).not.toHaveAttribute("data-listing-id", passed ?? ""); // the next card stands on top
     }
     await expect(cf).toBeVisible();
     await shot(page, round, "l5-cf-reason-640");
@@ -385,11 +393,13 @@ const L7: Item = {
     await live(admin).getByRole("button", { name: "Pick contrast pair" }).click();
     expect(((await (await answered).json()) as Result).ok).toBe(true);
     const at = Date.now();
-    const people = await json<{ a_sublessor_id: number }>(request, "/api/contrast-people");
-    const landlord = await json<{ default: string }>(request, "/api/personas/landlord");
+    const people = await json<{ a_sublessor_id: number; a_listing_id: number }>(request, "/api/contrast-people");
+    const aRoom = await json<ListingRow>(request, `/api/listings/${people.a_listing_id}`);
     await expect(actingAs(w.sublessor)).toHaveValue(`user:${people.a_sublessor_id}`, within2s(at));
-    await expect(actingAs(w.landlord)).toHaveValue(landlord.default, within2s(at));
+    // A's landlord, read from A's room (not from the suggestion the pick itself sets).
+    await expect(w.landlord.getByRole("heading", { name: aRoom.landlord_company })).toBeVisible(within2s(at));
     expect(Date.now() - at).toBeLessThanOrEqual(2_000);
+    expect(aRoom.landlord_company).not.toBe("Northline Properties"); // the openers' landlord, before the pick
     const summary = await json<{ summary: string; gap_points: number }>(request, "/api/admin/contrast");
     expect(summary.gap_points).toBeGreaterThanOrEqual(30);
     await expect(live(admin).getByRole("group", { name: "Contrast pair" }).getByText(summary.summary)).toBeVisible();
@@ -850,6 +860,7 @@ const F10: Item = {
     await load(w, request, "F10_NO_MATCHES");
     const page = w.subletter;
     await expect(page.getByRole("heading", { name: "No rooms match yet." })).toBeVisible();
+    await expect(page.getByText("You can: Widen your budget · Pick a different work area or dates · Join the waitlist")).toBeVisible();
     await page.getByRole("button", { name: "Join waitlist" }).click();
     await expect(page.getByText("You're on the waitlist: we'll alert you here when a new room fits.")).toBeVisible();
     await tab(w.admin, /^Demo Control/).click();

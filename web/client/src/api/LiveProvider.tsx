@@ -69,7 +69,7 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
     let last: string | null = null;
     let resetGeneration: string | null = null;
     let generation: string | null | undefined; // undefined until the first change
-    const unsubscribe = subscribeLive((change) => { 
+    const unsubscribe = subscribeLive((change) => {
       const next = signatureOf(change);
       // The baseline read and the stream's first message can arrive in either order, so a change
       // that carries events reaches the listeners even with a signature already seen (the

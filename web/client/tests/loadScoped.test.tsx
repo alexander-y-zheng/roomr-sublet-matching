@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { LiveProvider } from "../src/api/LiveProvider";
 import type { Change, LiveDeps } from "../src/api/live";
+import { ToastProvider, useToast } from "../src/design/Toast";
 import { MATCH_PARAM } from "../src/features/deals/Matches";
 import { LOAD_SCOPED_PARAMS } from "../src/session/url";
 import { LISTING_PARAM } from "../src/windows/Sublessor/SublessorWindow";
@@ -68,5 +69,56 @@ describe("S10 a scenario load drops the load-scoped URL parameters", () => {
     await sleep(20);
     expect(window.location.search).toBe("?role=sublessor&tab=matches"); // dropped once per load
     window.history.replaceState(null, "", "/");
+  });
+});
+
+// S10 review round 1: a scenario load clears the toast stack, except the load's own result in Demo
+// Control ("Loaded ..."), and a new toast of a group replaces the older one.
+function Pusher() {
+  const { push } = useToast();
+  return (
+    <>
+      <button type="button" onClick={() => push({ title: "Thanks for telling us.", kind: "result" })}>
+        result
+      </button>
+      <button type="button" onClick={() => push({ title: "A notice", kind: "notification" })}>
+        notice
+      </button>
+      <button type="button" onClick={() => push({ title: "Loaded LIVE.", kind: "result", group: "scenario-load", keepOnLoad: true })}>
+        load-live
+      </button>
+      <button type="button" onClick={() => push({ title: "Loaded MAIN.", kind: "result", group: "scenario-load", keepOnLoad: true })}>
+        load-main
+      </button>
+    </>
+  );
+}
+
+describe("S10 a scenario load clears the previous preset's toasts", () => {
+  it("drops results and notices on a load, keeps the load's own toast, and replaces a group's older toast", async () => {
+    const live = fakeLive();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LiveProvider deps={live.deps}>
+          <ToastProvider>
+            <Pusher />
+          </ToastProvider>
+        </LiveProvider>
+      </QueryClientProvider>,
+    );
+    await sleep(50);
+    for (const name of ["load-live", "result", "notice"]) fireEvent.click(screen.getByRole("button", { name }));
+    const stack = screen.getByRole("status", { name: "Notifications" });
+    live.emit(change(2)); // an ordinary change keeps everything
+    await sleep(20);
+    expect(stack).toHaveTextContent("Thanks for telling us.");
+    expect(stack).toHaveTextContent("A notice");
+    fireEvent.click(screen.getByRole("button", { name: "load-main" })); // replaces "Loaded LIVE."
+    await waitFor(() => expect(stack).not.toHaveTextContent("Loaded LIVE.")); // its exit finishes
+    live.emit({ ...change(3), generation: "g2", scenario: null, reset: true });
+    await waitFor(() => expect(stack).not.toHaveTextContent("Thanks for telling us."));
+    expect(stack).not.toHaveTextContent("A notice");
+    expect(stack).toHaveTextContent("Loaded MAIN.");
   });
 });

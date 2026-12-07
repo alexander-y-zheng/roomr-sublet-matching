@@ -1105,25 +1105,43 @@ REVIEW_ROUNDS_PLACEHOLDER
 - Verification (team writes this):
 
 #### Docs that need the same change (the team edits these; S10 does not touch the PDFs or the .docx)
-- `docs/Demo_Brief.pdf`:
-  - Stage 1 (the landlord approves the openers): add L1b, about 10 s: open Northline's verification
-    panel: "The landlord itself is verified: deed on file, matched to city property records"
-    (R-TRUST-04); say that the approval also confirms the sublessor is the current tenant (R-TRUST-05).
-  - Stage 3 (the audience's deck): add L5b, about 15 s, after the swipes: the **Around Boston** tab
-    (scattered supply pulled into one place, duplicates merged, the same scam check, unverified, the
-    invite).
-  - Stage 7 (the landlord approves the subletter): the trust chain on the queue item (owner verified,
-    tenant confirmed, student verified).
-  - Q&A, verification answer: a deed or the owner's management agreement, matched to city property
-    records (a fictional table, offline in the demo); the landlord's listing approval confirms the
-    tenant; a sublet can't run past the lease; F12 shows a mismatch and then a pass.
-  - Q&A, competition answer: the market is fragmented (Craigslist, university portals, Facebook,
-    Instagram, Reddit, student sites); Roomr aggregates its snapshot (983 posts: Craigslist, six
-    portals, the Internet Archive), merges cross-posts, flags scam prices, keeps them unverified and
-    invites the posters; Meta sources only through partnerships and paste-a-link, Reddit through its
-    official API.
-  - URLs and setup: port 8000 and `web\scripts\start-demo.ps1` (the Streamlit backup on 8501 stays the
-    fallback); room photos are illustrative and labeled (R-IMG-01).
+- `docs/Demo_Brief.pdf` (stage numbers as in its "Flow at a glance"):
+  - The setup boxes and "30 minutes before": the windows are on port 8000
+    (`localhost:8000/?role=...`), started with `web\scripts\start-demo.ps1`; the Streamlit app on
+    8501 is the fallback. "If something goes wrong": "Acting as" and the A/B buttons are in the top
+    bar, not a sidebar; "The app crashes": restart with `start-demo.ps1 -Scenario LIVE_BACKUP`.
+  - Stage 1 (landlord opener): add a row after 1c for L1b, about 10 s: open Northline's verification
+    panel ("How this account was verified"). Say: "The landlord itself is verified: deed on file,
+    matched to city property records" (R-TRUST-04). Add to 1b's line that approving a listing also
+    confirms the sublessor is the current tenant (R-TRUST-05).
+  - Stage 3 (swiping): add a row after 3c for L5b, about 15 s: the **Around Boston** tab. Say: "Most
+    sublets today are scattered over Craigslist, six university portals, Facebook, Instagram and
+    Reddit. We pull them into one place, merge duplicates and run the same scam check, but they're
+    unverified, so you can't match with them. We invite them in."
+  - Stage 6 (the landlord approves the person), optional: point at the chain of trust on the queue
+    item (owner verified, tenant confirmed by owner, student verified).
+  - Stage 7 (failure presets): add 7c, `F12_LANDLORD_OWNERSHIP`: Beacon Row's old deed fails (the
+    city record lists another owner), the owner's management agreement passes, the badge turns green
+    and the blocked listing goes to the queue; **Approve** puts it live. Say: "How do we know the
+    landlord owns the apartment? A deed, or the owner's management agreement, matched to city
+    property records. A mismatch says exactly why." Also add F12 to "Backup presets for Q&A".
+  - "Backup presets for Q&A", F8 row: now "a held room can't be proposed on; the landlord can't
+    approve a subletter who already has an approved sublet" (root step 6 decision 1).
+  - Stage 8 and the learning-curve line: already listed in root section 22 (the hybrid stays within
+    noise of the content model; never "pulls ahead").
+  - Q&A, "How would you verify landlords for real?": replace "In the demo it's a verified flag" with
+    the two-part check (a deed, or a management agreement signed by the record owner, matched by
+    owner name and parcel to city assessing and registry records; simulated offline against a
+    fictional table) plus the tenant check (the landlord's listing approval confirms the current
+    tenant; a sublet can't run past the lease).
+  - Q&A, add the competition question ("The market is crowded; why would anyone list here?"): supply
+    is fragmented over Craigslist, university portals, Facebook, Instagram, Reddit and student
+    sites; Roomr aggregates its snapshot (983 posts: Craigslist, six portals, the Internet Archive),
+    merges cross-posts, flags scam prices, keeps them unverified and invites the posters; Meta
+    sources only through partnerships and users pasting a link to their own post, Reddit through its
+    official API. Verified two-sided matching stays the product.
+  - Room photos are illustrative and labeled "Illustrative photo · not this room" (R-IMG-01), in case
+    someone asks whether they are the real rooms.
 - `docs/Business_Model_Team_Brief.pdf`: aggregation as a cold-start lever (supply from scattered
   sources shown as unverified listings, with an invite to join and verify); verified two-sided
   matching stays the product and the landlord side stays the moat; the ownership check strengthens

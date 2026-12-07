@@ -13,12 +13,12 @@
   powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1 -Scenario LIVE_BACKUP
 
 .EXAMPLE
-  # smoke test: build if needed, start the server, check it answers, then stop it again
+  # smoke test on a temporary database: build if needed, start the server, check it, stop it
   powershell -ExecutionPolicy Bypass -File web\scripts\start-demo.ps1 -Check
 
 .NOTES
-  Stop the server with Ctrl+C. Nothing here needs the network: the client's packages and the
-  Python virtualenv must already be installed (web/DEMO_SCRIPT.md, "Install once").
+  Stop the server with Ctrl+C. Nothing here needs the network: the Python virtualenv (and, to
+  build, the client's packages) must already be installed (web/DEMO_SCRIPT.md, "Install once").
 #>
 param(
     # The preset to load before serving (erases demo\demo.db). See config.SCENARIOS.
@@ -28,7 +28,8 @@ param(
     [switch]$Rebuild,
     # Keep the database as it is (no reset); for restarting after a crash mid-demo.
     [switch]$NoReset,
-    # Start, check /api/health and the admin page, then stop (for testing this script).
+    # Start on a temporary database, check /api/health and the admin page, then stop (for testing
+    # this script; demo\demo.db and the uploads are not touched).
     [switch]$Check
 )
 
@@ -37,6 +38,7 @@ param(
 $ErrorActionPreference = "Continue"
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$env:npm_config_update_notifier = "false"  # npm would otherwise look for its own updates online
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $ClientDir = Join-Path $RepoRoot "web\client"
@@ -50,23 +52,35 @@ function Stop-WithError([string]$Text, [string]$Next) {
     if ($Next) { Write-Host "             Next: $Next" -ForegroundColor Yellow }
     exit 1
 }
+function Get-Listener([int]$P) {
+    Get-NetTCPConnection -LocalPort $P -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+function Test-Answers([string]$Url) {
+    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $Url | Out-Null; return $true } catch { return $false }
+}
 
 # 1. What has to be installed already (no network on demo day).
 if (-not (Test-Path $Python)) {
     Stop-WithError "No Python virtualenv at demo\.venv." "cd demo; python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt -r ..\web\api\requirements.txt"
 }
-if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-    Stop-WithError "npm is not on PATH." "Install Node.js 22 LTS, then open a new shell."
-}
-if (-not (Test-Path (Join-Path $ClientDir "node_modules"))) {
-    Stop-WithError "The client's packages are not installed (web\client\node_modules)." "cd web\client; npm ci"
-}
 
-# 2. The port must be free: a demo already running, or a stray server, holds it.
-$busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+# 2. One server per database: the demo and the Streamlit backup both use demo\demo.db, and a second
+# server would reset it under the running one. (-Check runs on a temporary database.)
+if (-not $Check) {
+    foreach ($p in (@(8000, $Port) | Select-Object -Unique)) {
+        $other = Get-Listener $p
+        if ($other -and (Test-Answers "http://127.0.0.1:$p/api/health")) {
+            Stop-WithError "Roomr is already running on port $p (process $($other.OwningProcess))." "Use the windows at http://localhost:$p, or stop it first (Ctrl+C in its shell, or Stop-Process -Id $($other.OwningProcess))."
+        }
+    }
+    $streamlit = Get-Listener 8501
+    if ($streamlit -and (Test-Answers "http://127.0.0.1:8501/_stcore/health")) {
+        Stop-WithError "The Streamlit backup is running on port 8501 (process $($streamlit.OwningProcess)) and uses the same database." "Stop it first (Ctrl+C in its shell, or Stop-Process -Id $($streamlit.OwningProcess))."
+    }
+}
+$busy = Get-Listener $Port
 if ($busy) {
-    $owner = ($busy | Select-Object -First 1).OwningProcess
-    Stop-WithError "Port $Port is already in use (process $owner). Is the demo already running?" "Stop it with Stop-Process -Id $owner, or pass -Port 8001."
+    Stop-WithError "Port $Port is in use by another program (process $($busy.OwningProcess))." "Stop that program, or pass -Port 8001 and use that port in the window URLs."
 }
 
 # 3. Build the client when dist\ is missing or older than any of its sources.
@@ -76,12 +90,25 @@ $sources += @("index.html", "package.json", "package-lock.json", "vite.config.ts
 $newest = ($sources | Measure-Object -Property LastWriteTime -Maximum).Maximum
 $stale = $Rebuild -or -not (Test-Path $DistIndex) -or ((Get-Item $DistIndex).LastWriteTime -lt $newest)
 if ($stale) {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        Stop-WithError "The client needs a build, and npm is not on PATH." "Install Node.js 22 LTS, then open a new shell."
+    }
+    if (-not (Test-Path (Join-Path $ClientDir "node_modules"))) {
+        Stop-WithError "The client needs a build, and its packages are not installed (web\client\node_modules)." "cd web\client; npm ci"
+    }
     Write-Step "Building the client (web\client\dist)..."
     Push-Location $ClientDir
     & npm run build
     $built = $LASTEXITCODE
     Pop-Location
-    if ($built -ne 0) { Stop-WithError "The client build failed (exit $built)." "Read the errors above; the Streamlit backup still works (web\DEMO_SCRIPT.md)." }
+    if ($built -ne 0) {
+        # The build type-checks first and empties dist\ only after that passes, so a type error
+        # leaves the last good build in place.
+        if (-not (Test-Path $DistIndex)) {
+            Stop-WithError "The client build failed (exit $built) and there is no earlier build." "Read the errors above; the Streamlit backup still works (web\DEMO_SCRIPT.md)."
+        }
+        Write-Host "[start-demo] The client build failed (exit $built); serving the previous build in web\client\dist." -ForegroundColor Yellow
+    }
 } else {
     Write-Step "The client build is current (web\client\dist)."
 }
@@ -97,7 +124,10 @@ if ($Check) {
     New-Item -ItemType Directory -Force $logDir | Out-Null
     $out = Join-Path $logDir "server.out.log"
     $err = Join-Path $logDir "server.err.log"
-    Write-Step "Check: starting the server on port $Port (logs in $logDir)..."
+    # Its own database and uploads folder, as the e2e server has: the demo's are never touched.
+    $serverArgs += @("--db", (Join-Path $logDir "check.db"))
+    $env:ROOMR_UPLOADS_DIR = Join-Path $logDir "uploads"
+    Write-Step "Check: starting the server on port $Port with a temporary database (logs in $logDir)..."
     $proc = Start-Process -FilePath $Python -ArgumentList ($serverArgs | ForEach-Object { '"{0}"' -f $_ }) -PassThru -NoNewWindow `
         -RedirectStandardOutput $out -RedirectStandardError $err
     $ok = $false
@@ -125,7 +155,7 @@ if ($Check) {
         $proc.WaitForExit(10000) | Out-Null
     }
     if (-not $ok) { Stop-WithError "Check failed: $problem." "Read $err." }
-    if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
+    if (Get-Listener $Port) {
         Stop-WithError "Check passed, but port $Port is still held after stopping the server." "Get-NetTCPConnection -LocalPort $Port"
     }
     Write-Step "Server stopped; port $Port is free."

@@ -37,7 +37,7 @@ export function ScenarioLoader() {
       setConfirming(false);
       if (result.ok) {
         setRefusal(null);
-        push({ title: result.message, tone: "sage", kind: "result" });
+        push({ title: result.message, tone: "sage", kind: "result", group: "scenario-load", keepOnLoad: true });
       } else {
         setRefusal(result);
       }
