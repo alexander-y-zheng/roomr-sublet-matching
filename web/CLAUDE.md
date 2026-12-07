@@ -1648,3 +1648,16 @@ reads this after the run.
   scenario load erases the tables can fail with a 500 (`queries.matches_for` found a match whose user
   was already gone; SQLite reads aren't one transaction). The client refetches on the load's next
   live message, so it heals within about half a second (a panel may flash its error state). Noted on the board.
+- 2026-12-06 · S10 · `/api/personas/{window}` offers the role windows no default while no scenario is
+  recorded (review round 2): a personas read made mid-load fell back to the first existing person, and
+  that answer could outlive the load, so a window acted as an opener's sublessor for about 1.5 s (the
+  checklist caught a like sent as Ava instead of A, and a top-pick write for Ava's deck). Role windows
+  already wait for the scenario through the top bar; now their persona waits too. Demo Control keeps
+  its staff persona, so a load can always be started. The checklist's `load()` also waits until each
+  role window acts as the server's suggestion before an item clicks anything.
+- 2026-12-06 · S10 · `start-demo.ps1` finds a running Roomr server (`web\api\run.py` without `--db`) or
+  Streamlit backup by its process command line, on any port and even while busy, instead of probing
+  ports (review round 2); `-Check` restores `ROOMR_UPLOADS_DIR` when it ends.
+- 2026-12-06 · S10 · Known limit, same class as the mid-load 500 above: matching's household rank
+  (`next(...)` with no default) can raise during a read that races a load's erase ("coroutine raised
+  StopIteration" in the server log); it heals on the next refetch. Not changed (core, outside S10).

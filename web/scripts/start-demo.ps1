@@ -55,9 +55,6 @@ function Stop-WithError([string]$Text, [string]$Next) {
 function Get-Listener([int]$P) {
     Get-NetTCPConnection -LocalPort $P -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 }
-function Test-Answers([string]$Url) {
-    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $Url | Out-Null; return $true } catch { return $false }
-}
 
 # 1. What has to be installed already (no network on demo day).
 if (-not (Test-Path $Python)) {
@@ -65,17 +62,18 @@ if (-not (Test-Path $Python)) {
 }
 
 # 2. One server per database: the demo and the Streamlit backup both use demo\demo.db, and a second
-# server would reset it under the running one. (-Check runs on a temporary database.)
+# server would reset it under the running one. They are found by their command lines, on any port
+# and even while busy; a server started with its own --db (the e2e server, -Check) doesn't count.
 if (-not $Check) {
-    foreach ($p in (@(8000, $Port) | Select-Object -Unique)) {
-        $other = Get-Listener $p
-        if ($other -and (Test-Answers "http://127.0.0.1:$p/api/health")) {
-            Stop-WithError "Roomr is already running on port $p (process $($other.OwningProcess))." "Use the windows at http://localhost:$p, or stop it first (Ctrl+C in its shell, or Stop-Process -Id $($other.OwningProcess))."
-        }
+    $running = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine -notmatch '--db' }
+    $roomr = $running | Where-Object { $_.CommandLine -match 'web[\\/]api[\\/]run\.py' } | Select-Object -First 1
+    if ($roomr) {
+        Stop-WithError "Roomr is already running on demo\demo.db (process $($roomr.ProcessId))." "Use the windows that are open, or stop it first (Ctrl+C in its shell, or Stop-Process -Id $($roomr.ProcessId))."
     }
-    $streamlit = Get-Listener 8501
-    if ($streamlit -and (Test-Answers "http://127.0.0.1:8501/_stcore/health")) {
-        Stop-WithError "The Streamlit backup is running on port 8501 (process $($streamlit.OwningProcess)) and uses the same database." "Stop it first (Ctrl+C in its shell, or Stop-Process -Id $($streamlit.OwningProcess))."
+    $streamlit = $running | Where-Object { $_.CommandLine -match 'streamlit' } | Select-Object -First 1
+    if ($streamlit) {
+        Stop-WithError "The Streamlit backup is running (process $($streamlit.ProcessId)) and uses the same database." "Stop it first (Ctrl+C in its shell, or Stop-Process -Id $($streamlit.ProcessId))."
     }
 }
 $busy = Get-Listener $Port
@@ -126,6 +124,7 @@ if ($Check) {
     $err = Join-Path $logDir "server.err.log"
     # Its own database and uploads folder, as the e2e server has: the demo's are never touched.
     $serverArgs += @("--db", (Join-Path $logDir "check.db"))
+    $uploadsBefore = $env:ROOMR_UPLOADS_DIR
     $env:ROOMR_UPLOADS_DIR = Join-Path $logDir "uploads"
     Write-Step "Check: starting the server on port $Port with a temporary database (logs in $logDir)..."
     $proc = Start-Process -FilePath $Python -ArgumentList ($serverArgs | ForEach-Object { '"{0}"' -f $_ }) -PassThru -NoNewWindow `
@@ -153,6 +152,7 @@ if ($Check) {
     } finally {
         if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
         $proc.WaitForExit(10000) | Out-Null
+        $env:ROOMR_UPLOADS_DIR = $uploadsBefore  # in case the script was run in this shell with &
     }
     if (-not $ok) { Stop-WithError "Check failed: $problem." "Read $err." }
     if (Get-Listener $Port) {

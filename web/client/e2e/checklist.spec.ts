@@ -89,7 +89,9 @@ const within2s = (at: number) => ({ timeout: Math.max(1, 2_000 - (Date.now() - a
 
 async function shot(page: Page, round: number, name: string) {
   if (round !== 1) return;
-  // Let fades and slides settle first, so the capture shows the steady state (no fixed sleep).
+  // From the top (sticky bars draw where the page is scrolled), once fades and slides have settled,
+  // so the capture shows the steady state (no fixed sleep).
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
@@ -130,6 +132,12 @@ async function load(w: Windows, request: APIRequestContext, name: string) {
     // The previous preset's toasts are gone (S10 review round 1); Demo Control keeps only this load's.
     if (role === "admin") await expect(toasts(page).getByText(/^Loaded /)).toHaveText([new RegExp(`^Loaded ${name} `)]);
     else await expect(toasts(page)).toHaveText("");
+  }
+  // Each role window acts as the preset's suggested persona before the item clicks anything (a
+  // scenario name alone can't tell two loads of one preset apart).
+  for (const role of ["sublessor", "subletter", "landlord"] as const) {
+    const menu = await json<{ default: string | null }>(request, `/api/personas/${role}`);
+    if (menu.default) await expect(actingAs(w[role])).toHaveValue(menu.default);
   }
 }
 
@@ -374,6 +382,8 @@ const L6: Item = {
     await expect(live(admin).getByRole("list", { name: "At 0 swipes" }).getByRole("listitem")).toHaveCount(ranking.before.length);
     const now = live(admin).getByRole("list", { name: "Now, after 8 swipes" }).getByRole("listitem");
     await expect(now).toHaveCount(ranking.now.length);
+    const ids = (rows: Row[]) => rows.map((r) => r.listing_id).sort((x, y) => x - y);
+    expect(ids(ranking.now)).toEqual(ids(ranking.before)); // the same rooms in both columns
     expect(ranking.now.some((r) => r.other_rank !== r.rank)).toBe(true);
     await expect(now.filter({ hasText: /was #\d+/ }).first()).toBeVisible();
     await expect(live(admin).getByText(`Both columns rank the rooms still in the deck. ${ranking.left_out} rooms already swiped are left out.`)).toBeVisible();
@@ -769,7 +779,8 @@ const F5: Item = {
     await expect(w.sublessor.getByRole("textbox", { name: "Message" })).toHaveValue("Zelle me the deposit to hold it");
     await w.sublessor.getByRole("button", { name: "Send" }).click();
     const at = Date.now();
-    await expect(w.subletter.getByText("Only deposits paid here are protected. Never pay outside the platform.")).toBeVisible(within2s(at));
+    // On Leo's deal (his notification toast carries the same text, S4).
+    await expect(leoDeal.getByText("Only deposits paid here are protected. Never pay outside the platform.")).toBeVisible(within2s(at));
     await expect(w.admin.getByRole("article", { name: /^Chat message · item \d+$/ })).toBeVisible(within2s(at));
     expect(Date.now() - at).toBeLessThanOrEqual(2_000);
     await expect(leoDeal).toBeVisible();
