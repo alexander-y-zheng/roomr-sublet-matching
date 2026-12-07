@@ -993,4 +993,57 @@ section 11. Each entry is written by the unattended session that built the secti
   - run 3 (busier machine): 394, 430, 178, 141, 301, 146, 242, 400 ms (median 301, max 430); deck 76-421 ms;
   - run 4: 124, 107, 115, 115, 136, 102, 95, 89 ms (median 115, max 136); deck 59-145 ms.
   - Before the live-refresh change (swipes back to back): 136-2,370 ms, medians about 570 and 700.
-
+  - Run 5 (final gate): 119, 120, 120, 122, 534, 276, 104, 90 ms (median 120, max 534; one swipe POST
+    took 194 ms on the server while the deck reads beside it took up to 554 ms).
+  - The claim tested: median of 8 under 500 ms and no round over 1 s (Decisions log).
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`, in parts): 623 passed, 3 xfailed (the accepted
+    coverage cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 247 passed, 1 skipped, 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 213 passed in 14 files.
+  - End to end (Playwright, all specs, in two parts): 55 passed (5 of them S9's).
+- Review rounds:
+  - Round 1: code 0 blocker / 3 major / 6 minor; visual 0 / 2 / 11. Fixed: a change arriving while a
+    live refresh waited was dropped, so a read that began in between could keep stale data (major; now a
+    later change restarts it, the pending timer is cleared on unmount; `tests/refresh.test.tsx` covers
+    the three cases); the measured numbers and the S9 decisions were not logged yet (two majors; done);
+    at 640 px with Presenter zoom the photo label sat under the sticky swipe bar and the first screen
+    showed no match % (two visual majors; tabs on one row, a compact persona header, a shorter photo,
+    and an e2e check). Minors fixed: the overlay's Tab trap moved to the document, focus returns to the
+    next card's ♥ Like when the deck remounted its buttons, the NewRow test checks the enter animation,
+    a fixed sleep and a CSS chart locator replaced, scroll margins under the sticky bar, the sublessor
+    line's Synthetic badge, the ranking capture scrolled into view, a focus capture and a strip capture.
+  - Round 2: code 0 / 0 / 7; visual 0 / 2 / 5. Fixed: at zoom the card's reasons still sat under the
+    swipe bar (major; the panels above sit closer, the learning panel drops its copy at zoom, the photo
+    is at most 6 rem; e2e asserts the reasons are above the bar); the sublessor swipe capture was taken
+    while the deck loaded (major; the test waits for the spotlight and the deck). Minors fixed: Up next
+    moves counted among rooms in both orders (a room that arrives or leaves shifts nobody), ▲ / ▼ glyphs,
+    amber downward moves on the admin ranking, the deck's own mode label kept without zoom, the
+    sublessor status card stacks at zoom, the overlay finds the Like button by a data attribute, the
+    strip captured after the card faded in, Likes you rows badged.
+  - Round 3: code 0 / 0 / 7; visual 0 / 0 / 7. Clean round. Fixed anyway: the Likes you row carries the
+    room's own badge, the tab focus ring sits inside a scrolling tab row, the trust chain located by its
+    role. Logged: watch-outs need a short scroll at zoom.
+  - Rejected: hiding the illustrative label on the `RoomArt` placeholder until the photo loads (round 2,
+    visual 7): the label stays put so it never jumps, and web 3.4 says it is always visible.
+- What broke and how it was fixed: the previous session ran its round 1 reviewers in the background and
+  hit the usage limit; this session recovered their reports from the session log. Two of its new refresh
+  tests failed: TanStack never cancels a first load with no data (it shares it), so the "still out"
+  case now uses a refetch; and a never-settled `act()` scope stalled the next test. S5's card check
+  matched two Synthetic badges once the sublessor line got its own (it now counts both). One e2e run of
+  the timing test timed out waiting for a quiet window while its page said "No scenario is loaded yet";
+  it passed in four later runs and the cause wasn't found (noted for S10's checklist run).
+- Open questions for the team: at Presenter zoom on a 640 x 1000 window the watch-outs need a short
+  scroll; is that acceptable, or should zoom be used only on wider windows? The sublessor window puts its
+  tabs below the spotlight and the status card, so at zoom Swipe subletters / Likes you / Matches are
+  about 1,500 px down.
+- Deferred minor findings: tests for the empty-state copy and for NewRow inside each list; the sublessor
+  deck's announcements and "New" marker untested; `fitsWidth` skips text clipped inside a box that fits;
+  real-time sleeps in the refresh tests; CSS selectors inside the motion-sampling script; the landlord's
+  keyboard walk runs on an empty queue; the overlay's trap stays on during its 200 ms exit; a long gap
+  between the card and the full Up next list; landlord queue items are tall at zoom; ranking rows of
+  different heights across the two columns; the Demo clock's jump buttons spread apart; the dashboard's
+  "none signed yet" at the big-number size; rent on the ranking rows (S8).
+- Steering (team writes this):
+- Verification (team writes this):
