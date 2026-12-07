@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MotionConfig } from "framer-motion";
+import { MotionConfig, MotionGlobalConfig } from "framer-motion";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import indexHtml from "../index.html?raw";
@@ -259,10 +259,19 @@ describe("S9 new rows animate in", () => {
         </MotionConfig>
       );
     }
-    const { rerender } = render(<List ids={[1]} />);
-    expect(screen.getByRole("listitem", { name: "row 1" }).style.opacity).not.toBe("0");
-    rerender(<List ids={[2, 1]} />);
-    expect(screen.getByRole("listitem", { name: "row 2" })).toBeInTheDocument();
+    MotionGlobalConfig.skipAnimations = false; // jsdom: sample the enter animation's first frame
+    try {
+      const { rerender } = render(<List ids={[1]} />);
+      const first = screen.getByRole("listitem", { name: "row 1" });
+      expect(first.style.opacity === "" || Number(first.style.opacity) === 1).toBe(true); // no enter animation on first view
+      rerender(<List ids={[2, 1]} />);
+      const added = screen.getByRole("listitem", { name: "row 2" });
+      expect(Number(added.style.opacity)).toBeLessThan(1); // starts faded and above its place
+      expect(added.style.transform).toMatch(/translateY\(-10px\)/);
+      expect(first.style.opacity === "" || Number(first.style.opacity) === 1).toBe(true);
+    } finally {
+      MotionGlobalConfig.skipAnimations = true;
+    }
   });
 });
 
@@ -298,6 +307,49 @@ describe("S9 match overlay keeps the keyboard inside and gives focus back", () =
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "♥ Like" })).toHaveFocus();
+  });
+
+  it("when the Like button it came from was replaced (the deck's next card), focus goes to the new one", async () => {
+    function Deck() {
+      const [card, setCard] = useState(1);
+      const [open, setOpen] = useState(false);
+      return (
+        <main id="main" tabIndex={-1}>
+          <button
+            key={card}
+            type="button"
+            onClick={() => {
+              setCard((c) => c + 1); // the deck keys its buttons by card, so they remount
+              setOpen(true);
+            }}
+          >
+            ♥ Like
+          </button>
+          {open && <MatchOverlay me="Quinn" other="Maya" place="Mission Hill" onOpenChat={() => setOpen(false)} onKeepSwiping={() => setOpen(false)} />}
+        </main>
+      );
+    }
+    render(
+      <MotionConfig reducedMotion="always">
+        <Deck />
+      </MotionConfig>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "♥ Like" }));
+    expect(screen.getByRole("button", { name: "Open chat" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Keep swiping" }));
+    expect(screen.getByRole("button", { name: "♥ Like" })).toHaveFocus();
+  });
+
+  it("Tab after a click on the backdrop still lands inside the dialog", async () => {
+    render(
+      <MotionConfig reducedMotion="always">
+        <Host />
+      </MotionConfig>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "♥ Like" }));
+    await userEvent.click(screen.getByRole("heading", { name: "It's a match!" })); // focus falls to the body
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Open chat" })).toHaveFocus();
   });
 });
 

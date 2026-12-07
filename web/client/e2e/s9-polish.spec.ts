@@ -104,14 +104,22 @@ test("S9 Presenter zoom on a 640 px window: every window and tab fits the width 
     for (const tab of tabs[role]) {
       if (tab) await page.getByRole("tab", { name: new RegExp(`^${{ swipe: role === "sublessor" ? "Swipe subletters" : "Swipe", likes: "Likes you", matches: "Matches", around: "Around Boston", control: "Demo Control", review: "Staff review", dashboard: "Dashboard", model: "Model card" }[tab]}`) }).click();
       await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+      if (role === "landlord") await expect(page.getByText(/^Ownership verified/).first()).toBeVisible(); // the account panel has loaded
       if (role === "subletter" && tab === "swipe") {
         // The swipe card reads from the back row at zoom: the match % at least 64 px * 1.25.
         const pct = page.getByTestId("swipe-card").getByLabel(/^\d{1,3}% match$/).getByText(/^\d{1,3}%$/);
         await expect(pct).toBeVisible();
         expect(Number.parseFloat(await pct.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(80);
         await expect(page.getByTestId("upnext-strip")).toBeVisible(); // the queue's moves are in view above the card
+        // L4 at first view, zoomed: the match % and the photo's illustrative label stand above the sticky
+        // ✕ Pass / ♥ Like bar, without scrolling (S9 review round 1).
+        const bar = await page.getByRole("button", { name: "♥ Like" }).boundingBox();
+        const pctBox = await pct.boundingBox();
+        const label = await page.getByTestId("swipe-card").getByText("Illustrative photo · not this room").first().boundingBox();
+        expect(pctBox && bar && pctBox.y + pctBox.height <= bar.y, "match % above the swipe bar").toBe(true);
+        expect(label && bar && label.y + label.height <= bar.y, "photo label above the swipe bar").toBe(true);
       }
-      if (role === "admin" && tab === "model") await expect(page.locator(".recharts-surface").first()).toBeVisible();
+      if (role === "admin" && tab === "model") await expect(page.getByRole("figure", { name: /^Learning curve chart/ })).toBeVisible();
       await fitsWidth(page, `${role} ${tab || "window"} at Presenter zoom, 640 px`);
       await shoot(page, `zoom-${role}${tab ? `-${tab}` : ""}-640`);
     }
@@ -162,6 +170,7 @@ test("S9 keyboard: every window is walked with Tab from the skip link, and every
       if (stop.name === "body" || stop.name.startsWith("a Skip to main content")) break;
       stops.push(stop.name);
       if (!stop.ring) missing.push(stop.name);
+      if (stops.length === 8) await page.screenshot({ path: `${SHOTS}/keyboard-${role}-focus-1280.png` });
     }
     expect(missing, `${role}: stops without a visible focus ring`).toEqual([]);
     expect(new Set(stops).size, `${role}: distinct Tab stops`).toBeGreaterThan(5);
@@ -178,8 +187,8 @@ test("S9 keyboard: every window is walked with Tab from the skip link, and every
 test("S9 a keyboard swipe is announced in the aria-live region, with the next card", async ({ browser, request }) => {
   await loadPreset(request, "LIVE");
   await createAudience(request);
-  const page = await open(browser, "subletter", "", { width: 1280 });
-  const card = page.getByTestId("swipe-card");
+  const page = await open(browser, "subletter", "&zoom=1");
+  const card = page.getByTestId("swipe-card").and(page.locator(":not([inert])"));
   await expect(card).toBeVisible();
   const first = await card.getAttribute("aria-label");
   const place = (first ?? "").replace("Swipe card: ", "");
@@ -187,6 +196,8 @@ test("S9 a keyboard swipe is announced in the aria-live region, with the next ca
   const log = page.getByRole("log", { name: "Announcements" });
   await expect(log).toContainText(`Liked the room in ${place}.`);
   await expect(log).toContainText(/Next: .+, \$[\d,]+ a month, \d+% match\./);
+  await expect(page.getByTestId("upnext-strip")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/strip-after-swipe-640.png` }); // the strip's moves (▲ / ▼, New), if the re-rank moved any
   await page.keyboard.press("ArrowLeft");
   await expect(log).toContainText(/Passed on the room in .+\./);
   await page.context().close();
@@ -226,7 +237,18 @@ test("S9 motion on: the trust chain lights up left to right, and the before/afte
   const top = subletter.locator('[data-testid="swipe-card"]:not([inert])');
   await expect(top).toBeVisible();
   const before = await top.getAttribute("data-listing-id");
-  await subletter.waitForTimeout(1000); // let the page settle so the next card's light-up is sampled every frame
+  // Let the page settle (no read on its way for 800 ms) so the next card's light-up is sampled every frame.
+  let inFlight = 0;
+  let lastActivity = Date.now();
+  const settle = (req: { url: () => string }, delta: number) => {
+    if (req.url().endsWith("/api/stream")) return;
+    inFlight += delta;
+    lastActivity = Date.now();
+  };
+  subletter.on("request", (req) => settle(req, 1));
+  subletter.on("requestfinished", (req) => settle(req, -1));
+  subletter.on("requestfailed", (req) => settle(req, -1));
+  await expect.poll(() => inFlight <= 0 && Date.now() - lastActivity > 800, { timeout: 10_000 }).toBe(true);
   await subletter.keyboard.press("ArrowLeft");
   await expect(top).not.toHaveAttribute("data-listing-id", before ?? "");
   const chain = top.locator(".trust__chain");
@@ -263,6 +285,7 @@ test("S9 motion on: the trust chain lights up left to right, and the before/afte
   await expect
     .poll(async () => (await rowsSeen()).every((r) => Math.abs(r.lastDy) < 0.5), { timeout: 4000 })
     .toBe(true); // and ends in its own
+  await now.scrollIntoViewIfNeeded();
   await admin.screenshot({ path: `${SHOTS}/ranking-motion-1280.png` });
   await admin.context().close();
 });

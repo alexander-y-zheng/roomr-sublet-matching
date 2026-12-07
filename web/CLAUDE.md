@@ -1554,3 +1554,43 @@ reads this after the run.
   clock text ("Clock: Wed Dec 09, 2026 09:00.") is the server's and differs from the top bar's format;
   identical toasts can stack after a repeated pick (S4's toast stack); chart text does not grow with
   Presenter zoom; the ranking's open animation has no motion-on test.
+- 2026-12-06 · S9 · Live refresh (`LiveProvider`): a change no longer cancels and restarts reads already
+  on their way. It waits until they land (at most `REFRESH_WAIT_MS` = 300 ms), then refetches every
+  cached read, them included; a read from before the change that is still out after the wait is
+  restarted. Restarting the deck read a swipe had just started held the next card back by a whole read,
+  and the burst of other reads beside it slowed it on the one-process server. First measurement (swipes
+  back to back, before the change): 136-2,370 ms, medians about 570 and 700. After, with the window quiet
+  before each swipe: 101-457 ms, medians 137-202 over five runs (the pacing differs too, so not all
+  of the gain is the change).
+- 2026-12-06 · S9 · The round trip is measured in the page (key press to the next card standing on top),
+  with motion on, at 640 px, eight swipes with the window quiet before each (a presenter swipes every
+  couple of seconds). The test asserts the median under 500 ms and no round over 1 s; a single read on a
+  busy machine can pass 500 ms. Server costs when quiet: about 25 ms per swipe and 65-85 ms per deck
+  read (matching's ORM loading and LightGBM); core matching is not changed in S9.
+- 2026-12-06 · S9 · Screen readers: one polite `role="log"` region per window ("Announcements",
+  `design/Announcer`) gets the swipe results of both decks ("Liked the room in Allston.", "It's a match
+  with Maya!") and then the re-ranked next card ("Next: Brighton, $1,150 a month, 82% match.") or the
+  end of the deck. Toasts keep their own polite status region, so a notification is read once. The
+  Likes you review areas already toast their result and the match overlay is a focused dialog, so they
+  add nothing to the log.
+- 2026-12-06 · S9 · Up next: a card new to the deck (a room that just went live) is marked "New" for 3 s
+  (S7's deferral); moved rows flash green (up) or amber (down). Below 760 px a slim strip above the card
+  shows the next three as whole chips with their moves (S5's deferral), because at 640 px the full queue
+  is below the fold; it repeats the list, so it is `aria-hidden`. A scenario load drops the deck's
+  previous order, so nothing reads as New after a load.
+- 2026-12-06 · S9 · Focus: one ring everywhere, 3 px `--focus` (#36668f, sky's darker shade: 5.2-6.1:1 on
+  every ground; sky itself is 3.0:1 on --surface-2); on a photo it sits inside with a white band. A
+  "Skip to main content" link is every window's first Tab stop and moves focus without a `#main` hash
+  (the window's state lives in its query string). The match overlay traps Tab and gives focus back to
+  where it was (the Like button), or to the main area when Open chat switched the tab (S5's deferral).
+- 2026-12-06 · S9 · The coral button's hover is a shade darker (#e46a50, ink 4.75:1) with a soft lift,
+  not lighter (S5's deferral: the lighter shade read as disabled after a click); hover styles apply only
+  on hover-capable pointers.
+- 2026-12-06 · S9 · Favicon `public/favicon.svg` and the top bar's wordmark share one mark: a coral tile
+  with a cream house whose door is a terracotta heart. No external reference; `theme-color` is the cream.
+- 2026-12-06 · S9 · Empty states keep their titles (drivers and tests know them) and get warmer bodies
+  and icons ("You're all caught up.", "All clear.", "Keep swiping!").
+- 2026-12-06 · S9 · Chart text and axis widths scale with Presenter zoom (`useChartScale`, 14 -> 18 px;
+  S8's deferral). The trust chain's light-up and the ranking's open animation were already built (S4,
+  S8); S9 adds motion-on e2e tests. framer-motion animates opacity and transform through the Web
+  Animations API, so the tests sample computed styles every frame rather than inline styles.

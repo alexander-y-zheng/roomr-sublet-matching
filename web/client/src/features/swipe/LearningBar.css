@@ -54,3 +54,11 @@
   font-weight: 650;
   color: var(--ink);
 }
+
+/* Narrow windows: the ranking mode is in the top bar right above, so the panel drops its copy and
+   stays two short lines (S9 review round 1). */
+@media (max-width: 760px) {
+  .learning__mode {
+    display: none;
+  }
+}

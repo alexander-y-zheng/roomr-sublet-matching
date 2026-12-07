@@ -39,30 +39,36 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
     // restarting it held the next card back by a whole read, and a burst of other reads beside it
     // slowed it down on the one-process server. So the refresh waits until those reads land (at most
     // REFRESH_WAIT_MS), then refetches everything, them included (they may predate the change).
-    // Changes that arrive while a refresh waits are covered by it.
+    // A read that began after the change arrived already has it and is left to finish, unless a later
+    // change arrived during the wait (that read may predate it), or the read it waited on is still out.
+    let timer: number | undefined;
     let waiting = false;
+    let again = false;
     const refreshSoon = () => {
-      if (waiting) return;
+      if (waiting) {
+        again = true;
+        return;
+      }
       const before = queryClient.getQueryCache().findAll({ fetchStatus: "fetching" });
       const until = Date.now() + REFRESH_WAIT_MS;
       waiting = true;
+      again = false;
       const tick = () => {
         const slow = before.some((q) => q.state.fetchStatus === "fetching");
         if (slow && Date.now() < until) {
-          window.setTimeout(tick, 20);
+          timer = window.setTimeout(tick, 20);
           return;
         }
         waiting = false;
-        // A read that began after the change arrived already has it, so it is left to finish; a read
-        // from before it that is still out after the wait is restarted, as it may lack the change.
-        void queryClient.invalidateQueries(undefined, { cancelRefetch: slow });
+        timer = undefined;
+        void queryClient.invalidateQueries(undefined, { cancelRefetch: slow || again });
       };
       tick();
     };
     let last: string | null = null;
     let resetGeneration: string | null = null;
     let generation: string | null | undefined; // undefined until the first change
-    return subscribeLive((change) => {
+    const unsubscribe = subscribeLive((change) => {
       const next = signatureOf(change);
       // The baseline read and the stream's first message can arrive in either order, so a change
       // that carries events reaches the listeners even with a signature already seen (the
@@ -88,6 +94,10 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
         refreshSoon();
       }
     }, deps);
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+    };
   }, [queryClient, deps, listeners]);
 
   return <LiveContext.Provider value={listeners}>{children}</LiveContext.Provider>;

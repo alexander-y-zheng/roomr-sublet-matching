@@ -1,7 +1,7 @@
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
 import { MessageCircle } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../../design/Avatar";
 import { Button } from "../../design/Button";
 import { useReduceMotion } from "../../design/motion";
@@ -41,35 +41,47 @@ export function MatchOverlay({ me, other, place, onOpenChat, onKeepSwiping }: Pr
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onKeepSwiping]);
-  // A modal keeps the keyboard inside it (S9): Tab and Shift+Tab cycle through its buttons, and
-  // closing it puts focus back where it was (the Like button), or on the window's main area when
-  // that control is gone (Open chat switched the tab).
+  // A modal keeps the keyboard inside it (S9): Tab and Shift+Tab cycle through its buttons, even after
+  // a click on the backdrop dropped focus to the page. Closing it puts focus back where it was; a deck
+  // remounts its ✕ Pass / ♥ Like for the next card, so then the new ♥ Like gets it, and the window's
+  // main area when there is none (Open chat switched the tab).
   const panel = useRef<HTMLDivElement>(null);
   // Read while rendering, before the effect above moves focus to Open chat.
   const [before] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
     return () => {
-      if (before && before.isConnected && before !== document.body) before.focus();
-      else document.getElementById("main")?.focus();
+      if (before && before.isConnected && before !== document.body) {
+        before.focus();
+        return;
+      }
+      const main = document.getElementById("main");
+      const like = [...(main?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? [])].find(
+        (b) => b.textContent?.trim() === "♥ Like" && !b.closest("[inert]"),
+      );
+      (like ?? main)?.focus();
     };
   }, [before]);
-  const trap = (event: ReactKeyboardEvent) => {
-    if (event.key !== "Tab" || !panel.current) return;
-    const stops = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    } else if (!panel.current.contains(document.activeElement)) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  useEffect(() => {
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !panel.current) return;
+      const stops = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")];
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      if (!panel.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", trap, true);
+    return () => document.removeEventListener("keydown", trap, true);
+  }, []);
   const slide = reduce ? 0 : 60;
   return (
     <motion.div
@@ -81,7 +93,6 @@ export function MatchOverlay({ me, other, place, onOpenChat, onKeepSwiping }: Pr
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      onKeyDown={trap}
     >
       <div className="match__panel" ref={panel}>
         <div className="match__people" aria-hidden="true">

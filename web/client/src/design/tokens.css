@@ -115,6 +115,16 @@ main:focus {
   outline: none; /* the skip link's target; focus moves on to its first control with Tab */
 }
 
+/* A sticky top bar never covers what the skip link or a focused control scrolls to. */
+main {
+  scroll-margin-top: var(--topbar-h, 0px);
+}
+
+main :focus-visible {
+  scroll-margin-top: calc(var(--topbar-h, 0px) + 0.5rem);
+  scroll-margin-bottom: 6rem; /* clear of the sticky swipe bar */
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

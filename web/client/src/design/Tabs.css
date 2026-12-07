@@ -46,3 +46,19 @@
   line-height: 1.4rem;
   text-align: center;
 }
+
+/* Narrow windows: one row of tabs (S9 review round 1: a wrapped tab bar took two rows at Presenter
+   zoom). Tighter tabs fit all four at 640 px; a row that still overflows scrolls sideways. */
+@media (max-width: 760px) {
+  .tabs__list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 0.75rem;
+  }
+
+  .tabs__tab {
+    flex: none;
+    padding: 0.3rem 0.7rem;
+  }
+}

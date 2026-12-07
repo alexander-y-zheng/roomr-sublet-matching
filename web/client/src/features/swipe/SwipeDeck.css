@@ -120,6 +120,15 @@
   }
 }
 
+/* Presenter zoom in a narrow window: everything is 1.25 times larger, so the photo gives up some height
+   to keep the match % and the photo's label above the swipe bar at first view (S9 review round 1). */
+@media (max-width: 760px) {
+  .presenter-zoom .swipecard .gallery,
+  .presenter-zoom .likes__review .gallery {
+    max-height: min(16vh, 8rem);
+  }
+}
+
 /* ✕ Pass / ♥ Like stay in view while the card scrolls (three windows side by side are short). Only
    the buttons stick, so the bar stays about 80 px tall; the note sits above it in the flow. */
 .deck__actions {
