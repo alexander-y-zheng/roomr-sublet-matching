@@ -1594,3 +1594,19 @@ reads this after the run.
   S8's deferral). The trust chain's light-up and the ranking's open animation were already built (S4,
   S8); S9 adds motion-on e2e tests. framer-motion animates opacity and transform through the Web
   Animations API, so the tests sample computed styles every frame rather than inline styles.
+- 2026-12-06 · S9 · Presenter zoom in a 640 px window (review rounds 1-2): the card's match %, its photo
+  label and its whole row of reasons stand above the sticky ✕ Pass / ♥ Like bar at first view (an e2e
+  check). To get there, below 760 px with zoom on: the tabs stay on one row, the deck's persona card is
+  one compact line plus badges, the learning panel keeps its count and bar but drops the mode line (the
+  top bar shows it) and the weight caption (the bar shows it), the photo is at most 6 rem tall, and the
+  panels sit closer. Without zoom the deck keeps its own mode label (root 11.2). The sublessor's
+  compact status card stacks its photo above the status at zoom, so the photo label stays one line.
+- 2026-12-06 · S9 · Up next moves are counted among the rooms in both the old and the new order, so a room
+  that arrives (just went live, "New") or leaves (held or flagged in another window) shifts nobody; only
+  re-ranked rooms show ▲ / ▼ (review round 2). The admin ranking's downward moves are amber like Up
+  next's, since red means a failure.
+- 2026-12-06 · S9 · The narrow Up next strip shows as many whole chips as fit (three at 640 px, two with
+  Presenter zoom), never a cut-off chip; the full list is below the card.
+- 2026-12-06 · S9 · A room photo's placeholder (`RoomArt`, shown while the image lazy-loads or when it
+  fails) keeps the "Illustrative photo · not this room" label, so the label never jumps when the image
+  arrives (web 3.4: the label is always visible). Rejected the review's suggestion to hide it until load.

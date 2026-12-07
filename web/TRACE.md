@@ -957,10 +957,40 @@ section 11. Each entry is written by the unattended session that built the secti
     the match overlay that returns focus when it closes (S5's deferral), the coral button's hover darker
     instead of lighter (S5's deferral: it read as disabled), hover only on hover-capable pointers.
   - Screen readers: `design/Announcer` (one polite live region per window) announces swipe results in
-    both decks and both review areas ("Liked the room in Allston. Next: ..."), matches included; toasts
-    keep their own polite status region.
+    both decks ("Liked the room in Allston. Next: ..."), matches included; toasts keep their own polite
+    status region. (As built: the two Likes you review areas toast their result and the match overlay
+    is a focused dialog, so they add nothing to the log.)
   - Presenter zoom: chart text scales with it (S8's deferral).
   - Tests: vitest for each piece; Playwright `e2e/s9-polish.spec.ts`: every window at 640 px with
     Presenter zoom has no horizontal scroll (screenshots to `test-results/screens/S9/`), keyboard-only
     walks with a visible focus ring on every stop, the announcer after a swipe, and the swipe
     round-trip timing with motion on (numbers logged here).
+- What was built or changed (files): client only, no API or core change.
+  - Brand: `public/favicon.svg`, `index.html` (favicon, theme color), `design/Wordmark.tsx`, `TopBar`.
+  - Motion: `design/NewRow.tsx` (new rows in Likes you, Matches, the bell, staff items, the landlord
+    queue), `features/swipe/UpNext.tsx` + `.css` ("New" for 3 s, moved rows flash, ▲ / ▼, the slim
+    strip below 760 px), `threshold.ts` (`arrivals`; `rankMoves` counts places among rooms in both
+    orders), `SwipeDeck.tsx` and `Sublessor/SubletterDeck.tsx`.
+  - Live refresh: `api/LiveProvider.tsx` waits up to `REFRESH_WAIT_MS` for reads on their way.
+  - Focus and keyboard: `tokens.css` (`--focus`, one ring, scroll margins under the sticky bars), the
+    skip link in `App.tsx`, `MatchOverlay.tsx` (Tab trap on the document, focus back to the Like
+    button or the next card's), `Button.css` (darker coral hover, hover-capable pointers only).
+  - Screen readers: `design/Announcer.tsx`, `features/swipe/announce.ts`.
+  - Copy: empty states in Matches, Likes you (both), Around Boston, Staff review, the landlord queue.
+  - Presenter zoom at 640 px: `Tabs.css` (one row), `PersonaCard.css` (compact header), `LearningBar.css`,
+    `SwipeDeck.css` (shorter photo, closer panels), `Sublessor.css` (status card stacks), chart text
+    (`Admin/charts.ts` `useChartScale`).
+  - Badges: a Synthetic badge on the room card's sublessor line and on the subletter's Likes you rows.
+  - Tests: `tests/polish.test.tsx`, `tests/refresh.test.tsx`, `tests/tokens.test.ts` (focus ring and
+    hover contrast), `tests/subletter.test.tsx` (`rankMoves`), `e2e/s9-polish.spec.ts`; S5's card check
+    now counts two Synthetic badges (the room's and its sublessor's).
+- Rule or threshold changes: none. `REFRESH_WAIT_MS = 300` (client constant).
+- Measured swipe-to-next-card round trip (key press to the next card on top, in the page, 640 px,
+  motion on, 8 swipes with the window quiet before each; `S9-swipe.json`):
+  - run 1: 143, 127, 115, 114, 140, 255, 138, 103 ms (median 138, max 255); server: swipe POST 13-30 ms,
+    deck GET 66-221 ms;
+  - run 2: 200, 137, 129, 128, 142, 106, 106, 107 ms (median 129, max 200); swipe 14-25 ms, deck 68-144 ms;
+  - run 3 (busier machine): 394, 430, 178, 141, 301, 146, 242, 400 ms (median 301, max 430); deck 76-421 ms;
+  - run 4: 124, 107, 115, 115, 136, 102, 95, 89 ms (median 115, max 136); deck 59-145 ms.
+  - Before the live-refresh change (swipes back to back): 136-2,370 ms, medians about 570 and 700.
+
