@@ -1616,3 +1616,21 @@ reads this after the run.
   (review round 3). The subletter's Likes you rows carry the room's own badge ("Synthetic · real room
   facts" on a scraped room), which covers its fictional sublessor; tabs in a narrow, scrolling tab row
   draw their focus ring just inside the tab, so the row doesn't clip it.
+- 2026-12-06 · S10 · The checklist spec keeps four windows open for both rounds (admin 1280 px, the
+  role windows 640 px) and loads each item's preset from Demo Control with clicks, then waits for each
+  window's top bar read with the new reset generation (a scenario name alone can't tell two LIVE loads
+  apart); the windows follow without a reload, as on stage. The API sets up only what an earlier line
+  covers through the windows, as `demo/tests/test_checklist.py` does. Round 1 saves screenshots.
+- 2026-12-06 · S10 · A scenario load drops the window's `tab`, `match` and `listing` URL parameters once
+  per load (`LOAD_SCOPED_PARAMS`; a reload inside a load keeps them): the checklist found Taylor's
+  window opening F10 on the last preset's Matches tab, which hid "No rooms match yet". This also
+  settles S6's deferred `listing` / `match` parameters across loads (ids are reused). The persona pin
+  was already dropped on a load (S4); `zoom` and `page` stay.
+- 2026-12-06 · S10 · L1b is now a line of root section 16.1, and root section 17 lists the React
+  checklist spec next to `test_checklist`.
+- 2026-12-06 · S10 · `start-demo.ps1` never installs anything (offline on demo day): a missing venv,
+  npm or `node_modules` stops it with the command to run. It refuses a busy port and names the process.
+  `-Check` (start, check `/api/health` and `/?role=admin`, stop) exists so the script can be tested in
+  a foreground session; `-NoReset` restarts after a crash without erasing the database. The client is
+  rebuilt when `dist/index.html` is older than any file in `src/`, `public/` or the build configs.
+- 2026-12-06 · S10 · No section is SKIPPED: the only Tier 2 section (S9) was DONE before S10 started.
