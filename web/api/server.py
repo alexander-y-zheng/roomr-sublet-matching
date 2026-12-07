@@ -4,7 +4,9 @@ Routes only read through `core/queries.py` (and the pure deck reads in `core/mat
 Streamlit views do) and write through `core/services.py`, one service per POST (root CLAUDE.md
 section 19). Every POST answers `{ok, message, next_step, data}` with HTTP 200, a refusal
 included (R-UX-01); 4xx is only for a malformed request or an id that names nothing; a Python
-exception becomes a 500 with the same shape and a plain message, never a bare error.
+exception becomes a 500 with the same shape and a plain message, never a bare error. While a
+scenario load rebuilds the database, a read answers 503 with the same shape, `detail:
+{"loading": true}` and `Retry-After` (`HoldWhileLoading`); the client retries it quietly.
 
 The server also serves the built client (`web/client/dist/`) at `/`, with an SPA fallback so
 `/?role=...` and any client path load `index.html`.
@@ -65,22 +67,106 @@ def startup() -> None:
         log.warning("Around Boston is unavailable: the frozen snapshot or the generated pool is missing.")
 
 
-class RefuseWritesWhileLoading:
-    """While a scenario load rebuilds the database, every other POST is refused (HTTP 200, the
-    refusal shape) instead of writing into a half-built database whose ids the load reuses. Pure
-    ASGI, so the live stream is never wrapped."""
+LOAD_PATH = "/api/admin/scenario"
+# Reads a load never holds back: the top bar (it shows the load itself), the live stream and its
+# signature fallback (they announce the load's end), and the photo files and credits (no database).
+OPEN_DURING_LOAD = ("/api/health", "/api/stream", "/api/signature", "/api/photo-credits", "/api/photos/")
+LOADING_RETRY_AFTER = "1"
+
+
+class HoldWhileLoading:
+    """A scenario load erases the database and rebuilds it through many separate commits, so for a
+    second or two the database is half built. Nothing may use it then:
+
+    - Every other POST is refused (HTTP 200, the refusal shape) instead of writing into a database
+      whose ids the load reuses.
+    - Every API read answers 503 `{message, next_step, detail: {"loading": true}}` with
+      `Retry-After`, instead of reading half-built rows (a 500 from a query that expects whole
+      data, or a partial answer). That includes a read that was already running when the load
+      began, or that a whole load ran under: `epoch` moves when a load request starts and when it
+      ends, so a read whose epoch moved (or that ends while a load runs) is answered 503 too,
+      whatever it computed. The client retries those quietly (`src/api/client.ts`, `retryRead`).
+
+    Only loads made through this server are seen (the lock lives in this process): a Streamlit
+    window loading a preset against the same file is not. Pure ASGI, so the live stream is never
+    wrapped."""
 
     def __init__(self, app) -> None:
         self.app = app
+        self.epoch = 0  # moves at the start and end of each load request (event loop thread only)
+        self.loads = 0  # load requests in flight: covers the moments before the lock is taken and after it is freed
 
     async def __call__(self, scope, receive, send) -> None:
-        if (scope["type"] == "http" and scope["method"] == "POST" and scope["path"].startswith("/api/")
-                and scope["path"] != "/api/admin/scenario" and services.scenario_loading()):
-            message, next_step = services.SCENARIO_LOADING
-            response = JSONResponse(ResultOut(ok=False, message=message, next_step=next_step).model_dump(mode="json"))
-            await response(scope, receive, send)
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if not path.startswith("/api/"):
+            await self.app(scope, receive, send)
             return
-        await self.app(scope, receive, send)
+        method = scope["method"]
+        if path == LOAD_PATH and method == "POST":
+            self.epoch += 1
+            self.loads += 1
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                self.loads -= 1
+                self.epoch += 1
+            return
+        if method == "POST":
+            if self._loading_now():
+                message, next_step = services.SCENARIO_LOADING
+                response = JSONResponse(ResultOut(ok=False, message=message, next_step=next_step).model_dump(mode="json"))
+                await response(scope, receive, send)
+                return
+            await self.app(scope, receive, send)
+            return
+        if method not in ("GET", "HEAD") or path.startswith(OPEN_DURING_LOAD):
+            await self.app(scope, receive, send)
+            return
+        await self._read(scope, receive, send)
+
+    def _loading_now(self) -> bool:
+        return self.loads > 0 or services.scenario_loading()
+
+    def _overlapped(self, start: int) -> bool:
+        return self.epoch != start or self._loading_now()
+
+    async def _read(self, scope, receive, send) -> None:
+        if self._loading_now():
+            await self._loading(scope, receive, send)
+            return
+        start = self.epoch
+        held = False  # this read's own answer was replaced by the 503
+        sent = False  # this read's own answer started going out
+
+        async def guarded(message) -> None:
+            nonlocal held, sent
+            if held:
+                return
+            if message["type"] == "http.response.start" and self._overlapped(start):
+                held = True
+                await self._loading(scope, receive, send)
+                return
+            if message["type"] == "http.response.start":
+                sent = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, guarded)
+        except Exception:
+            if held:  # the 503 already went out whole; the read's own failure is moot
+                log.info("A read of %s failed after its 503 (loading) went out.", scope["path"])
+                return
+            if sent or not self._overlapped(start):
+                raise
+            log.info("A read of %s overlapped a scenario load; answered 503 (loading).", scope["path"])
+            await self._loading(scope, receive, send)
+
+    @staticmethod
+    async def _loading(scope, receive, send) -> None:
+        message, next_step = services.SCENARIO_LOADING
+        response = JSONResponse(ErrorOut(message=message, next_step=next_step, detail={"loading": True}).model_dump(mode="json"),
+                                status_code=503, headers={"Retry-After": LOADING_RETRY_AFTER})
+        await response(scope, receive, send)
 
 
 def _error(status: int, message: str, next_step: str = "", detail: object = None) -> JSONResponse:
@@ -125,7 +211,7 @@ def create_app(client_dist: Path = CLIENT_DIST, *, heartbeat_seconds: float = HE
                   telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False})
     app.state.broadcaster = broadcaster
     app.state.heartbeat_seconds = heartbeat_seconds
-    app.add_middleware(RefuseWritesWhileLoading)
+    app.add_middleware(HoldWhileLoading)
     add_error_handlers(app)
     for router in (session.router, live_router, subletter.router, sublessor.router, matches.router,
                    landlord.router, admin.router, market.router, photos.router):

@@ -57,17 +57,41 @@ export type DataNotes = Schemas["DataNotesOut"];
 export type WindowRole = "subletter" | "sublessor" | "landlord" | "admin";
 
 /** A request the server couldn't answer (network down, or a non-2xx status). A 4xx or 500 from
- * the API carries the server's own `message` and `next_step` when it sent them. */
+ * the API carries the server's own `message` and `next_step` when it sent them. `loading` marks
+ * the server's 503 while a scenario load rebuilds the database: not a failure, the read is retried
+ * (`retryRead`). */
 export class ApiError extends Error {
   readonly status: number | null;
   readonly nextStep: string;
+  readonly loading: boolean;
 
-  constructor(message: string, status: number | null, nextStep = "") {
+  constructor(message: string, status: number | null, nextStep = "", loading = false) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.nextStep = nextStep;
+    this.loading = loading;
   }
+}
+
+/** How often, and how quickly, a read held back by a scenario load is retried: every 250 ms for up
+ * to 15 s (a load takes 1-3 s). Any other failed read is retried once, as before. */
+export const LOAD_RETRY_MS = 250;
+export const LOAD_RETRIES = 60;
+
+export function isLoading(error: unknown): boolean {
+  return error instanceof ApiError && error.loading;
+}
+
+/** The QueryClient's `retry`: a read the server held back during a load is retried until the load
+ * ends, so the window shows its loading state, never an error card. */
+export function retryRead(failureCount: number, error: unknown): boolean {
+  return isLoading(error) ? failureCount < LOAD_RETRIES : failureCount < 1;
+}
+
+/** The QueryClient's `retryDelay`: quick for a load, TanStack Query's own backoff otherwise. */
+export function retryReadDelay(failureCount: number, error: unknown): number {
+  return isLoading(error) ? LOAD_RETRY_MS : Math.min(1000 * 2 ** failureCount, 30000);
 }
 
 async function send<T>(path: string, init: RequestInit): Promise<T> {
@@ -80,14 +104,17 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   if (!response.ok) {
     let message = `The server answered ${response.status}.`;
     let nextStep = "";
+    let loading = false;
     try {
-      const body = (await response.json()) as { message?: unknown; next_step?: unknown };
+      const body = (await response.json()) as { message?: unknown; next_step?: unknown; detail?: unknown };
       if (typeof body.message === "string") message = body.message;
       if (typeof body.next_step === "string") nextStep = body.next_step;
+      const detail = body.detail as { loading?: unknown } | null | undefined;
+      loading = response.status === 503 && typeof detail === "object" && detail !== null && detail.loading === true;
     } catch {
       // not JSON: keep the status line
     }
-    throw new ApiError(message, response.status, nextStep);
+    throw new ApiError(message, response.status, nextStep, loading);
   }
   return (await response.json()) as T;
 }

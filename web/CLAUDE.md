@@ -437,6 +437,10 @@ room looks the same in every window and after every reload:
   - Never let a Python exception reach the client as a bare 500 without a message. A global
     handler returns `{ok:false, message:"Something went wrong on our side.", next_step:"Try
     again, or reload the window."}` and logs the traceback to the console.
+  - While a scenario load rebuilds the database, an API read answers 503 `{ok:false, message:"A
+    scenario is loading right now.", next_step, detail:{loading:true}}` with `Retry-After: 1`, and the
+    client retries it quietly (`retryRead`); health, the live stream, its signature and the photos stay
+    open. Writes keep their 200 refusal. (Added after S10; see the decisions log, 2026-12-07.)
 - **Shared types.**
   - Pydantic models in `schemas.py` mirror the dataclasses in `core/queries.py`.
   - Generate TypeScript types from `/openapi.json` with `openapi-typescript`, into
@@ -1666,3 +1670,18 @@ reads this after the run.
   card is a `div` with that `aria-label` (the article inside is "Room in ..."), so the test could pass
   only when the room arrived in Up next. In a full e2e run it arrives on top and the test failed 3 of 3;
   it now uses `getByLabel`. Nothing is weakened: both arrival cases are checked as before.
+- 2026-12-07 · fix after S10 · Reads during a scenario load (closes the two S10 known limits above: the
+  mid-load 500 from `queries.matches_for` and the household rank's `next(...)`). The core is unchanged;
+  the API holds reads back instead: `HoldWhileLoading` (`web/api/server.py`, replacing
+  `RefuseWritesWhileLoading`) answers every API GET 503 `{message, next_step, detail: {"loading": true}}`
+  with `Retry-After: 1` while a load runs, and also a read that overlapped one (it began before the
+  load, or a whole load ran under it: an epoch moves at the start and end of each load request, and a
+  count of load requests in flight covers the moments before the lock is taken and after it is freed),
+  whatever that read computed, so no window sees a 500 or half-built rows. Open during a load: `/api/health`
+  (the top bar shows the load), `/api/stream` and `/api/signature` (they announce its end), the photo
+  files and credits (no database). Writes keep their 200 refusal (R-UX-01). The client treats that 503
+  as "still loading", not an error: `retryRead` retries it every 250 ms for up to 15 s, so a panel shows
+  its loading state, never its error card; any other failed read is retried once, as before. Only loads
+  made through this server are seen (the lock is per process), so a Streamlit window loading against
+  the same file is not covered. Rejected: building a preset in one transaction (the clean fix, but
+  every service opens its own transaction; too large a core change before the demo).
