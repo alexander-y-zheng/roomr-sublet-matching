@@ -1086,7 +1086,8 @@ section 11. Each entry is written by the unattended session that built the secti
   - Client unit (`npm test -- --run`): 216 passed in 15 files.
   - End to end: the whole suite in one run (`npx playwright test`), 114 passed in 6.2 min, the
     checklist spec's 59 (both rounds, one server) included. `checklist.spec.ts` alone passed 59 of 59
-    in seven of its nine runs on this branch (the two failures are under "What broke").
+    in six of its eight full runs on this branch; the other two failed on L12's tab race (under "What
+    broke") and on two wrong checks of my own in L6 and F5 (review round 2 log).
   - `start-demo.ps1 -Check` from a fresh `powershell -NoProfile`: passed on a temporary database
     (demo\demo.db untouched), again after touching `src/main.tsx` (rebuilt) and with
     `-Scenario F3_LANDLORD_TIMEOUT`; with a Roomr server already running on demo\demo.db, a normal
