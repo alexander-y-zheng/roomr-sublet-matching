@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Roomr</title>
+  <rect width="64" height="64" rx="16" fill="#E8735A"/>
+  <path d="M13 30.5 32 14l19 16.5V48a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4Z" fill="#FBF6EF"/>
+  <path d="M32 46c-7-5-9-8.5-9-11a4.5 4.5 0 0 1 9-1.2 4.5 4.5 0 0 1 9 1.2c0 2.5-2 6-9 11Z" fill="#C4553B"/>
+</svg>

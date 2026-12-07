@@ -163,6 +163,15 @@ describe("S5 swipe threshold logic (web 5.3)", () => {
     expect(moves.get(3)).toBe(-1);
   });
 
+  it("S9 a room that arrives or leaves elsewhere shifts nobody: only re-ranked rooms move", () => {
+    expect(rankMoves([1, 2, 3], [1, 9, 2, 3], new Set()).size).toBe(0); // 9 just went live
+    expect(rankMoves([1, 2, 3, 4], [1, 3, 4], new Set()).size).toBe(0); // 2 went on hold elsewhere
+    const moves = rankMoves([1, 2, 3], [9, 3, 1, 2], new Set());
+    expect(moves.get(3)).toBe(2);
+    expect(moves.get(1)).toBe(-1);
+    expect(moves.get(2)).toBe(-1);
+  });
+
   it("S11 opens on photo_start, or the next photo when the last card opened on the same one", () => {
     expect(openingPhoto(["a", "b"], 0, null)).toBe(0);
     expect(openingPhoto(["a", "b"], 1, null)).toBe(1);

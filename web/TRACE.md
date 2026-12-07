@@ -937,3 +937,113 @@ section 11. Each entry is written by the unattended session that built the secti
   from the back row)? It needs one more field on `RankRowOut`.
 - Steering (team writes this):
 - Verification (team writes this):
+
+### 2026-12-06 18:30 · S9: Motion and polish
+- Prompt (summary): unattended run of section S9 (web/CLAUDE.md 5.3 and 11): finish and tune the
+  motion, empty states, favicon and wordmark, focus and keyboard paths, an aria-live region, Presenter
+  zoom at 640 px, and measure the swipe-to-next-card round trip; tests, review loop, PR, merge.
+- Plan: client only, no API change.
+  - Brand: `public/favicon.svg` (the Roomr mark: a house with a heart door on coral) linked from
+    `index.html` with a theme color; `design/Wordmark.tsx` (the mark plus "Roomr" in Fraunces) in the
+    top bar.
+  - Motion: Up next marks rooms new to the queue ("New", S7's deferral) and tints moved rows; a slim
+    Up next strip above the card below 760 px, so the re-rank is in view at 640 px (S5's deferral);
+    a shared `design/NewRow` enter animation for Likes you (both windows), the Matches list and the
+    bell list (queues, staff items and chat already animate); trust chain light-up kept, with a
+    motion-on test; the before/after ranking gets a motion-on test (S8's deferral).
+  - Copy: friendlier empty-state bodies (titles unchanged: drivers and tests know them), icons where
+    missing.
+  - Focus and keyboard: a darker focus ring (`--focus`), a "Skip to main content" link, a focus trap in
+    the match overlay that returns focus when it closes (S5's deferral), the coral button's hover darker
+    instead of lighter (S5's deferral: it read as disabled), hover only on hover-capable pointers.
+  - Screen readers: `design/Announcer` (one polite live region per window) announces swipe results in
+    both decks ("Liked the room in Allston. Next: ..."), matches included; toasts keep their own polite
+    status region. (As built: the two Likes you review areas toast their result and the match overlay
+    is a focused dialog, so they add nothing to the log.)
+  - Presenter zoom: chart text scales with it (S8's deferral).
+  - Tests: vitest for each piece; Playwright `e2e/s9-polish.spec.ts`: every window at 640 px with
+    Presenter zoom has no horizontal scroll (screenshots to `test-results/screens/S9/`), keyboard-only
+    walks with a visible focus ring on every stop, the announcer after a swipe, and the swipe
+    round-trip timing with motion on (numbers logged here).
+- What was built or changed (files): client only, no API or core change.
+  - Brand: `public/favicon.svg`, `index.html` (favicon, theme color), `design/Wordmark.tsx`, `TopBar`.
+  - Motion: `design/NewRow.tsx` (new rows in Likes you, Matches, the bell, staff items, the landlord
+    queue), `features/swipe/UpNext.tsx` + `.css` ("New" for 3 s, moved rows flash, ▲ / ▼, the slim
+    strip below 760 px), `threshold.ts` (`arrivals`; `rankMoves` counts places among rooms in both
+    orders), `SwipeDeck.tsx` and `Sublessor/SubletterDeck.tsx`.
+  - Live refresh: `api/LiveProvider.tsx` waits up to `REFRESH_WAIT_MS` for reads on their way.
+  - Focus and keyboard: `tokens.css` (`--focus`, one ring, scroll margins under the sticky bars), the
+    skip link in `App.tsx`, `MatchOverlay.tsx` (Tab trap on the document, focus back to the Like
+    button or the next card's), `Button.css` (darker coral hover, hover-capable pointers only).
+  - Screen readers: `design/Announcer.tsx`, `features/swipe/announce.ts`.
+  - Copy: empty states in Matches, Likes you (both), Around Boston, Staff review, the landlord queue.
+  - Presenter zoom at 640 px: `Tabs.css` (one row), `PersonaCard.css` (compact header), `LearningBar.css`,
+    `SwipeDeck.css` (shorter photo, closer panels), `Sublessor.css` (status card stacks), chart text
+    (`Admin/charts.ts` `useChartScale`).
+  - Badges: a Synthetic badge on the room card's sublessor line and on the subletter's Likes you rows.
+  - Tests: `tests/polish.test.tsx`, `tests/refresh.test.tsx`, `tests/tokens.test.ts` (focus ring and
+    hover contrast), `tests/subletter.test.tsx` (`rankMoves`), `e2e/s9-polish.spec.ts`; S5's card check
+    now counts two Synthetic badges (the room's and its sublessor's).
+- Rule or threshold changes: none. `REFRESH_WAIT_MS = 300` (client constant).
+- Measured swipe-to-next-card round trip (key press to the next card on top, in the page, 640 px,
+  motion on, 8 swipes with the window quiet before each; `S9-swipe.json`):
+  - run 1: 143, 127, 115, 114, 140, 255, 138, 103 ms (median 138, max 255); server: swipe POST 13-30 ms,
+    deck GET 66-221 ms;
+  - run 2: 200, 137, 129, 128, 142, 106, 106, 107 ms (median 129, max 200); swipe 14-25 ms, deck 68-144 ms;
+  - run 3 (busier machine): 394, 430, 178, 141, 301, 146, 242, 400 ms (median 301, max 430); deck 76-421 ms;
+  - run 4: 124, 107, 115, 115, 136, 102, 95, 89 ms (median 115, max 136); deck 59-145 ms.
+  - Before the live-refresh change (swipes back to back): 136-2,370 ms, medians about 570 and 700.
+  - Run 5 (final gate): 119, 120, 120, 122, 534, 276, 104, 90 ms (median 120, max 534; one swipe POST
+    took 194 ms on the server while the deck reads beside it took up to 554 ms).
+  - The claim tested: median of 8 under 500 ms and no round over 1 s (Decisions log).
+- Tests run and results (layer: passed/failed counts), final run after the last change:
+  - Python core + Streamlit (`demo/.venv ... pytest -q`, in parts): 623 passed, 3 xfailed (the accepted
+    coverage cells), 0 failed.
+  - API (`pytest -q ../web/api/tests`): 247 passed, 1 skipped, 0 failed.
+  - Client static: typecheck clean; eslint 0 warnings.
+  - Client unit (vitest): 213 passed in 14 files.
+  - End to end (Playwright, all specs, in two parts): 55 passed (5 of them S9's).
+- Review rounds:
+  - Round 1: code 0 blocker / 3 major / 6 minor; visual 0 / 2 / 11. Fixed: a change arriving while a
+    live refresh waited was dropped, so a read that began in between could keep stale data (major; now a
+    later change restarts it, the pending timer is cleared on unmount; `tests/refresh.test.tsx` covers
+    the three cases); the measured numbers and the S9 decisions were not logged yet (two majors; done);
+    at 640 px with Presenter zoom the photo label sat under the sticky swipe bar and the first screen
+    showed no match % (two visual majors; tabs on one row, a compact persona header, a shorter photo,
+    and an e2e check). Minors fixed: the overlay's Tab trap moved to the document, focus returns to the
+    next card's ♥ Like when the deck remounted its buttons, the NewRow test checks the enter animation,
+    a fixed sleep and a CSS chart locator replaced, scroll margins under the sticky bar, the sublessor
+    line's Synthetic badge, the ranking capture scrolled into view, a focus capture and a strip capture.
+  - Round 2: code 0 / 0 / 7; visual 0 / 2 / 5. Fixed: at zoom the card's reasons still sat under the
+    swipe bar (major; the panels above sit closer, the learning panel drops its copy at zoom, the photo
+    is at most 6 rem; e2e asserts the reasons are above the bar); the sublessor swipe capture was taken
+    while the deck loaded (major; the test waits for the spotlight and the deck). Minors fixed: Up next
+    moves counted among rooms in both orders (a room that arrives or leaves shifts nobody), ▲ / ▼ glyphs,
+    amber downward moves on the admin ranking, the deck's own mode label kept without zoom, the
+    sublessor status card stacks at zoom, the overlay finds the Like button by a data attribute, the
+    strip captured after the card faded in, Likes you rows badged.
+  - Round 3: code 0 / 0 / 7; visual 0 / 0 / 7. Clean round. Fixed anyway: the Likes you row carries the
+    room's own badge, the tab focus ring sits inside a scrolling tab row, the trust chain located by its
+    role. Logged: watch-outs need a short scroll at zoom.
+  - Rejected: hiding the illustrative label on the `RoomArt` placeholder until the photo loads (round 2,
+    visual 7): the label stays put so it never jumps, and web 3.4 says it is always visible.
+- What broke and how it was fixed: the previous session ran its round 1 reviewers in the background and
+  hit the usage limit; this session recovered their reports from the session log. Two of its new refresh
+  tests failed: TanStack never cancels a first load with no data (it shares it), so the "still out"
+  case now uses a refetch; and a never-settled `act()` scope stalled the next test. S5's card check
+  matched two Synthetic badges once the sublessor line got its own (it now counts both). One e2e run of
+  the timing test timed out waiting for a quiet window while its page said "No scenario is loaded yet";
+  it passed in four later runs and the cause wasn't found (noted for S10's checklist run).
+- Open questions for the team: at Presenter zoom on a 640 x 1000 window the watch-outs need a short
+  scroll; is that acceptable, or should zoom be used only on wider windows? The sublessor window puts its
+  tabs below the spotlight and the status card, so at zoom Swipe subletters / Likes you / Matches are
+  about 1,500 px down.
+- Deferred minor findings: tests for the empty-state copy and for NewRow inside each list; the sublessor
+  deck's announcements and "New" marker untested; `fitsWidth` skips text clipped inside a box that fits;
+  real-time sleeps in the refresh tests; CSS selectors inside the motion-sampling script; the landlord's
+  keyboard walk runs on an empty queue; the overlay's trap stays on during its 200 ms exit; a long gap
+  between the card and the full Up next list; landlord queue items are tall at zoom; ranking rows of
+  different heights across the two columns; the Demo clock's jump buttons spread apart; the dashboard's
+  "none signed yet" at the big-number size; rent on the ranking rows (S8).
+- Steering (team writes this):
+- Verification (team writes this):

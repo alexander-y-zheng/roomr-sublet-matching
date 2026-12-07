@@ -1,3 +1,5 @@
+import { useSearchParam } from "../../session/url";
+
 /** Chart colors for the admin window (validated with the dataviz skill's palette checker on the
  * white card surface: lightness band, chroma floor, color-blind and normal-vision separation, 3:1
  * contrast). Text never wears these; legends and tables carry identity too. */
@@ -25,3 +27,11 @@ export const CURVE_SERIES: { method: string; color: string; dash?: string }[] = 
   { method: "Hybrid", color: CHART.hybrid, dash: "9 4" },
   { method: "Random order", color: CHART.baseline, dash: "2 4" },
 ];
+
+/** Chart text and sizes that follow Presenter zoom (S9): recharts draws in px, so the charts don't grow
+ * with the root font size by themselves. `px(n)` scales a length (axis widths, row heights) the same
+ * way: 1.25 under Presenter zoom (web/CLAUDE.md 5.2). */
+export function useChartScale(): { font: number; px: (n: number) => number } {
+  const zoom = useSearchParam("zoom") === "1" ? 1.25 : 1;
+  return { font: Math.round(14 * zoom), px: (n: number) => Math.round(n * zoom) };
+}

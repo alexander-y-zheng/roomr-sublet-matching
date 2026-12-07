@@ -3,6 +3,7 @@ import { MessagesSquare } from "lucide-react";
 import { api, keys } from "../../api/client";
 import { StatusBadge, SyntheticBadge } from "../../design/Badge";
 import { EmptyState } from "../../design/EmptyState";
+import { NewRow, NewRows } from "../../design/NewRow";
 import { Refusal } from "../../design/Refusal";
 import { Chat } from "../chat/Chat";
 import { DealCard } from "./DealCard";
@@ -31,7 +32,7 @@ export function Matches({ userId, personaKey }: Props) {
   if (list.length === 0) {
     return (
       <EmptyState title="No matches yet" icon={<MessagesSquare />}>
-        A match needs a like from both sides. Chat opens when you match.
+        When you both say yes, the match and its chat open here. Keep swiping!
       </EmptyState>
     );
   }
@@ -42,24 +43,26 @@ export function Matches({ userId, personaKey }: Props) {
     <div className="matches">
       {list.length > 1 && (
         <ul className="matches__list" aria-label="Your matches">
-          {list.map((m) => (
-            <li key={m.id}>
-              <button
-                type="button"
-                className={m.id === open.id ? "matches__pick matches__pick--on" : "matches__pick"}
-                aria-pressed={m.id === open.id}
-                onClick={() => setParams({ [MATCH_PARAM]: String(m.id) })}
-              >
-                <span className="matches__who">
-                  {m.other_name} · {m.neighborhood}
-                </span>
-                <span className="matches__badges">
-                  <SyntheticBadge />
-                  <StatusBadge status={m.status} label={m.status_label} />
-                </span>
-              </button>
-            </li>
-          ))}
+          <NewRows>
+            {list.map((m) => (
+              <NewRow key={m.id}>
+                <button
+                  type="button"
+                  className={m.id === open.id ? "matches__pick matches__pick--on" : "matches__pick"}
+                  aria-pressed={m.id === open.id}
+                  onClick={() => setParams({ [MATCH_PARAM]: String(m.id) })}
+                >
+                  <span className="matches__who">
+                    {m.other_name} · {m.neighborhood}
+                  </span>
+                  <span className="matches__badges">
+                    <SyntheticBadge />
+                    <StatusBadge status={m.status} label={m.status_label} />
+                  </span>
+                </button>
+              </NewRow>
+            ))}
+          </NewRows>
         </ul>
       )}
       <div className="matches__open">

@@ -2,8 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Heart } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError, keys, type ApiResult, type ListingCard } from "../../api/client";
+import { Badge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { EmptyState } from "../../design/EmptyState";
+import { NewRow, NewRows } from "../../design/NewRow";
 import { Refusal } from "../../design/Refusal";
 import { useToast } from "../../design/Toast";
 import { formatMoney } from "../../format";
@@ -87,21 +89,23 @@ export function LikesYou({ userId, reasons, onMatch }: Props) {
       {refusal && !refusal.ok && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
       {cards.length === 0 ? (
         <EmptyState title="No likes yet" icon={<Heart />}>
-          When a household likes your profile, their room shows up here. A match needs a like from both sides.
+          When a household likes your profile, their room lands here. Like it back and you&apos;re matched.
         </EmptyState>
       ) : (
         <ul className="likes__list" aria-label="Rooms whose household liked you">
-          {cards.map((c) => (
-            <li key={c.listing_id} className="likes__row">
-              <span className="likes__pct">{c.match_pct}%</span>
-              <span className="likes__what">
-                <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name}
-              </span>
-              <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
-                Review
-              </Button>
-            </li>
-          ))}
+          <NewRows>
+            {cards.map((c) => (
+              <NewRow key={c.listing_id} className="likes__row">
+                <span className="likes__pct">{c.match_pct}%</span>
+                <span className="likes__what">
+                  <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name} <Badge tone="neutral">{c.badge}</Badge>
+                </span>
+                <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
+                  Review
+                </Button>
+              </NewRow>
+            ))}
+          </NewRows>
         </ul>
       )}
     </div>

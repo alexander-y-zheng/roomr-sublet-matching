@@ -42,7 +42,7 @@ export function SwipeButtons({ onPass, onLike, reasons, busy = false, disabled =
         >
           ✕ Pass
         </Button>
-        <Button size="lg" busy={busy} disabled={disabled} onClick={onLike}>
+        <Button size="lg" busy={busy} disabled={disabled} onClick={onLike} data-swipe-like="">
           ♥ Like
         </Button>
       </div>

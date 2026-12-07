@@ -8,6 +8,7 @@ import { formatDemoClock } from "../format";
 import { ROLE_LABELS, type Role } from "../role";
 import { useSession, type Session } from "../session/SessionProvider";
 import { setParams, useSearchParam } from "../session/url";
+import { Wordmark } from "./Wordmark";
 import "./TopBar.css";
 
 export const NO_SCENARIO = "No scenario is loaded yet, or one is loading right now.";
@@ -129,7 +130,7 @@ export function TopBar({ role, data, error }: Props) {
     <header className={keep ? "topbar topbar--keep" : "topbar"} ref={bar}>
       <div className="topbar__row">
         <div className="topbar__brand">
-          <p className="topbar__wordmark">Roomr</p>
+          <Wordmark />
           {role && <span className="topbar__role">{ROLE_LABELS[role]}</span>}
         </div>
         <div className="topbar__tools">

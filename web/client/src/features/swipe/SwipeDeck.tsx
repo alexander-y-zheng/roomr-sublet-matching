@@ -11,8 +11,9 @@ import { LearningBar } from "./LearningBar";
 import { RoomCard } from "./RoomCard";
 import { SwipeButtons, type PassReason } from "./SwipeButtons";
 import { DragCard, failure, type Motion } from "./DragCard";
-import { openingPhoto, rankMoves, type SwipeDirection } from "./threshold";
-import { UpNext } from "./UpNext";
+import { arrivals, openingPhoto, rankMoves, type SwipeDirection } from "./threshold";
+import { UpNext, UpNextStrip } from "./UpNext";
+import { useSwipeAnnouncer } from "./announce";
 import "./SwipeDeck.css";
 
 export const MATCH_KIND = "match_created";
@@ -66,6 +67,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
   const [seenCf] = useState(() => new Set<number>());
   const [order, setOrder] = useState<{ ids: number[]; at: number } | null>(null);
   const [moves, setMoves] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set());
 
   if (noteDefault !== noteSeed) {
     // The demo values arrived after the deck: prefill the note unless it was already typed in.
@@ -98,15 +100,24 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
     if (order) {
       const moved = rankMoves(order.ids, ids, gone);
       if (moved.size > 0) setMoves(moved);
+      const added = arrivals(order.ids, ids);
+      if (added.size > 0) setFresh(added);
     }
     setOrder({ ids, at: deck.dataUpdatedAt });
   }
+  // A scenario load drops the cached deck: the next read starts a new order, so nothing in it is "New".
+  if (!data && order) setOrder(null);
 
   useEffect(() => {
     if (moves.size === 0) return;
     const timer = window.setTimeout(() => setMoves(new Map()), MOVES_SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [moves]);
+  useEffect(() => {
+    if (fresh.size === 0) return;
+    const timer = window.setTimeout(() => setFresh(new Set()), MOVES_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [fresh]);
 
   // Keep today's top pick fixed for the demo day (root 11.4; S1: the client posts it).
   const posted = useRef<string | null>(null);
@@ -136,6 +147,12 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
     setOpened({ id: top.listing_id, start: openingPhoto(top.photos.map((p) => p.src), top.photo_start, lastPhoto) });
   }
   const start = top && opened?.id === top.listing_id ? opened.start : 0;
+  const speech = useSwipeAnnouncer(
+    top?.listing_id ?? null,
+    waiting,
+    top ? `${top.neighborhood}, ${formatMoney(top.rent)} a month, ${top.match_pct}% match` : null,
+    "No more rooms on Roomr right now.",
+  );
 
   const commit = async (dir: SwipeDirection, reason: string | null = null) => {
     if (!top || busy) return;
@@ -154,6 +171,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
     if (liked) holdBack(MATCH_KIND);
     const restore = (why: { message: string; next_step: string }) => {
       if (liked) releaseHoldBack(MATCH_KIND);
+      speech.cancel();
       setMotionState({ dir, back: true, reduce });
       setGone((g) => {
         const next = new Set(g);
@@ -181,6 +199,9 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
       setDetail(null);
       setNote(noteDefault);
       const matchId = typeof result.data?.match_id === "number" ? result.data.match_id : null;
+      speech.said(
+        `${liked ? "Liked" : "Passed on"} the room in ${card.neighborhood}.${result.data?.matched ? ` It's a match with ${card.sublessor_name}!` : ""}`,
+      );
       if (result.data?.matched && matchId !== null) {
         holdBack(MATCH_KIND); // the overlay is the news here; the bell still lists it
         onMatch({ matchId, other: card.sublessor_name, place: card.neighborhood });
@@ -225,6 +246,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
   if (!data) return <p aria-busy="true">Loading your deck…</p>;
 
   const rest = cards.filter((c) => c.listing_id !== top?.listing_id);
+  const queue = rest.map((c) => ({ id: c.listing_id, title: c.neighborhood, detail: formatMoney(c.rent), spoken: `${formatMoney(c.rent)} a month`, pct: c.match_pct }));
   return (
     <div className="deck">
       <LearningBar nSwipes={data.n_swipes} cfWeight={data.cf_weight} modeLabel={data.mode_label} roomsLeft={cards.length} />
@@ -233,6 +255,7 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
       ) : (
         <div className="split">
           <div className="deck__main">
+            <UpNextStrip items={queue} moves={moves} arrivals={fresh} />
             <div className="deck__stack" ref={stack} style={stackHeight ? { minHeight: stackHeight } : undefined}>
               <AnimatePresence initial={false} custom={motionState}>
                 {top && (
@@ -283,8 +306,9 @@ export function SwipeDeck({ userId, reasons, noteMax, noteDefault, onMatch, paus
             {refusal && <Refusal message={refusal.message} nextStep={refusal.next_step} onDismiss={() => setRefusal(null)} />}
           </div>
           <UpNext
-            items={rest.map((c) => ({ id: c.listing_id, title: c.neighborhood, detail: formatMoney(c.rent), spoken: `${formatMoney(c.rent)} a month`, pct: c.match_pct }))}
+            items={queue}
             moves={moves}
+            arrivals={fresh}
           />
         </div>
       )}

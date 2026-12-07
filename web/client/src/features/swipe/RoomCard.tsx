@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { CalendarDays, Star, TrainFront, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ListingCard, Reason } from "../../api/client";
-import { Badge, VerifiedBadge } from "../../design/Badge";
+import { Badge, SyntheticBadge, VerifiedBadge } from "../../design/Badge";
 import { Chip } from "../../design/Chip";
 import { PhotoGallery } from "../../design/PhotoGallery";
 import { TrustChain } from "../../design/TrustChain";
@@ -146,7 +146,8 @@ export function RoomCard({ card, photoStart, likedDetail = null, onToggleDetail,
           <Users aria-hidden="true" />
           <span>
             Sublessor: {card.sublessor_name}
-            {card.sublessor_school ? `, ${card.sublessor_school}` : ""} · Roommates staying: {roommates}
+            {card.sublessor_school ? `, ${card.sublessor_school}` : ""} · Roommates staying: {roommates}{" "}
+            <SyntheticBadge />
           </span>
         </p>
         {card.facts.length > 0 && (

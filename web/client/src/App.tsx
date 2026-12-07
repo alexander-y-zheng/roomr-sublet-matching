@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { api, ApiError, keys } from "./api/client";
 import { LiveProvider } from "./api/LiveProvider";
 import type { LiveDeps } from "./api/live";
+import { AnnouncerProvider } from "./design/Announcer";
 import { Card } from "./design/Card";
 import { Footer } from "./design/Footer";
 import { ToastProvider } from "./design/Toast";
@@ -32,18 +33,28 @@ function WindowPicker() {
   );
 }
 
+/** "Skip to main content" moves focus without touching the URL (the window's state lives in its query
+ * string, and a #main hash would add a Back-button step). */
+function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault();
+  document.getElementById("main")?.focus();
+}
+
 function Shell({ role }: { role: Role | null }) {
   const page = useSearchParam("page");
   const health = useQuery({ queryKey: keys.health, queryFn: api.health });
   const scenarioReady = Boolean(health.data?.ok && health.data.top?.scenario);
   return (
     <div className="app">
+      <a className="skip-link" href="#main" onClick={skipToMain}>
+        Skip to main content
+      </a>
       <TopBar
         role={role}
         data={health.data}
         error={health.isError ? { status: health.error instanceof ApiError ? health.error.status : null } : null}
       />
-      <main className="app__main">
+      <main className="app__main" id="main" tabIndex={-1}>
         {page === "credits" ? (
           <PhotoCredits />
         ) : page === "design" ? (
@@ -81,13 +92,15 @@ export function App({ liveDeps }: { liveDeps?: LiveDeps }) {
     <MotionConfig reducedMotion="user">
       <LiveProvider deps={liveDeps}>
         <ToastProvider>
-          {role ? (
-            <SessionProvider role={role}>
-              <Shell role={role} />
-            </SessionProvider>
-          ) : (
-            <Shell role={null} />
-          )}
+          <AnnouncerProvider>
+            {role ? (
+              <SessionProvider role={role}>
+                <Shell role={role} />
+              </SessionProvider>
+            ) : (
+              <Shell role={null} />
+            )}
+          </AnnouncerProvider>
         </ToastProvider>
       </LiveProvider>
     </MotionConfig>

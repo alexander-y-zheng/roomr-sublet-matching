@@ -144,7 +144,8 @@ test("L4 L5 the deck explains each card, and 8 swipes grow the counter and bar a
   expect(await watchouts.count()).toBeLessThanOrEqual(2);
   await expect(learning(page).getByText("Ranked by: hybrid model")).toBeVisible();
   await expect(card(page).getByRole("button", { name: /Chain of trust/ })).toBeVisible();
-  await expect(card(page).getByText(/^Synthetic/)).toBeVisible();
+  await expect(card(page).getByText(/^Synthetic/)).toHaveCount(2); // the room and its sublessor (R-DATA-02; S9)
+  await expect(card(page).getByText(/^Synthetic/).first()).toBeVisible();
   await expect(card(page).getByRole("img", { name: "Illustrative photo · not this room" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/l4-deck-1280.png`, fullPage: true });
 

@@ -57,3 +57,36 @@
 .persona--compact .persona__line {
   margin: 0 0 0.25rem;
 }
+
+/* Above a deck in a narrow window (S9 review round 1: at 640 px with Presenter zoom the card's match %
+   fell below the fold): name, school and badges flow on one or two lines. */
+@media (max-width: 760px) {
+  .persona--compact {
+    padding: 0.5rem 0.85rem;
+  }
+
+  .persona--compact .persona__head {
+    gap: 0.6rem;
+  }
+
+  .persona--compact .persona__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.6rem;
+  }
+
+  .persona--compact .persona__name {
+    font-size: 1.25rem;
+  }
+
+  .persona--compact .persona__line {
+    margin: 0;
+  }
+
+  /* The initials are the deck card's job; here the name, school and badges get the whole width, so the
+     badges fit on one line. */
+  .persona--compact .persona__head > :first-child:not(.persona__who) {
+    display: none;
+  }
+}

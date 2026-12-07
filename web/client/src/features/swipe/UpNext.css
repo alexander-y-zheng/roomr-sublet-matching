@@ -101,3 +101,140 @@
 .upnext__move--down {
   color: var(--amber-ink);
 }
+
+/* "New": a card new to the deck (a room that just went live), S9. */
+.upnext__move--new {
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--sky-tint);
+  color: var(--sky-ink);
+  font-size: 0.8125rem;
+}
+
+/* A moved row flashes its direction's tint once (S9: "watch the order change"); the global
+   reduced-motion rule in tokens.css cuts it to an instant. */
+.upnext__row--up,
+.upstrip__item--up {
+  animation: upnext-flash-up 1.6s ease-out;
+}
+
+.upnext__row--down,
+.upstrip__item--down {
+  animation: upnext-flash-down 1.6s ease-out;
+}
+
+.upnext__row--new,
+.upstrip__item--new {
+  animation: upnext-flash-new 1.6s ease-out;
+}
+
+@keyframes upnext-flash-up {
+  0%,
+  35% {
+    background: var(--sage-tint);
+    box-shadow: inset 0 0 0 2px var(--sage);
+  }
+}
+
+@keyframes upnext-flash-down {
+  0%,
+  35% {
+    background: var(--amber-tint);
+    box-shadow: inset 0 0 0 2px var(--amber);
+  }
+}
+
+@keyframes upnext-flash-new {
+  0%,
+  35% {
+    background: var(--sky-tint);
+    box-shadow: inset 0 0 0 2px var(--sky);
+  }
+}
+
+/* The slim Up next strip above the card, on narrow windows only (S9; the full queue is under the
+   card there). One line: the label, then the next three rooms or people. */
+.upstrip {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .upstrip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+}
+
+.upstrip__label {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+/* One line of whole chips: a chip that doesn't fit wraps onto a second line, which is clipped, so a
+   name is shown in full or not at all (a long single name still ends in an ellipsis). */
+.upstrip__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  min-width: 0;
+  max-height: 1.95rem;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.upstrip__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.upstrip__place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 650;
+}
+
+.upstrip__pct {
+  flex: none;
+  font-weight: 700;
+  color: var(--link);
+}
+
+.upstrip__move {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font-weight: 750;
+  font-size: 0.875rem;
+}
+
+.upstrip__move svg {
+  width: 1em;
+  height: 1em;
+}
+
+.upstrip__item--up .upstrip__move {
+  color: var(--sage-ink);
+}
+
+.upstrip__item--down .upstrip__move {
+  color: var(--amber-ink);
+}
+
+.upstrip__item--new .upstrip__move {
+  color: var(--sky-ink);
+}

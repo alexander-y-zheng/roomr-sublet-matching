@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NewRow, NewRows } from "../../design/NewRow";
 import { Bell } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, keys, type Note } from "../../api/client";
@@ -109,12 +110,14 @@ export function NotificationCenter({ userId }: { userId: number }) {
             <p className="bell__empty">Nothing yet. Notices from the other windows show up here.</p>
           ) : (
             <ul className="bell__list">
-              {list.map((note) => (
-                <li key={note.id} className="bell__item">
-                  <p className="bell__text">{note.text}</p>
-                  <p className="bell__at">{formatDemoClock(note.at)}</p>
-                </li>
-              ))}
+              <NewRows>
+                {list.map((note) => (
+                  <NewRow key={note.id} className="bell__item">
+                    <p className="bell__text">{note.text}</p>
+                    <p className="bell__at">{formatDemoClock(note.at)}</p>
+                  </NewRow>
+                ))}
+              </NewRows>
             </ul>
           )}
         </PopoverPanel>

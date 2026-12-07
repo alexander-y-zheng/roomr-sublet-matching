@@ -35,16 +35,30 @@ export function stampOpacity(offsetX: number, direction: SwipeDirection): number
 /**
  * Up next moves (web/CLAUDE.md 5.3): how many places each room moved since the last order, with the
  * swiped rooms taken out first, so a room only "moves" when the re-ranking moved it (root L5: "the
- * remaining cards re-order"). Positive is up.
+ * remaining cards re-order"). Places are counted among the rooms in both orders, so a room that
+ * arrives (just went live) or leaves (held or flagged elsewhere) shifts nobody (S9 review round 2).
+ * Positive is up.
  */
 export function rankMoves(before: readonly number[], after: readonly number[], swiped: ReadonlySet<number>): Map<number, number> {
-  const was = new Map(before.filter((id) => !swiped.has(id)).map((id, i) => [id, i]));
+  const now = new Set(after);
+  const kept = before.filter((id) => !swiped.has(id) && now.has(id));
+  const was = new Map(kept.map((id, i) => [id, i]));
   const moves = new Map<number, number>();
-  after.forEach((id, i) => {
-    const old = was.get(id);
-    if (old !== undefined && old !== i) moves.set(id, old - i);
-  });
+  after
+    .filter((id) => was.has(id))
+    .forEach((id, i) => {
+      const old = was.get(id);
+      if (old !== undefined && old !== i) moves.set(id, old - i);
+    });
   return moves;
+}
+
+/** Cards new to the deck since the last read (S9: a room that just went live, a profile that just
+ * signed up), so Up next can mark them "New". Nothing is new on the first read. */
+export function arrivals(before: readonly number[] | null, after: readonly number[]): Set<number> {
+  if (before === null) return new Set();
+  const was = new Set(before);
+  return new Set(after.filter((id) => !was.has(id)));
 }
 
 /** The photo a deck card opens on (S11): its `photo_start`, or the next photo when that one is the

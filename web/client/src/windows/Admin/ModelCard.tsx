@@ -5,7 +5,7 @@ import { api, keys, type DataNotes, type ModelCard as ModelCardData } from "../.
 import { Badge } from "../../design/Badge";
 import { Card } from "../../design/Card";
 import { Refusal } from "../../design/Refusal";
-import { CHART, CURVE_SERIES } from "./charts";
+import { CHART, CURVE_SERIES, useChartScale } from "./charts";
 
 const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString("en-US") : String(v ?? "?"));
 const f3 = (v: number) => v.toFixed(3);
@@ -30,32 +30,33 @@ export function shareTicks(max: number): number[] {
 }
 
 function CurveChart({ card }: { card: ModelCardData }) {
+  const scale = useChartScale();
   const rows = curveRows(card);
   const methods = new Set(card.curve.map((p) => p.method));
   return (
     <figure className="chart" aria-label="Learning curve chart: precision@5 of subletter likes after k swipes of history">
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={rows} margin={{ top: 8, right: 20, bottom: 20, left: 0 }}>
+      <ResponsiveContainer width="100%" height={scale.px(300)}>
+        <LineChart data={rows} margin={{ top: 8, right: 20, bottom: 20, left: scale.px(48) - 48 }}>
           <CartesianGrid vertical={false} stroke={CHART.grid} />
           <XAxis
             dataKey="k"
             type="number"
             domain={["dataMin", "dataMax"]}
             ticks={rows.map((r) => r.k as number)}
-            tick={{ fill: CHART.axis, fontSize: 14 }}
+            tick={{ fill: CHART.axis, fontSize: scale.font }}
             stroke={CHART.grid}
-            label={{ value: "Swipes of history (k)", position: "insideBottom", offset: -12, fill: CHART.axis, fontSize: 14 }}
+            label={{ value: "Swipes of history (k)", position: "insideBottom", offset: -12, fill: CHART.axis, fontSize: scale.font }}
           />
           <YAxis
             domain={[0, "auto"]}
             tickFormatter={(v: number) => v.toFixed(2)}
-            tick={{ fill: CHART.axis, fontSize: 14 }}
+            tick={{ fill: CHART.axis, fontSize: scale.font }}
             stroke={CHART.grid}
-            width={64}
-            label={{ value: "Precision@5", angle: -90, position: "insideLeft", offset: 4, fill: CHART.axis, fontSize: 14 }}
+            width={scale.px(64)}
+            label={{ value: "Precision@5", angle: -90, position: "insideLeft", offset: 4, fill: CHART.axis, fontSize: scale.font }}
           />
           <Tooltip formatter={(v) => (typeof v === "number" ? f3(v) : String(v))} labelFormatter={(k) => `k = ${String(k)}`} />
-          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 14, paddingBottom: 6 }} />
+          <Legend verticalAlign="top" wrapperStyle={{ fontSize: scale.font, paddingBottom: 6 }} />
           {CURVE_SERIES.filter((s) => methods.has(s.method)).map((s) => (
             <Line
               key={s.method}
@@ -75,11 +76,12 @@ function CurveChart({ card }: { card: ModelCardData }) {
 }
 
 function FactorsChart({ title, factors }: { title: string; factors: { label: string; importance: number }[] }) {
+  const scale = useChartScale();
   const ticks = shareTicks(Math.max(0, ...factors.map((x) => x.importance)));
   return (
     <figure className="chart" aria-label={`Top factors: ${title}`}>
       <figcaption className="chart__title">{title}</figcaption>
-      <ResponsiveContainer width="100%" height={factors.length * 34 + 30}>
+      <ResponsiveContainer width="100%" height={factors.length * scale.px(34) + scale.px(30)}>
         <BarChart data={factors} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 4 }} barCategoryGap={6}>
           <CartesianGrid horizontal={false} stroke={CHART.grid} />
           <XAxis
@@ -87,10 +89,10 @@ function FactorsChart({ title, factors }: { title: string; factors: { label: str
             domain={[0, ticks[ticks.length - 1] ?? 0.1]}
             ticks={ticks}
             tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
-            tick={{ fill: CHART.axis, fontSize: 14 }}
+            tick={{ fill: CHART.axis, fontSize: scale.font }}
             stroke={CHART.grid}
           />
-          <YAxis type="category" dataKey="label" width={150} tick={{ fill: CHART.axis, fontSize: 14 }} stroke={CHART.grid} />
+          <YAxis type="category" dataKey="label" width={scale.px(150)} tick={{ fill: CHART.axis, fontSize: scale.font }} stroke={CHART.grid} />
           <Tooltip formatter={(v) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : String(v))} cursor={{ fill: "rgba(43,35,32,0.05)" }} />
           <Bar dataKey="importance" name="Share of split gain" fill={CHART.factors} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>
