@@ -1605,8 +1605,9 @@ reads this after the run.
   that arrives (just went live, "New") or leaves (held or flagged in another window) shifts nobody; only
   re-ranked rooms show ▲ / ▼ (review round 2). The admin ranking's downward moves are amber like Up
   next's, since red means a failure.
-- 2026-12-06 · S9 · The narrow Up next strip shows as many whole chips as fit (three at 640 px, two with
-  Presenter zoom), never a cut-off chip; the full list is below the card.
+- 2026-12-06 · S9 · The narrow Up next strip shows as many of the next three as fit whole (usually all
+  three at 640 px, two with Presenter zoom); a chip that doesn't fit wraps out of view, never cut off.
+  The full list is below the card.
 - 2026-12-06 · S9 · A room photo's placeholder (`RoomArt`, shown while the image lazy-loads or when it
   fails) keeps the "Illustrative photo · not this room" label, so the label never jumps when the image
   arrives (web 3.4: the label is always visible). Rejected the review's suggestion to hide it until load.
