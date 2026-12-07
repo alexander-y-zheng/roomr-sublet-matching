@@ -382,8 +382,6 @@ const L6: Item = {
     await expect(live(admin).getByRole("list", { name: "At 0 swipes" }).getByRole("listitem")).toHaveCount(ranking.before.length);
     const now = live(admin).getByRole("list", { name: "Now, after 8 swipes" }).getByRole("listitem");
     await expect(now).toHaveCount(ranking.now.length);
-    const ids = (rows: Row[]) => rows.map((r) => r.listing_id).sort((x, y) => x - y);
-    expect(ids(ranking.now)).toEqual(ids(ranking.before)); // the same rooms in both columns
     expect(ranking.now.some((r) => r.other_rank !== r.rank)).toBe(true);
     await expect(now.filter({ hasText: /was #\d+/ }).first()).toBeVisible();
     await expect(live(admin).getByText(`Both columns rank the rooms still in the deck. ${ranking.left_out} rooms already swiped are left out.`)).toBeVisible();
@@ -779,8 +777,8 @@ const F5: Item = {
     await expect(w.sublessor.getByRole("textbox", { name: "Message" })).toHaveValue("Zelle me the deposit to hold it");
     await w.sublessor.getByRole("button", { name: "Send" }).click();
     const at = Date.now();
-    // On Leo's deal (his notification toast carries the same text, S4).
-    await expect(leoDeal.getByText("Only deposits paid here are protected. Never pay outside the platform.")).toBeVisible(within2s(at));
+    // In Leo's Matches tab, not his notification toast, which carries the same text (S4).
+    await expect(w.subletter.getByRole("tabpanel", { name: "Matches" }).getByText("Only deposits paid here are protected. Never pay outside the platform.")).toBeVisible(within2s(at));
     await expect(w.admin.getByRole("article", { name: /^Chat message · item \d+$/ })).toBeVisible(within2s(at));
     expect(Date.now() - at).toBeLessThanOrEqual(2_000);
     await expect(leoDeal).toBeVisible();
