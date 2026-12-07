@@ -515,7 +515,9 @@ const L12: Item = {
     await item.getByRole("button", { name: "Approve" }).click();
     await expect(subletterItem(landlord, "Quinn")).toHaveCount(0);
     await expect(unitRow(landlord, room.neighborhood).filter({ hasText: "Quinn" }).getByText("On hold for an approved subletter")).toBeVisible();
-    const mine = await dealWith(w.sublessor, "Quinn");
+    // A room on hold shows its deal without tabs (S6), within 2 s of the landlord's approval.
+    await expect(statusCard(w.sublessor).getByText("On hold", { exact: true })).toBeVisible({ timeout: 2_000 });
+    const mine = w.sublessor.getByRole("article", { name: /^Deal with Quinn/ });
     await mine.getByRole("button", { name: "Sign" }).click();
     await expect(toasts(w.sublessor).getByText("Signed. Waiting for the other side.")).toBeVisible();
     const theirs = await dealWith(w.subletter, "");
@@ -523,7 +525,6 @@ const L12: Item = {
     await theirs.getByRole("button", { name: "Pay first month + deposit (simulated)" }).click();
     await expect(theirs.getByRole("list", { name: "Payments (simulated)" }).getByText("Held", { exact: true })).toHaveCount(2);
     await expect(theirs.getByText("Address (fictional)")).toBeVisible();
-    await expect(statusCard(w.sublessor).getByText("On hold", { exact: true })).toBeVisible();
     await shot(w.subletter, round, "l12-held-640");
   },
 };
