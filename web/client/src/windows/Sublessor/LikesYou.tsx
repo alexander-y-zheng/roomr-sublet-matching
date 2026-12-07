@@ -32,20 +32,20 @@ export function LikesYou({ listingId, onReview }: Props) {
   return (
     <ul className="likes__list" aria-label="Subletters who liked your room">
       <NewRows>
-      {likes.data.map((c) => (
-        <NewRow key={c.user_id} className="likes__row">
-          <Avatar name={c.first_name} size="sm" />
-          <span className="likes__what likes__what--person">
-            <strong>{c.first_name}</strong>
-            {c.school ? ` · ${c.school}` : ""} <SyntheticBadge /> {c.is_audience && <Badge tone="sky">Audience profile</Badge>}
-            {c.note && <span className="likes__note">“{c.note}”</span>}
-          </span>
-          <span className="likes__pct">{c.match_pct}%</span>
-          <Button size="sm" onClick={() => onReview(c)} aria-label={`Review ${c.first_name}`}>
-            Review
-          </Button>
-        </NewRow>
-      ))}
+        {likes.data.map((c) => (
+          <NewRow key={c.user_id} className="likes__row">
+            <Avatar name={c.first_name} size="sm" />
+            <span className="likes__what likes__what--person">
+              <strong>{c.first_name}</strong>
+              {c.school ? ` · ${c.school}` : ""} <SyntheticBadge /> {c.is_audience && <Badge tone="sky">Audience profile</Badge>}
+              {c.note && <span className="likes__note">“{c.note}”</span>}
+            </span>
+            <span className="likes__pct">{c.match_pct}%</span>
+            <Button size="sm" onClick={() => onReview(c)} aria-label={`Review ${c.first_name}`}>
+              Review
+            </Button>
+          </NewRow>
+        ))}
       </NewRows>
     </ul>
   );

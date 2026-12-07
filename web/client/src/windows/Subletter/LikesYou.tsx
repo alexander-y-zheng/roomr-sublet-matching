@@ -93,17 +93,17 @@ export function LikesYou({ userId, reasons, onMatch }: Props) {
       ) : (
         <ul className="likes__list" aria-label="Rooms whose household liked you">
           <NewRows>
-          {cards.map((c) => (
-            <NewRow key={c.listing_id} className="likes__row">
-              <span className="likes__pct">{c.match_pct}%</span>
-              <span className="likes__what">
-                <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name}
-              </span>
-              <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
-                Review
-              </Button>
-            </NewRow>
-          ))}
+            {cards.map((c) => (
+              <NewRow key={c.listing_id} className="likes__row">
+                <span className="likes__pct">{c.match_pct}%</span>
+                <span className="likes__what">
+                  <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name}
+                </span>
+                <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
+                  Review
+                </Button>
+              </NewRow>
+            ))}
           </NewRows>
         </ul>
       )}

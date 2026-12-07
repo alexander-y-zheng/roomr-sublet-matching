@@ -44,24 +44,24 @@ export function Matches({ userId, personaKey }: Props) {
       {list.length > 1 && (
         <ul className="matches__list" aria-label="Your matches">
           <NewRows>
-          {list.map((m) => (
-            <NewRow key={m.id}>
-              <button
-                type="button"
-                className={m.id === open.id ? "matches__pick matches__pick--on" : "matches__pick"}
-                aria-pressed={m.id === open.id}
-                onClick={() => setParams({ [MATCH_PARAM]: String(m.id) })}
-              >
-                <span className="matches__who">
-                  {m.other_name} · {m.neighborhood}
-                </span>
-                <span className="matches__badges">
-                  <SyntheticBadge />
-                  <StatusBadge status={m.status} label={m.status_label} />
-                </span>
-              </button>
-            </NewRow>
-          ))}
+            {list.map((m) => (
+              <NewRow key={m.id}>
+                <button
+                  type="button"
+                  className={m.id === open.id ? "matches__pick matches__pick--on" : "matches__pick"}
+                  aria-pressed={m.id === open.id}
+                  onClick={() => setParams({ [MATCH_PARAM]: String(m.id) })}
+                >
+                  <span className="matches__who">
+                    {m.other_name} · {m.neighborhood}
+                  </span>
+                  <span className="matches__badges">
+                    <SyntheticBadge />
+                    <StatusBadge status={m.status} label={m.status_label} />
+                  </span>
+                </button>
+              </NewRow>
+            ))}
           </NewRows>
         </ul>
       )}
