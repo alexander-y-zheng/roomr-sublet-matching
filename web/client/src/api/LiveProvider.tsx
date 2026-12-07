@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { dropLoadScopedParams } from "../session/url";
 import { subscribeLive, type Change, type LiveDeps } from "./live";
 
 type Listener = (change: Change) => void;
@@ -68,7 +69,7 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
     let last: string | null = null;
     let resetGeneration: string | null = null;
     let generation: string | null | undefined; // undefined until the first change
-    const unsubscribe = subscribeLive((change) => {
+    const unsubscribe = subscribeLive((change) => { 
       const next = signatureOf(change);
       // The baseline read and the stream's first message can arrive in either order, so a change
       // that carries events reaches the listeners even with a signature already seen (the
@@ -88,6 +89,9 @@ export function LiveProvider({ children, deps }: { children: ReactNode; deps?: L
         // reused id. A load sends several reset messages (every change until its scenario is
         // recorded, S1); the later ones only refetch, or each would blank the windows again.
         resetGeneration = change.generation;
+        // The open tab, match and room were the previous preset's (S10): the window starts over on
+        // its first tab, as a driver expects after a load (F10's "No rooms match yet" is on Swipe).
+        dropLoadScopedParams();
         void queryClient.resetQueries({ predicate: (q) => !KEPT_ON_RESET.has(q.queryKey[0]) });
         void queryClient.invalidateQueries({ predicate: (q) => KEPT_ON_RESET.has(q.queryKey[0]) });
       } else {
