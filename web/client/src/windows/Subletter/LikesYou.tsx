@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Heart } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError, keys, type ApiResult, type ListingCard } from "../../api/client";
-import { SyntheticBadge } from "../../design/Badge";
+import { Badge } from "../../design/Badge";
 import { Button } from "../../design/Button";
 import { EmptyState } from "../../design/EmptyState";
 import { NewRow, NewRows } from "../../design/NewRow";
@@ -98,7 +98,7 @@ export function LikesYou({ userId, reasons, onMatch }: Props) {
               <NewRow key={c.listing_id} className="likes__row">
                 <span className="likes__pct">{c.match_pct}%</span>
                 <span className="likes__what">
-                  <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name} <SyntheticBadge />
+                  <strong>{c.neighborhood}</strong> · {formatMoney(c.rent)}/month · {c.sublessor_name} <Badge tone="neutral">{c.badge}</Badge>
                 </span>
                 <Button size="sm" onClick={() => setReviewing(c)} aria-label={`Review ${c.neighborhood}, ${c.sublessor_name}`}>
                   Review

@@ -1611,3 +1611,8 @@ reads this after the run.
 - 2026-12-06 · S9 · A room photo's placeholder (`RoomArt`, shown while the image lazy-loads or when it
   fails) keeps the "Illustrative photo · not this room" label, so the label never jumps when the image
   arrives (web 3.4: the label is always visible). Rejected the review's suggestion to hide it until load.
+- 2026-12-06 · S9 · At Presenter zoom in a 640 x 1000 window the card's watch-outs start right at the sticky
+  ✕ Pass / ♥ Like bar and need a short scroll; the match %, the photo label and the reasons don't
+  (review round 3). The subletter's Likes you rows carry the room's own badge ("Synthetic · real room
+  facts" on a scraped room), which covers its fictional sublessor; tabs in a narrow, scrolling tab row
+  draw their focus ring just inside the tab, so the row doesn't clip it.

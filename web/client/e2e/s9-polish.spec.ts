@@ -260,7 +260,7 @@ test("S9 motion on: the trust chain lights up left to right, and the before/afte
   await expect.poll(() => inFlight <= 0 && Date.now() - lastActivity > 800, { timeout: 10_000 }).toBe(true);
   await subletter.keyboard.press("ArrowLeft");
   await expect(top).not.toHaveAttribute("data-listing-id", before ?? "");
-  const chain = top.locator(".trust__chain");
+  const chain = top.getByRole("button", { name: /^Chain of trust/ });
   type Seen = { opacity: number; transform: string; full: number | null; lastTransform: string };
   const stepsSeen = () =>
     chain.locator(".trust__step").evaluateAll((els) => {
