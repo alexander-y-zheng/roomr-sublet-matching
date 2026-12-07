@@ -1661,3 +1661,8 @@ reads this after the run.
 - 2026-12-06 · S10 · Known limit, same class as the mid-load 500 above: matching's household rank
   (`next(...)` with no default) can raise during a read that races a load's erase ("coroutine raised
   StopIteration" in the server log); it heals on the next refetch. Not changed (core, outside S10).
+- 2026-12-06 · S10 · Fixed an existing test (section 7: a test that is truly wrong): S7's F12 test found
+  Hana's room as the card on top with `getByRole("article", { name: "Swipe card: ..." })`, but the swipe
+  card is a `div` with that `aria-label` (the article inside is "Room in ..."), so the test could pass
+  only when the room arrived in Up next. In a full e2e run it arrives on top and the test failed 3 of 3;
+  it now uses `getByLabel`. Nothing is weakened: both arrival cases are checked as before.

@@ -1077,18 +1077,20 @@ section 11. Each entry is written by the unattended session that built the secti
   `web/CLAUDE.md` section 14; `web/PROGRESS.md`; this entry.
 - Rule or threshold changes: none. Checklist line L1b is now in root section 16.1 (it was only in
   `web/CLAUDE.md` 3.3).
-- Tests run and results (layer: passed/failed counts), after the last change of the build:
+- Tests run and results (layer: passed/failed counts), the final gate after the last change:
   - Python core + Streamlit (`demo`, `pytest -q`): 623 passed, 3 xfailed (the accepted coverage
     cells), 0 failed.
-  - API (`pytest -q ..\web\api\tests`): 247 passed, 1 skipped (the stream route, covered by
+  - API (`pytest -q ..\web\api\tests`): 248 passed, 1 skipped (the stream route, covered by
     `test_stream.py`), 0 failed.
   - Client static: `npm run typecheck` clean; `npm run lint` 0 warnings.
-  - Client unit (`npm test -- --run`): 215 passed in 15 files.
-  - End to end: `checklist.spec.ts` 59 passed in 3.7 min (both rounds, one server); the S0-S6 specs
-    35 passed; S7-S9 20 passed.
-  - `start-demo.ps1 -Check` from a fresh `powershell -NoProfile`: passed (build current; then again
-    after touching `src/main.tsx`: rebuilt, `F3_LANDLORD_TIMEOUT` on port 8124); the port was free
-    after each.
+  - Client unit (`npm test -- --run`): 216 passed in 15 files.
+  - End to end: the whole suite in one run (`npx playwright test`), 114 passed in 6.2 min, the
+    checklist spec's 59 (both rounds, one server) included. `checklist.spec.ts` alone passed 59 of 59
+    in seven of its nine runs on this branch (the two failures are under "What broke").
+  - `start-demo.ps1 -Check` from a fresh `powershell -NoProfile`: passed on a temporary database
+    (demo\demo.db untouched), again after touching `src/main.tsx` (rebuilt) and with
+    `-Scenario F3_LANDLORD_TIMEOUT`; with a Roomr server already running on demo\demo.db, a normal
+    start is refused with the process id. No port was left held.
 - Review rounds:
   - Round 1: code 0 blocker / 2 major / 8 minor; visual 0 / 1 / 9. Fixed: `start-demo.ps1 -Check`
     reset the real `demo\demo.db`, and the "port in use" advice (`-Port 8001`) would have started a
@@ -1134,7 +1136,15 @@ section 11. Each entry is written by the unattended session that built the secti
   load now drops those parameters once per load (a reload inside a load keeps them), which also
   settles S6's deferred finding that `listing` and `match` weren't tied to the reset generation. The
   new unit test failed at first only inside `refresh.test.tsx`: S9's never-settled `act()` scope there
-  stalls the next test's effects, so it lives in its own file.
+  stalls the next test's effects, so it lives in its own file. Later: a checklist run failed L12 once
+  (the sublessor's room goes on hold and its window drops its tabs, so the spec now waits for "On
+  hold"), and the round 2 reviewer's runs failed F5 and L10 (both fixed in round 2). After round 2,
+  the whole e2e suite in one run failed S7's own F12 three times in a row, while S7 alone passed 21 of
+  21: Hana's room arrived as the card on top (the full run's timing), and S7's locator for that case
+  looked for an `article` named "Swipe card: ...", but the swipe card is a labeled `div`, so only the
+  Up next case could ever pass. Fixed in S7's spec and in the checklist (`getByLabel`), recorded in the
+  decisions log; then the full suite passed. Two single timing failures in runs of the S0-S9 specs (S9's
+  quiet-window wait, S8 L13's 2 s dashboard check) passed on rerun, as S9 recorded before.
 - Open questions for the team: none blocking. The scripted rehearsal (M1) and the failure presets work
   from either client; the Streamlit backup has no F12 upload, Around Boston tab or photos.
 - Steering (team writes this):
