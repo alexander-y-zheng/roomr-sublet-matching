@@ -32,8 +32,13 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - What broke and how it was fixed: nothing.
 - Open questions for the team: the six proposals above, plus doc fixes (repo root is
   `roomr-sublet-matching/`, not `final-project/`; briefs are in `docs/`; §6.1 and §12.2 counts).
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We answered the six questions Claude raised before any code as
+  decisions A-F (for example A: `note_present` comes only from the like note, never from request
+  free text, so RT-FAIR-01 holds; B: no step-free need on the live form, so a live answer can't
+  dead-end).
+- Verification (team writes this): DRAFT: [confirm] We read the 10-line architecture summary against
+  the spec sheet and checked the snapshot counts it reported (983 rows, SHA-256 matching FROZEN.md)
+  before agreeing to A-F.
 
 ### 2026-12-02 10:52 EST · Step 1: Core infrastructure (config, schema, database, clock, events)
 - Prompt (summary): The team agreed to A–F. First commit and push the existing data and docs to
@@ -78,8 +83,12 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      addresses (unit numbers removed) and post text. `data/README.md` calls processed data
      shareable; please confirm the team is fine with it being public.
   5. Review and merge `feat/step-1-core` into `main` (open a pull request on GitHub).
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We had Claude commit the existing data and docs in small
+  commits before writing new code, and keep step 1 on its own branch for review. Claude flagged that
+  the public repo held scraped addresses; we decided to take all scraped data out of git (next
+  entry).
+- Verification (team writes this): DRAFT: [confirm] We reviewed the step 1 PR before merging: [what
+  you looked at, e.g. that the overwritten `.gitignore` was restored and pytest showed 37 passed].
 
 ### 2026-12-02 · Step 1 follow-up: scraped data removed from git
 - Prompt (summary): Gitignore the scraped data tables, then ignore all scraped data and rewrite
@@ -95,8 +104,12 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - What broke and how it was fixed: nothing.
 - Open questions for the team: anyone who cloned before the rewrite must re-clone. GitHub may keep
   old commits reachable by their SHA for a while; GitHub Support can purge them if needed.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: Our call, beyond what Claude proposed: ignore all scraped data
+  and rewrite history, not just gitignore the tables, because the repo is public. The snapshot is
+  shared outside git and checked against its SHA-256.
+- Verification (team writes this): DRAFT: [confirm] After the force-push we checked on GitHub that
+  no commit holds `data/processed/` or the listings CSVs, and [re-cloned / told teammates to
+  re-clone].
 
 ### 2026-12-02 11:56 EST · Step 2: Pricing, commute, features, rules, simulated checks
 - Prompt (summary): Read the sections step 2 depends on and give a short plan (files, functions,
@@ -152,8 +165,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   3. Spot-check `assets/zip_names.csv` (one place name per ZIP).
   4. Still open from step 1: `listing_text` and `expired`; `synthetic=True` on scraped rooms
      (needed before step 3); the default habit answers.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We OK'd plan changes 1-5 and picked 6-7 mid-step (the
+  hand-made ZIP name table and the light neighborhood name cleanup). We answered the R-FLAG-01 vs.
+  pool question in the team review below.
+- Verification (team writes this): DRAFT: [fill in] e.g. We spot-checked `assets/zip_names.csv` as
+  Claude asked (one place name per ZIP) and [what you found].
 
 ### 2026-12-02 · Step 2 follow-up: PR #2 review fixes
 - Prompt (summary): Copilot reviewed PR #2; review its comments and fix them.
@@ -169,8 +185,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - Open questions for the team: for step 5, listings created from the sublessor form need
   coordinates; services.py should set them from the ZIP centroid (`zcta_centroids.csv`) when
   the form has none.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We had GitHub Copilot review PR #2 as a second opinion on
+  Claude's code, and had Claude fix its comments instead of merging on Claude's own tests alone.
+- Verification (team writes this): DRAFT: [confirm] We read both fixes and their regression tests in
+  the PR (the `Back Bay|BACK BAY|...` pipe-list case) and saw 131 tests pass before merging.
 
 ### 2026-12-02 12:32 EST · Step 2 follow-up: team review fixes
 - Prompt (summary): Team decisions after reviewing steps 1–2, to land in PR #2 without a
@@ -226,8 +244,14 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      Listings (3a: the seeded pool is not price-checked); B5 R-DATA-02 and B2 Synthetic Data
      (3b: the "Synthetic · real room facts" label); optionally B5 R-FLAG-01's example list
      (e-transfer, 2). Decisions 1, 3c and 3d are below the spec sheet's level of detail.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: After reviewing steps 1-2 ourselves we changed four things: +8
+  min transfer allowance on T trips (straight-line riding ignores line changes), wider scam phrases
+  ("send me the deposit", e-transfer), every listing labeled synthetic ("Synthetic · real room
+  facts" on real rooms), and kept `listing_text` / `expired`. Our first choice for scam-priced pool
+  rooms (leave them out) left too few cheap rooms, so we accepted the fallback for now (reversed in
+  step 5 Part 0).
+- Verification (team writes this): DRAFT: [confirm] We checked the commute examples (Mission Hill ->
+  Kendall 20 -> 28 min) against [a trip planner / our own experience] and [what else].
 
 ### 2026-12-02 14:30 EST · Step 3: Training data generator (pool, users, swipes, data card)
 - Prompt (summary): Pull main and branch `feat/step-3-generator`. Phase 1: read sections 6.1,
@@ -294,8 +318,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   3. Spot-check the fallback clusters in `ml/DATA_CARD.md` (for example Dedham and Norwood go
      to Allston / Brighton / Brookline by nearest centre).
   4. Review and merge `feat/step-3-generator`.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We made Claude plan first and OK'd the plan, and set two
+  limits: don't tune the hidden preferences on model results, and don't start step 4.
+- Verification (team writes this): DRAFT: [fill in] e.g. We read `ml/DATA_CARD.md`: rooms per
+  period, 0 synthetic top-ups, largest neighborhood 12%.
 
 ### 2026-12-02 · Step 3 follow-up: PR #3 review fixes (Copilot)
 - Prompt (summary): view Copilot's review comments on PR #3 and fix them.
@@ -320,8 +346,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   compared with `is False`; rent assumed at least `BUDGET_MIN`, but a candidate at $900 is a
   valid top-up rent); fixed before the run.
 - Open questions for the team: none new.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: Copilot reviewed PR #3; we had Claude fix both comments,
+  including the data card's overclaim that no post ID is kept (`source_listing_id` is kept for
+  provenance only).
+- Verification (team writes this): DRAFT: [confirm] We read the corrected data card wording and
+  [what else].
 
 ### 2026-12-02 17:42 EST · Step 3 follow-up: unit size from `beds`, step 3 answers
 - Prompt (summary): `beds` for a scraped private room is usually the room on offer (data
@@ -366,8 +395,14 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - What broke and how it was fixed: the shell's default `python` lacks Faker; the generator and
   tests were run with `.venv\Scripts\python.exe`.
 - Open questions for the team: none new. Step 4 plan follows separately.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We caught a bug in the generated descriptions: a scraped
+  private room's `beds` is the room, not the unit, so 126 rooms read "1-bedroom apartment ... 1
+  roommate" and 11 "0-bedroom". We gave Claude the rule to use. We also answered the step 3
+  questions: `hidden_truth.json` for the printout only, keep the persona weights, accept the
+  fallback clusters.
+- Verification (team writes this): DRAFT: We ran our own CF check on the generated swipes (41% of
+  later likes in a subletter's favourite early cluster vs. 36% elsewhere) to confirm the clusters
+  are learnable. [confirm: anything checked on the new descriptions]
 
 ### 2026-12-02 18:09 EST · Step 4: Content models, collaborative filtering, model card
 - Prompt (summary): Part 1: plan step 4 from sections 11.2, 11.5, 12 and 17 (functions in
@@ -454,8 +489,12 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      better than content.
   3. Model B uses 1,810 fit rows; logistic regression edges it on household AUC (0.749 vs. 0.737).
   4. Merge `feat/step-4-models` (it also carries the step 3 follow-up commits).
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We set the guardrails before building: split by person, no
+  leakage, report results as they come out, no generator changes. When the hybrid didn't beat the
+  content model, we didn't tune toward it: we accepted the result, made the test non-inferiority,
+  and decided never to claim on stage that the hybrid ranks better.
+- Verification (team writes this): DRAFT: [confirm] We read the comparison table and learning curve
+  in `models/model_card.json` ourselves before deciding (hybrid 0.665 vs. content 0.669 at k = 10).
 
 ### 2026-12-02 19:25 EST · Step 5: Matching, services, flow tests
 - Prompt (summary): record the step 4 decisions (accept the hybrid result, non-inferiority test,
@@ -559,8 +598,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      partly follows the clusters). Fine for L5's story; don't claim CF learns neighborhoods on stage.
   5. "Fenwood Road" is a station name and also one scraped street: is showing station names OK?
   6. Merge PR #4 before this branch; recreate `demo.db` at step 6 (new `note_flag` constraint).
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We told Claude to stop and report failing contrast-gap cells
+  instead of lowering `CONTRAST_MIN_GAP` or changing the pool itself (decision F). We kept model B
+  as LightGBM (monotone constraints, per-card reasons) even though logistic regression edged it.
+- Verification (team writes this): DRAFT: [fill in]
 
 ### 2026-12-03 · Step 5 follow-up: contrast gap, option (a)
 - Prompt (summary): "go with option (a), more smoking and pets households."
@@ -619,8 +660,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      - (iv) set the live form's budget floor above $1,150.
   2. The default grid's smallest gap is now 0.308, close to the bound. Any later pool or model
      change could push it under.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: Of the four options for the 29 failing cells, we picked (a),
+  more smoking-and-pets households, over lowering the gap or rehearsing only with non-smokers, so
+  any audience answer gets a real contrast.
+- Verification (team writes this): DRAFT: [confirm] We checked the regenerated data card (24
+  households changed) and the failing cells dropping from 29 to 7.
 
 ### 2026-12-03 · Step 5 follow-up: gap top-ups for the best demo
 - Prompt (summary): "go with whatever gives the best demo and then create a pr."
@@ -689,8 +733,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      but the gap to logistic regression grew slightly.
   3. The 14 synthetic rooms show the "Synthetic" badge, not "Synthetic · real room facts".
      Spec sheet B2 should say the pool is 200 real rooms plus 14 synthetic top-ups.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We delegated this one ("go with whatever gives the best
+  demo"). Claude picked synthetic top-ups and accepting the rest; we revisited the side effect
+  (synthetic #1 cards) before step 7.
+- Verification (team writes this): DRAFT: [fill in]
 
 ### 2026-12-03 · Step 5 follow-up: PR #5 review fixes (Copilot)
 - Prompt (summary): "please check the comments made on the pr and fix it to the best of your
@@ -747,8 +793,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
     generation too.
 - Open questions for the team: none new. Spec sheet B5 R-PAY-01 may add "a cancelled deal's held
   money is returned".
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We had Copilot review PR #5 and Claude fix its 11 comments,
+  which included real bugs: money stranded on a cancelled deal and two windows able to pass the same
+  guard at once.
+- Verification (team writes this): DRAFT: [fill in]
 
 ### 2026-12-03 · Step 5 follow-up: Part 0 (scam-priced rooms, fraud on a sublessor's message, double pay)
 - Prompt (summary): Part 0 before PR #5 is merged. A: every room in the demo passes R-FLAG-01
@@ -836,8 +884,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   3. Spec sheet: B5 R-FLAG-01 and B2 Scraped Boston Listings (scam-priced rooms left out, no
      unchecked seeded pool), B2 Synthetic Data (200 real + 20 synthetic), B5 R-FLAG-01 or B4b (a
      sublessor's confirmed scam message removes the listing).
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We reversed decision 3a: every room in the demo must pass our
+  own scam-price check (before, 13 of 40 live-form profiles got a scam-priced room as their #1
+  card), because [your reason]. We also decided a confirmed scam message from a sublessor removes
+  the listing, and paying twice is refused with a clear message.
+- Verification (team writes this): DRAFT: [fill in]
 
 ### 2026-12-03 · Step 6: Seed (cast, population, scenario presets, reset command)
 - Prompt (summary): Part 1: plan step 6 (cast, population, scenarios, reset; one loader for the
@@ -921,8 +972,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   1. Spec sheet Part C RT-HOLD-01 and B8 need F8's new second refusal.
   2. Step 7 reads `cast.DEMO_VALUES` for the Fill demo values buttons. Say if any prefilled
      value should change.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We accepted Claude's seven plan recommendations ("the plan
+  looks good, lets go with your recommendations"), including F8 showing the landlord's refusal,
+  since no path reaches a second signing.
+- Verification (team writes this): DRAFT: [fill in] e.g. We loaded LIVE and LIVE_BACKUP and checked
+  [what].
 
 ### 2026-12-03 · Pre-step-7 Part 0: synthetic room pricing (not kept) and the contrast picker's B
 - Prompt (summary): Part 0 before step 7, on `fix/pre-step-7`. A: synthetic rooms are too good to
@@ -997,8 +1051,13 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      2.95% fresh-set gap failures); or another fix outside this pass. Not changed without your say.
   2. LIVE_BACKUP's A and B are both synthetic rooms. Fine for the demo, or should the picker
      prefer a real room for A?
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: Our own check found synthetic rooms too good to be true, so we
+  had Claude try repricing them, with a stopping rule (keep the current data unless both numbers
+  improve); they didn't, so the data stayed. We also asked the contrast picker for a B that ranks
+  the profile low, since L9 showed B mid-list (#8 of 23).
+- Verification (team writes this): DRAFT: We counted synthetic #1 cards in a loaded LIVE ourselves:
+  7 of 11 profiles at $1,300 or less, 8 of 29 above, with 24 of 224 rooms synthetic. [confirm: did
+  we look at LIVE_BACKUP's new B, #21 of 23?]
 
 ### 2026-12-03 · Step 7: app, swipe card, subletter and sublessor views, live refresh
 - Prompt (summary): after the team OK'd the step 7 plan ("Looks good please start coding"), build
@@ -1078,8 +1137,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      contrast pair's sublessors, so the list holds the cast, audience profiles, A and B.
      `test_acting_as_hides_background_users_except_the_contrast_pair`.
   Tests: `pytest -q`: 508 passed, 3 xfailed (the 3 accepted gap cells), 152 s.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We OK'd the plan, then settled the two open issues with "do
+  what you think would be best for a basic demo" (the match toast, hiding background users from
+  Acting as).
+- Verification (team writes this): DRAFT: [fill in] e.g. We opened two windows side by side and
+  checked [a like / chat / match] showed up in the other within about 2 s.
 
 ### 2026-12-03 · Step 7 follow-up Part 0: LIVE_BACKUP load time, real room for A
 - Prompt (summary): on `feat/step-8-admin` from main (after the step 7 PR was merged).
@@ -1129,8 +1191,12 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
 - Open questions for the team: none. If LIVE_BACKUP still runs over 2 s on your machine, send
   the timings: the remaining cost is mostly database writes, and the next step would be fewer
   commits per load.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We told Claude to make LIVE_BACKUP reliably fast without
+  raising the 2 s limit. We accepted synthetic #1 cards (they are labeled) and asked the picker to
+  prefer a real room for A.
+- Verification (team writes this): DRAFT: A teammate ran the suite on their own machine and caught
+  `test_scenarios_load[LIVE_BACKUP]` at 2.43 s and 6.52 s. [confirm: re-ran after the fix, with what
+  times]
 
 ### 2026-12-03 · Step 8: landlord window and admin Demo Control
 - Prompt (summary): Part 1, plan the landlord window (section 14.4) and the admin window
@@ -1221,8 +1287,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      jumps should skip other deals' timeouts instead.
   2. The admin's scenario dropdown lists the presets with a one-line description each
      (`config.SCENARIOS`); please check the wording.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We OK'd the five plan decisions, including what the landlord
+  sees about a subletter (no email, budget, work area, commute or note: R-PRIV-01).
+- Verification (team writes this): DRAFT: [fill in] e.g. We read the scenario descriptions in
+  `config.SCENARIOS` (Claude asked us to check the wording) and kept them.
 
 ### 2026-12-03 · Step 8 follow-up Part 0: L6 table, team answers, move-out after move-in
 - Prompt (summary): on `feat/step-9-finish` from main (after the step 8 PR was merged).
@@ -1262,8 +1330,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
   (544 before; 1 new test).
 - What broke and how it was fixed: nothing broke.
 - Open questions for the team: none.
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We noticed the L6 before/after table compared different rooms
+  in its two columns, so every number seemed to drop (A showed 79% next to the pair's 75%), and had
+  it rank the same rooms. We kept the due-time rule and had move-out wait for move-in.
+- Verification (team writes this): DRAFT: [confirm] We looked at LIVE_BACKUP's L6 table after the
+  fix and [what you saw].
 
 ### 2026-12-03 · Step 9: F8-F11, dashboard, model card, styling, the checklist twice
 - Prompt (summary): plan step 9 (F8-F11 through the windows, a dashboard computed only from
@@ -1339,8 +1410,11 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      `landlord_approved` or later"; `completed` is later). Leo's window says "You have an active
      sublet, so your deck is paused." after move-out. Keep it, or let a completed subletter swipe
      again?
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We OK'd the plan, including not building Retrain, since it
+  would replace the shipped, evaluated models. [Your answer to the open question: should a completed
+  subletter be able to swipe again?]
+- Verification (team writes this): DRAFT: [fill in] e.g. We ran [these checklist lines] by hand in
+  the four windows.
 
 ### 2026-12-04 · Performance pass: one watcher per window, one run per click
 
@@ -1408,5 +1482,10 @@ Claude Code writes the automatic log after each build step. Each teammate adds t
      Keep the limit and the test as they are, or give the test some headroom?
   2. The admin buttons (clock, staff review, add listing, contrast pick) still run the page twice
      per click; only the windows the audience watches were changed. Convert them too?
-- Steering (team writes this):
-- Verification (team writes this):
+- Steering (team writes this): DRAFT: We reported the demo was slow and sometimes went blank. Claude
+  weighed moving to FastAPI + React and advised against it this late; we took its Streamlit fixes on
+  a new branch first, then decided on 12-04 to do the React refactor anyway with Streamlit as the
+  backup.
+- Verification (team writes this): DRAFT: We first saw the blank admin page in our own admin tab.
+  [confirm: what we checked before merging `perf/streamlit-speed`, e.g. clicked through the four
+  windows and swipes felt fast]

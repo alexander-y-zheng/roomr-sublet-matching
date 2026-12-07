@@ -64,3 +64,6 @@ web/api/uploads/
 web/client/node_modules/
 web/client/test-results/
 web/client/playwright-report/
+
+# Playwright output when run from the repo root
+/test-results/
