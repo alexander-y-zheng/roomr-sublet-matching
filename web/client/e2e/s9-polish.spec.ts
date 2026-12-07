@@ -118,6 +118,14 @@ test("S9 Presenter zoom on a 640 px window: every window and tab fits the width 
         const label = await page.getByTestId("swipe-card").getByText("Illustrative photo · not this room").first().boundingBox();
         expect(pctBox && bar && pctBox.y + pctBox.height <= bar.y, "match % above the swipe bar").toBe(true);
         expect(label && bar && label.y + label.height <= bar.y, "photo label above the swipe bar").toBe(true);
+        // and the whole row of reasons (S9 review round 2).
+        const reasons = await page.getByTestId("swipe-card").getByRole("list", { name: "Why it fits" }).boundingBox();
+        expect(reasons && bar && reasons.y + reasons.height <= bar.y, "reasons above the swipe bar").toBe(true);
+      }
+      if (role === "sublessor" && tab === "swipe") {
+        // L8 at zoom: the spotlight, and the household's own deck below it, have loaded before the shot.
+        await expect(page.getByText(/^Ranked #\d+ of \d+ for this room$/)).toBeVisible();
+        await expect(page.getByTestId("swipe-card").first()).toBeVisible();
       }
       if (role === "admin" && tab === "model") await expect(page.getByRole("figure", { name: /^Learning curve chart/ })).toBeVisible();
       await fitsWidth(page, `${role} ${tab || "window"} at Presenter zoom, 640 px`);
@@ -197,6 +205,7 @@ test("S9 a keyboard swipe is announced in the aria-live region, with the next ca
   await expect(log).toContainText(`Liked the room in ${place}.`);
   await expect(log).toContainText(/Next: .+, \$[\d,]+ a month, \d+% match\./);
   await expect(page.getByTestId("upnext-strip")).toBeVisible();
+  await expect.poll(() => card.evaluate((el) => getComputedStyle(el).opacity)).toBe("1"); // the next card has faded in
   await page.screenshot({ path: `${SHOTS}/strip-after-swipe-640.png` }); // the strip's moves (▲ / ▼, New), if the re-rank moved any
   await page.keyboard.press("ArrowLeft");
   await expect(log).toContainText(/Passed on the room in .+\./);

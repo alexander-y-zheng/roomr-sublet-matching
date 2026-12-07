@@ -121,11 +121,27 @@
 }
 
 /* Presenter zoom in a narrow window: everything is 1.25 times larger, so the photo gives up some height
-   to keep the match % and the photo's label above the swipe bar at first view (S9 review round 1). */
+   and the panels above the card sit closer, to keep the match %, the photo's label and the card's
+   reasons above the swipe bar at first view (S9 review rounds 1-2). */
 @media (max-width: 760px) {
   .presenter-zoom .swipecard .gallery,
   .presenter-zoom .likes__review .gallery {
-    max-height: min(16vh, 8rem);
+    max-height: min(12vh, 6rem);
+  }
+
+  .presenter-zoom .subletter,
+  .presenter-zoom .sublessor,
+  .presenter-zoom .deck,
+  .presenter-zoom .deck__main {
+    gap: 0.5rem;
+  }
+
+  .presenter-zoom .tabs__list {
+    margin-bottom: 0.5rem;
+  }
+
+  .presenter-zoom .room__body {
+    padding-top: 0.75rem;
   }
 }
 

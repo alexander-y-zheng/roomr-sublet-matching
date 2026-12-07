@@ -1,5 +1,4 @@
 import { motion } from "framer-motion";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { Badge } from "../../design/Badge";
 import { useReduceMotion } from "../../design/motion";
 import "./UpNext.css";
@@ -75,7 +74,7 @@ export function UpNextStrip({ items, moves, arrivals = NO_ARRIVALS }: Props) {
               ) : (
                 move !== 0 && (
                   <span className="upstrip__move">
-                    {move > 0 ? <ArrowUp /> : <ArrowDown />}
+                    {move > 0 ? "▲" : "▼"}
                     {Math.abs(move)}
                   </span>
                 )
@@ -151,7 +150,7 @@ export function UpNext({
                     animate={{ opacity: 1 }}
                     aria-hidden="true"
                   >
-                    {move > 0 ? <ArrowUp /> : <ArrowDown />}
+                    {move > 0 ? "▲" : "▼"}
                     {Math.abs(move)}
                   </motion.span>
                 )}

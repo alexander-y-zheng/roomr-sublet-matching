@@ -267,7 +267,7 @@
 }
 
 .ranking__move--down {
-  color: var(--brick-ink);
+  color: var(--amber-ink); /* as Up next's moves: amber down; red stays for failures (S9) */
 }
 
 .ranking__move--same {

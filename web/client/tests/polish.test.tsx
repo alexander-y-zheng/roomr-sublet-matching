@@ -318,6 +318,7 @@ describe("S9 match overlay keeps the keyboard inside and gives focus back", () =
           <button
             key={card}
             type="button"
+            data-swipe-like=""
             onClick={() => {
               setCard((c) => c + 1); // the deck keys its buttons by card, so they remount
               setOpen(true);

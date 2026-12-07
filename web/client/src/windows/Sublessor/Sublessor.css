@@ -187,6 +187,18 @@
   }
 }
 
+/* Presenter zoom in a narrow window is as narrow as 512 px at 1x: the photo goes above the status, so
+   its illustrative label stays on one line (S9 review round 2). */
+@media (max-width: 760px) {
+  .presenter-zoom .status--compact {
+    display: block;
+  }
+
+  .presenter-zoom .status--compact .gallery {
+    max-height: 9rem;
+  }
+}
+
 .sublessor__paused {
   display: flex;
   align-items: center;

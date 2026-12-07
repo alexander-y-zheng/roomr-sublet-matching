@@ -55,9 +55,7 @@ export function MatchOverlay({ me, other, place, onOpenChat, onKeepSwiping }: Pr
         return;
       }
       const main = document.getElementById("main");
-      const like = [...(main?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? [])].find(
-        (b) => b.textContent?.trim() === "♥ Like" && !b.closest("[inert]"),
-      );
+      const like = [...(main?.querySelectorAll<HTMLButtonElement>("button[data-swipe-like]:not([disabled])") ?? [])].find((b) => !b.closest("[inert]"));
       (like ?? main)?.focus();
     };
   }, [before]);

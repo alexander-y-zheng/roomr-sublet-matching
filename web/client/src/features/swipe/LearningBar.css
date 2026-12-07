@@ -55,10 +55,12 @@
   color: var(--ink);
 }
 
-/* Narrow windows: the ranking mode is in the top bar right above, so the panel drops its copy and
-   stays two short lines (S9 review round 1). */
+/* Narrow windows with Presenter zoom: the ranking mode is in the top bar right above, and the bar shows
+   the weight, so the panel drops both lines of copy and the card's reasons stay in view (S9 review
+   rounds 1-2). Without zoom the deck keeps its own mode label (root 11.2: shown on every deck). */
 @media (max-width: 760px) {
-  .learning__mode {
+  .presenter-zoom .learning__mode,
+  .presenter-zoom .learning__weight {
     display: none;
   }
 }
