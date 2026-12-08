@@ -152,7 +152,10 @@ Its runbook is [`demo/RUNBOOK.md`](../demo/RUNBOOK.md).
 
 ## 8. macOS or Linux (not tested)
 
-The start script is Windows-only. The same steps by hand, from the repo root:
+The start script is Windows-only. On a Mac, follow **On a Mac** at the end of
+[`DEMO_SCRIPT.md`](DEMO_SCRIPT.md#on-a-mac): install (including `brew install libomp`, which
+LightGBM needs), the start commands, the same safety checks the script does, the night-before check,
+and fixes. In short, from the repo root:
 
 ```
 cd demo && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt -r ../web/api/requirements.txt
@@ -160,6 +163,8 @@ cd demo && python3 -m venv .venv && .venv/bin/python -m pip install -r requireme
 cd web/client && npm ci && npm run build && cd ../..
 demo/.venv/bin/python web/api/run.py --scenario LIVE          # serves on http://localhost:8000
 ```
+
+Linux works the same way, without Homebrew (install the system's OpenMP runtime, such as `libgomp1`).
 
 ## 9. Tests (optional)
 

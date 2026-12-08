@@ -18,6 +18,9 @@ npm ci
 Also put the frozen snapshot in `demo\data_frozen\` (root `CLAUDE.md` section 6.1). Nothing after
 this needs the network.
 
+**On a Mac?** The commands here are for Windows. Use [On a Mac](#on-a-mac) at the end of this page
+for install, start and recovery; the live run and the presets are the same.
+
 ## Before you start (10 minutes ahead)
 
 From the repo root (`roomr-sublet-matching`), in Windows PowerShell:
@@ -129,3 +132,134 @@ Open the admin window first and wait until it has drawn (about 20 seconds: it lo
 then the windows at http://localhost:8501/?role=sublessor, `?role=subletter`, `?role=landlord` and
 `?role=admin`. Follow `demo\RUNBOOK.md` from there (its labels differ slightly: the A/B buttons are
 in the sidebar).
+
+## On a Mac
+
+`start-demo.ps1` is Windows-only, so on a Mac you run its steps yourself in Terminal. Everything
+else on this page is the same: the windows, the live run, the presets and the fixes. Two key
+changes: **Cmd+R** reloads a window (instead of F5), and **Control+C** stops the server.
+Not yet rehearsed on a Mac: do a full run there before demo day.
+
+The repo folder may have spaces in its path (`2026 Fall`), so keep the quotes in `cd "..."`.
+
+### Install once (needs the network)
+
+1. **Python 3.11 or newer.** macOS's own `python3` (from the Xcode command-line tools) is 3.9,
+   which is too old. Check with `python3 --version`; if it is under 3.11, install Python 3.13 from
+   python.org (or `brew install python@3.13`) and use `python3.13` in step 3.
+2. **OpenMP and Node.js 22**, which the models and the client build need. With Homebrew:
+
+   ```
+   brew install libomp node@22
+   ```
+
+   Without `libomp`, LightGBM can't load. The app still runs, but every deck says "rules (model
+   unavailable)". If `node --version` doesn't print v22 afterwards, run the `brew link` command
+   that brew printed (or install Node.js 22 LTS from nodejs.org).
+3. **Packages**, from the repo root:
+
+   ```
+   cd demo
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.txt -r ../web/api/requirements.txt
+   cd ../web/client
+   npm ci
+   cd ../..
+   ```
+
+4. **The snapshot.** Put `listings_2026-12-01.csv` from the data teammate in `demo/data_frozen/`
+   and check it:
+
+   ```
+   shasum -a 256 demo/data_frozen/listings_2026-12-01.csv
+   ```
+
+   It must print `9859760420c2a705f113ad649d9184014180a9e67c69fdee580d9ffd1d6e3d08` (the same hash
+   as `FROZEN.md`, in lower case).
+5. **The synthetic data** (about 5 s; don't run `ml.train`, the committed models match this data):
+
+   ```
+   demo/.venv/bin/python -m ml.generate_training_data
+   ```
+
+   Run it from `demo/` if that fails: `cd demo && .venv/bin/python -m ml.generate_training_data && cd ..`.
+
+### Before you start (10 minutes ahead)
+
+From the repo root, in Terminal:
+
+```
+pgrep -fl "web/api/run.py|streamlit"                       # must print nothing (see below)
+lsof -nP -iTCP:8000 -sTCP:LISTEN                            # must print nothing
+(cd web/client && npm run build)                            # after every git pull; about 30 s
+demo/.venv/bin/python web/api/run.py --scenario LIVE        # resets to LIVE and serves on :8000
+```
+
+The first two lines do the script's safety checks: a second server on `demo/demo.db` would reset
+it under the running one. The build step is the script's "build if stale"; skipping it after a
+pull serves the old client. Leave the Terminal window open: the server runs there until
+Control+C.
+
+Then open the four windows (the table under [Before you start](#before-you-start-10-minutes-ahead)).
+Tile them with **Window → Move & Resize** in Chrome's menu bar on macOS 15, or drag them by hand;
+keep every role window visible, because Chrome slows down hidden ones.
+
+| Windows option | On a Mac |
+|---|---|
+| `-Scenario LIVE_BACKUP` | `--scenario LIVE_BACKUP` |
+| `-Port 8001` | `--port 8001` (and use that port in the window URLs) |
+| `-NoReset` (restart after a crash, keep the state) | leave out `--scenario` |
+| `-Rebuild` | `(cd web/client && npm run build)` |
+| `-Check` | see below |
+
+**The night-before check** (the `-Check` option). It runs on a temporary database, so the demo's
+is not touched. In one Terminal tab:
+
+```
+ROOMR_UPLOADS_DIR=/tmp/roomr-check/uploads demo/.venv/bin/python web/api/run.py --port 8001 --db /tmp/roomr-check/check.db --scenario LIVE
+```
+
+In a second tab:
+
+```
+curl -s http://localhost:8001/api/health
+```
+
+It passes when the answer has `"ok":true`, `"scenario":"LIVE"`, `"models_problem":null` and "hybrid
+model". A `models_problem` naming `libomp` means step 2 of the install is missing. Then stop the
+server with Control+C in the first tab.
+
+### If something goes wrong (Mac)
+
+| What you see | Do this |
+|---|---|
+| `pgrep` prints a `run.py` line | Roomr is already running. Use its windows, or stop it: Control+C in its Terminal, or `kill <pid>` with the number `pgrep` printed. |
+| `pgrep` prints a `streamlit` line | The Streamlit backup is running on the same database. Stop it the same way first. |
+| `lsof` prints a line for port 8000 | Another program holds the port. Stop it, or use `--port 8001`. |
+| `No module named ...` | The install's step 3 didn't finish. Run its `pip install` line again. |
+| `Library not loaded: ... libomp.dylib`, or every deck says "rules (model unavailable)" | `brew install libomp`, then restart the server. |
+| `No such file ... listings.csv` | Do install steps 4 and 5. |
+| The page says the client isn't built, or looks out of date | `(cd web/client && npm run build)`, then reload with Cmd+R. |
+| `npm: command not found` | Install Node.js 22 (install step 2), then open a new Terminal window. |
+| The server or browser crashed | `demo/.venv/bin/python web/api/run.py --scenario LIVE_BACKUP` (or without `--scenario` to keep where you were), then reopen the windows. |
+
+### Streamlit backup and tests (Mac)
+
+Stop the React server first (both use `demo/demo.db`):
+
+```
+cd demo
+.venv/bin/python -m seed.reset --scenario LIVE
+.venv/bin/python -m streamlit run app.py
+```
+
+Tests, if you want them:
+
+```
+(cd demo && .venv/bin/python -m pytest -q)                          # core + Streamlit
+(cd demo && .venv/bin/python -m pytest -q ../web/api/tests)         # API
+(cd web/client && npm run typecheck && npm run lint && npm test -- --run)
+(cd web/client && npx playwright install chromium && npx playwright test e2e/checklist.spec.ts)
+```
+
+The browser tests find the Mac virtualenv (`demo/.venv/bin/python`) on their own.
